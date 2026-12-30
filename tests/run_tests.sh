@@ -4,7 +4,22 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SUTRA="$ROOT/sutra"
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+STUDIO_PID=""
+MOCK_OLLAMA_PID=""
+cleanup() {
+    if [ -n "${STUDIO_PID:-}" ]; then
+        kill "$STUDIO_PID" 2>/dev/null || true
+        wait "$STUDIO_PID" 2>/dev/null || true
+        STUDIO_PID=""
+    fi
+    if [ -n "${MOCK_OLLAMA_PID:-}" ]; then
+        kill "$MOCK_OLLAMA_PID" 2>/dev/null || true
+        wait "$MOCK_OLLAMA_PID" 2>/dev/null || true
+        MOCK_OLLAMA_PID=""
+    fi
+    rm -rf "$TMP"
+}
+trap cleanup EXIT INT TERM
 
 PASS=0
 FAIL=0
@@ -713,6 +728,527 @@ KV_OUT="$(cd "$ROOT/apps" && "$SUTRA" < 09_json_kv_cli.sutra > "$TMP/a09" && chm
 ("$SUTRA" < "$ROOT/apps/11_gpu_kernels_cuda.sutra" | grep -q "__global__ void sutra_matmul") && pass "app 11_gpu_kernels_cuda.sutra" || fail "app 11_gpu_kernels_cuda.sutra"
 ("$SUTRA" < "$ROOT/apps/11_gpu_kernels_wgsl.sutra" | grep -q "fn sutra_sigmoid") && pass "app 11_gpu_kernels_wgsl.sutra" || fail "app 11_gpu_kernels_wgsl.sutra"
 (file "$TMP/a12.arm64" | grep -q "ARM aarch64") && pass "app 12_arm64_hello.sutra" || fail "app 12_arm64_hello.sutra"
+
+echo ""
+echo "=== 20. Sutra v6 Core, Diagnostics, Defs, Aliases, OS Syscalls & CLI ==="
+VER_OUT="$("$SUTRA" --version 2>&1 || true)"
+[ "$VER_OUT" = "Sutra v6.0.0" ] && pass "v6 --version prints Sutra v6.0.0" || { echo "  got: [$VER_OUT]"; fail "v6 --version prints Sutra v6.0.0"; }
+HELP_RC=0
+HELP_OUT="$("$SUTRA" --help 2>&1)" || HELP_RC=$?
+[ "$HELP_RC" -eq 0 ] && [[ "$HELP_OUT" == *"Usage:"* && "$HELP_OUT" == *"--check-json"* ]] && pass "v6 --help prints usage and flags" || { echo "  rc=$HELP_RC out=$HELP_OUT"; fail "v6 --help prints usage and flags"; }
+
+# Multi-error diagnostics (--check-json + --check human mode)
+cat > "$TMP/v6_multi_err.sutra" << 'EOF'
+set counter to 1
+keep MAX_TRIES as 5
+show countr
+set MAX_TRIES to 6
+set bad_expr to 1 plus 2 times 3
+EOF
+MULTI_JSON="$("$SUTRA" --check-json "$TMP/v6_multi_err.sutra" 2>/dev/null || true)"
+python3 - "$MULTI_JSON" << 'PY' && pass "v6 --check-json reports E004+hint, E005, E006 simultaneously" || { echo "  json: $MULTI_JSON"; fail "v6 --check-json reports E004+hint, E005, E006 simultaneously"; }
+import json, sys
+obj = json.loads(sys.argv[1])
+assert obj.get("ok") is False, obj
+errs = obj.get("errors", [])
+assert len(errs) >= 3, errs
+for e in errs:
+    for k in ("line", "col", "severity", "code", "message", "hint"):
+        assert k in e, f"missing {k} in {e}"
+codes = {e["code"] for e in errs}
+assert {"E004", "E005", "E006"}.issubset(codes), codes
+e004 = [e for e in errs if e["code"] == "E004"]
+assert any("counter" in e["hint"] for e in e004), e004
+PY
+
+HUMAN_RC=0
+HUMAN_OUT="$("$SUTRA" --check "$TMP/v6_multi_err.sutra" 2>&1)" || HUMAN_RC=$?
+[ "$HUMAN_RC" -eq 1 ] && [[ "$HUMAN_OUT" == *"E004"* && "$HUMAN_OUT" == *"E005"* && "$HUMAN_OUT" == *"E006"* ]] && pass "v6 --check human mode exits 1 with E004/E005/E006" || { echo "  rc=$HUMAN_RC out=$HUMAN_OUT"; fail "v6 --check human mode exits 1 with E004/E005/E006"; }
+
+cat > "$TMP/v6_clean.sutra" << 'EOF'
+define CLEAN_VAL as 42
+show CLEAN_VAL
+EOF
+CLEAN_JSON="$("$SUTRA" --check-json "$TMP/v6_clean.sutra" 2>/dev/null || true)"
+python3 - "$CLEAN_JSON" << 'PY' && pass "v6 --check-json clean file returns ok:true" || { echo "  json: $CLEAN_JSON"; fail "v6 --check-json clean file returns ok:true"; }
+import json, sys
+obj = json.loads(sys.argv[1])
+assert obj == {"ok": True, "errors": []}, obj
+PY
+
+# use defs + define + keep (literal & dynamic) + conversational aliases + ask user
+cat > "$TMP/v6_demo.defs.sutra" << 'EOF'
+define GREET_WORD as "Namaste"
+define LIMIT_N as 5
+keep BASE_VAL as 10
+to double_it with n:
+    give back n times 2
+EOF
+cat > "$TMP/v6_demo.sutra" << 'EOF'
+allow screen
+allow input
+use defs "v6_demo.defs.sutra"
+shared text uname size 64
+ask user "Name:" into uname
+make score be double_it of LIMIT_N
+keep dyn_total as score plus BASE_VAL
+when score is less than 5:
+    show "low"
+otherwise when score is 10:
+    show GREET_WORD
+    show "user={uname} dyn={dyn_total}"
+otherwise:
+    show "high"
+make ticks be 0
+repeat 3 times:
+    increase ticks by 1
+show "ticks={ticks}"
+EOF
+(cd "$TMP" && "$SUTRA" < v6_demo.sutra > v6_demo && chmod +x v6_demo && V6_OUT="$(printf 'Asha\n' | ./v6_demo)" && [ "$V6_OUT" = $'Name: Namaste\nuser=Asha dyn=20\nticks=3' ]) && pass "v6 use defs, define, literal/dynamic keep, aliases, ask user" || { echo "  got: [${V6_OUT:-<error>}]"; fail "v6 use defs, define, literal/dynamic keep, aliases, ask user"; }
+
+expect_compile_fail "v6 read-only literal keep reassignment blocked (E005)" $'keep K_LIT as 5\nset K_LIT to 6' "read-only"
+expect_compile_fail "v6 read-only dynamic keep reassignment blocked (E005)" $'make x be 3\nkeep k_dyn as x times 2\nset k_dyn to 9' "read-only"
+
+# Real OS syscalls (args, env, cwd, chdir, mkdir, dynamic write, getdents64, faccessat, rename, unlink/rmdir)
+cat > "$TMP/v6_os_syscalls.sutra" << EOF
+allow screen
+allow os
+allow env
+keep base_dir as "$TMP/v6_os_dir"
+keep alt_dir as "$TMP/v6_os_dir_sub"
+keep file_a as "$TMP/v6_os_dir/a.txt"
+keep file_b as "$TMP/v6_os_dir/b.txt"
+shared text b_arg size 128
+shared text b_env size 512
+shared text b_cwd1 size 512
+shared text b_cwd2 size 512
+shared text b_list size 1024
+shared text b_dyn size 256
+make ac be args count
+arg 1 into b_arg
+env "HOME" into b_env
+current folder into b_cwd1
+make folder base_dir
+make mk1 be status
+make folder alt_dir
+make mk2 be status
+clear b_dyn
+add file_a to b_dyn
+write "hello-v6-os" to file b_dyn
+make ex_a0 be file exists b_dyn
+list files in base_dir into b_list
+make lcnt be status
+rename file b_dyn to file_b
+make mv_rc be status
+make ex_a1 be file exists b_dyn
+make ex_b1 be file exists file_b
+change folder alt_dir
+make cd_rc be status
+current folder into b_cwd2
+change folder b_cwd1
+delete file file_b
+make rm_f be status
+delete file base_dir
+make rm_d1 be status
+delete file alt_dir
+make rm_d2 be status
+make ex_dir_end be file exists base_dir
+show "ac={ac}|arg1={b_arg}|home={b_env}|mk={mk1},{mk2}|ex={ex_a0},{ex_a1},{ex_b1},{ex_dir_end}|list={lcnt}:{b_list}|mv={mv_rc}|cd={cd_rc}|cwd2={b_cwd2}|rm={rm_f},{rm_d1},{rm_d2}"
+EOF
+(cd "$TMP" && "$SUTRA" < v6_os_syscalls.sutra > v6_os_bin && chmod +x v6_os_bin && OS_OUT="$(./v6_os_bin arg_one)" && [[ "$OS_OUT" == *"ac=2|arg1=arg_one|home=$HOME|mk=0,0|ex=1,0,1,0|list=1:a.txt"* && "$OS_OUT" == *"|mv=0|cd=0|cwd2=$TMP/v6_os_dir_sub|rm=0,0,0"* ]]) && pass "v6 real OS syscalls (args/env/cwd/chdir/mkdir/write/list/exists/rename/delete)" || { echo "  got: ${OS_OUT:-<compile error>}"; fail "v6 real OS syscalls"; }
+
+# Utsarga-Apavada capability denials for v6 OS/env/folder & '..' path escape
+expect_compile_fail "v6 deny env overrides allow os and allow env" $'allow os\nallow env\ndeny env\nshared text e size 64\nenv "HOME" into e' "BLOCKED:"
+expect_compile_fail "v6 deny folder overrides allow folder" $'allow folder "/tmp/sutra_deny_d"\ndeny folder "/tmp/sutra_deny_d"\nmake folder "/tmp/sutra_deny_d"' "BLOCKED:"
+expect_compile_fail "v6 deny os overrides allow os" $'allow os\ndeny os\nshared text d size 64\nadd "/tmp/x" to d\nmake folder d' "BLOCKED:"
+expect_compile_fail "v6 .. path escape blocked under allow folder" $'allow folder "/tmp/sutra_safe_d"\nwrite "x" to file "/tmp/sutra_safe_d/../evil.txt"' "BLOCKED:"
+
+# stdlib/os.sutra harness
+cat > "$TMP/v6_stdlib_os.sutra" << EOF
+allow screen
+allow os
+allow env
+use "$ROOT/stdlib/os.sutra"
+keep dpath as "$TMP/v6_std_os_dir"
+make ac be os_arg_count
+make alen be os_get_arg of 1
+show "ac={ac} a1={os_out}"
+make hlen be os_get_env of "HOME"
+show "home={os_out}"
+make clen be os_cwd
+shared text saved_cwd size 512
+add os_out to saved_cwd
+make jlen be os_join_path of dpath, "alpha.txt"
+show "join={os_path_buf}"
+shared text pa size 256
+shared text pb size 256
+add os_path_buf to pa
+make j2 be os_join_path of dpath, "beta.txt"
+add os_path_buf to pb
+make mk_rc be os_ensure_folder of dpath
+make wr_rc be os_write_file of pa, "os-lib-ok"
+make ha be os_has_file of pa
+make ls_rc be os_list_dir of dpath
+make ec be os_entry_count of os_out
+make rn_rc be os_rename of pa, pb
+make hb be os_has_file of pb
+make cd_rc be os_chdir of dpath
+make cl2 be os_cwd
+show "cwd2={os_out}"
+make cd_back be os_chdir of saved_cwd
+make df_rc be os_delete of pb
+make dd_rc be os_delete of dpath
+make hd be os_has_file of dpath
+show "rc={mk_rc},{wr_rc},{ha},{ls_rc},{ec},{rn_rc},{hb},{cd_rc},{cd_back},{df_rc},{dd_rc},{hd}"
+EOF
+(cd "$TMP" && "$SUTRA" < v6_stdlib_os.sutra > v6_stdlib_os && chmod +x v6_stdlib_os && STDOS_OUT="$(./v6_stdlib_os extra_arg)" && [[ "$STDOS_OUT" == *"ac=2 a1=extra_arg"* && "$STDOS_OUT" == *"home=$HOME"* && "$STDOS_OUT" == *"join=$TMP/v6_std_os_dir/alpha.txt"* && "$STDOS_OUT" == *"cwd2=$TMP/v6_std_os_dir"* && "$STDOS_OUT" == *"rc=0,0,1,1,1,0,1,0,0,0,0,0"* ]]) && pass "v6 stdlib/os.sutra helpers" || { echo "  got: ${STDOS_OUT:-<error>}"; fail "v6 stdlib/os.sutra helpers"; }
+
+# stdlib/defs_starter.defs.sutra via companion auto-load
+mkdir -p "$TMP/starter_pair"
+cp "$ROOT/stdlib/defs_starter.defs.sutra" "$TMP/starter_pair/app.defs.sutra"
+cat > "$TMP/starter_pair/app.sutra" << 'EOF'
+show APP_LABEL
+show TAX_RATE_PCT
+show BUILD_MODE
+show abs_val of -7
+show clamp_int of 150, 0, DEFAULT_LIMIT
+show pct_of of 200, TAX_RATE_PCT
+show is_even of 42
+do tag_label of "OK", "Starter"
+show starter_buf
+EOF
+STARTER_OUT="$("$ROOT/sutractl" run "$TMP/starter_pair/app.sutra" 2>&1 || true)"
+[ "$STARTER_OUT" = $'Sutra Starter App\n18\nlocal\n7\n100\n36\n1\n[OK] Starter' ] && pass "v6 stdlib/defs_starter.defs.sutra companion auto-load" || { echo "  got: [$STARTER_OUT]"; fail "v6 stdlib/defs_starter.defs.sutra companion auto-load"; }
+
+# apps/13_os_file_manager.sutra
+(cd "$TMP" && "$SUTRA" < "$ROOT/apps/13_os_file_manager.sutra" > a13 && chmod +x a13 && A13_OUT="$(./a13)" && [[ "$A13_OUT" == *"argc=1"* && "$A13_OUT" == *"HOME=$HOME"* && "$A13_OUT" == *"mkdir status=0"* && "$A13_OUT" == *"entries count=2"* && "$A13_OUT" == *"rename status=0"* && "$A13_OUT" == *"rmdir status=0"* && "$A13_OUT" == *"demo_dir exists (after cleanup)=0"* && "$A13_OUT" == *"=== Done (3 ticks logged) ==="* ]]) && pass "app 13_os_file_manager.sutra" || { echo "  got: ${A13_OUT:-<error>}"; fail "app 13_os_file_manager.sutra"; }
+
+# sutractl check & check --json with companion .defs.sutra line remapping
+mkdir -p "$TMP/remap"
+cat > "$TMP/remap/unit.defs.sutra" << 'EOF'
+define GOOD_LIMIT as 10
+keep READ_ONLY_N as 7
+# comment line
+show ghost_def_var
+EOF
+cat > "$TMP/remap/unit.sutra" << 'EOF'
+set READ_ONLY_N to 8
+show GOOD_LIMI
+set mix to 1 plus 2 times 3
+EOF
+RM_JSON="$("$ROOT/sutractl" check --json "$TMP/remap/unit.sutra" 2>&1 || true)"
+python3 - "$RM_JSON" << 'PY' && pass "sutractl check --json companion .defs.sutra line remapping" || { echo "  json: $RM_JSON"; fail "sutractl check --json companion .defs.sutra line remapping"; }
+import json, sys
+obj = json.loads(sys.argv[1])
+assert obj.get("ok") is False, obj
+errs = obj.get("errors", [])
+defs_errs = [e for e in errs if e["file"].endswith("unit.defs.sutra")]
+main_errs = [e for e in errs if e["file"].endswith("unit.sutra")]
+assert any(e["line"] == 4 and e["code"] == "E004" for e in defs_errs), errs
+assert any(e["line"] == 1 and e["code"] == "E005" for e in main_errs), errs
+assert any(e["line"] == 2 and e["code"] == "E004" and "GOOD_LIMIT" in e.get("hint", "") for e in main_errs), errs
+assert any(e["line"] == 3 and e["code"] == "E006" for e in main_errs), errs
+PY
+RM_HRC=0
+RM_HOUT="$("$ROOT/sutractl" check "$TMP/remap/unit.sutra" 2>&1)" || RM_HRC=$?
+[ "$RM_HRC" -eq 1 ] && [[ "$RM_HOUT" == *"unit.defs.sutra:4:"* && "$RM_HOUT" == *"unit.sutra:1:"* && "$RM_HOUT" == *"unit.sutra:2:"* && "$RM_HOUT" == *"unit.sutra:3:"* ]] && pass "sutractl check human mode exits 1 with remapped file:line" || { echo "  rc=$RM_HRC out=$RM_HOUT"; fail "sutractl check human mode exits 1 with remapped file:line"; }
+
+# Scripted sutractl repl (:defs, multi-line block, bad-line rejection, :check, :quit)
+REPL_RC=0
+REPL_OUT="$(printf '%s\n' \
+    ':defs define BASE_X as 10' \
+    ':defs to triple_x with n:' \
+    '    give back n times 3' \
+    '' \
+    'repeat 2 times:' \
+    '    show triple_x of BASE_X' \
+    '' \
+    'set BASE_X to 99' \
+    ':check' \
+    ':quit' \
+    | "$ROOT/sutractl" repl 2>&1)" || REPL_RC=$?
+[ "$REPL_RC" -eq 0 ] && [[ "$REPL_OUT" == *"(added to session defs)"* && "$REPL_OUT" == *"30"* && "$REPL_OUT" == *"E005"* && "$REPL_OUT" == *"(rejected"* && "$REPL_OUT" == *"[OK] session.sutra"* ]] && pass "sutractl repl (:defs, multi-line block, bad-line rejection, :quit)" || { echo "  rc=$REPL_RC out=$REPL_OUT"; fail "sutractl repl (:defs, multi-line block, bad-line rejection, :quit)"; }
+
+echo ""
+echo "=== 21. Sutra Studio Backend & UI Integration ==="
+# Static UI & launcher checks first (no server required)
+python3 - "$ROOT/studio/ui/index.html" "$TMP/studio_ui.js" << 'PY' && node -e 'const fs=require("fs"); new Function(fs.readFileSync(process.argv[1],"utf8"));' "$TMP/studio_ui.js" && pass "studio/ui/index.html JS syntax validated via Node.js" || fail "studio/ui/index.html JS syntax validated via Node.js"
+import re, sys
+html = open(sys.argv[1], "r", encoding="utf-8").read()
+blocks = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+assert len(blocks) == 1, f"expected 1 script block, got {len(blocks)}"
+open(sys.argv[2], "w", encoding="utf-8").write(blocks[0])
+PY
+python3 -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)' "$ROOT/studio/desktop_launcher.py" "$TMP/desktop_launcher.pyc" && pass "studio/desktop_launcher.py compiles cleanly (py_compile)" || fail "studio/desktop_launcher.py compiles cleanly (py_compile)"
+
+# Ensure port 7420 is free before launching Studio (ignore TIME_WAIT sockets)
+PORT_BUSY="$(python3 -c '
+import socket
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+try:
+    s.bind(("127.0.0.1", 7420))
+    print("0")
+except OSError:
+    print("1")
+finally:
+    s.close()
+')"
+if [ "$PORT_BUSY" = "1" ]; then
+    fail "studio port 7420 initially free"
+else
+    (cd "$ROOT" && exec "$ROOT/studio/sutra-studio") > "$TMP/studio.log" 2>&1 &
+    STUDIO_PID=$!
+    STUDIO_READY="$(python3 -c '
+import time, urllib.request
+for _ in range(40):
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:7420/", timeout=1) as r:
+            if r.status == 200:
+                print("1")
+                raise SystemExit(0)
+    except Exception:
+        time.sleep(0.1)
+print("0")
+')"
+    if [ "$STUDIO_READY" != "1" ]; then
+        echo "  studio log: $(cat "$TMP/studio.log")"
+        fail "studio/sutra-studio startup on 127.0.0.1:7420"
+    else
+        # Spawn mock local Ollama HTTP server on ephemeral localhost port
+        python3 - "$TMP/ollama_port" "$TMP/ollama_reqs.jsonl" << 'PY' &
+import json, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+port_file, req_file = sys.argv[1], sys.argv[2]
+
+class H(BaseHTTPRequestHandler):
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(n).decode("utf-8", errors="replace")
+        with open(req_file, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"path": self.path, "body": raw}) + "\n")
+        resp = json.dumps({"response": "mock-ollama-ok"}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(resp)))
+        self.end_headers()
+        self.wfile.write(resp)
+    def log_message(self, *args):
+        pass
+
+srv = HTTPServer(("127.0.0.1", 0), H)
+with open(port_file, "w", encoding="utf-8") as f:
+    f.write(str(srv.server_address[1]))
+srv.serve_forever()
+PY
+        MOCK_OLLAMA_PID=$!
+        for _ in $(seq 1 30); do
+            [ -s "$TMP/ollama_port" ] && break
+            sleep 0.05
+        done
+        MOCK_PORT="$(cat "$TMP/ollama_port")"
+        printf 'CANARY_NO_DISK_READ_77123\n' > "$TMP/ai_canary.txt"
+
+        STUDIO_RES="$(python3 - "$TMP" "$ROOT" "$MOCK_PORT" << 'PY'
+import base64, json, os, socket, subprocess, sys, urllib.error, urllib.request
+
+tmp, root, mock_port = sys.argv[1], sys.argv[2], int(sys.argv[3])
+base = "http://127.0.0.1:7420"
+results = []
+
+def record(name, ok, detail=""):
+    results.append((name, bool(ok), detail))
+
+def req(method, path, payload=None, timeout=10):
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    r = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as resp:
+            return resp.status, dict(resp.headers), resp.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read().decode("utf-8", errors="replace")
+
+# 1. GET /
+st, hdrs, body = req("GET", "/")
+ct = hdrs.get("Content-Type", hdrs.get("content-type", ""))
+record("studio GET / serves 200 HTML", st == 200 and "text/html" in ct and "Sutra Studio" in body, f"st={st} ct={ct}")
+
+# 2. GET /api/files (+ 403 traversal checks)
+st, _, body = req("GET", "/api/files?dir=.")
+j = json.loads(body) if body.startswith("{") else {}
+names = {e["name"]: e["type"] for e in j.get("entries", [])}
+record("studio GET /api/files lists workspace", st == 200 and j.get("ok") is True and names.get("sutra") == "file" and names.get("src") == "dir", f"st={st}")
+
+st_trav, _, _ = req("GET", "/api/files?dir=../../etc")
+st_etc, _, _ = req("GET", "/api/files?dir=/etc")
+record("studio GET /api/files blocks traversal and outside-workspace (403)", st_trav == 403 and st_etc == 403, f"trav={st_trav} etc={st_etc}")
+
+# 3. POST /api/file/new | save | read | delete (strictly under $TMP)
+crud_dir = os.path.join(tmp, "studio_crud")
+crud_file = os.path.join(crud_dir, "demo.sutra")
+crud_defs = os.path.join(crud_dir, "demo.defs.sutra")
+st_nd, _, _ = req("POST", "/api/file/new", {"path": crud_dir, "kind": "dir"})
+st_nf, _, _ = req("POST", "/api/file/new", {"path": crud_file, "kind": "file"})
+st_sv, _, _ = req("POST", "/api/file/save", {
+    "path": crud_file,
+    "content": "show GREET_S\n",
+    "defs_content": "define GREET_S as \"hi-studio\"\n",
+})
+st_rd, _, rd_body = req("POST", "/api/file/read", {"path": crud_file})
+rd_j = json.loads(rd_body) if rd_body.startswith("{") else {}
+st_dd, _, _ = req("POST", "/api/file/delete", {"path": crud_defs})
+st_df, _, _ = req("POST", "/api/file/delete", {"path": crud_file})
+st_dr, _, _ = req("POST", "/api/file/delete", {"path": crud_dir})
+st_bad_del, _, _ = req("POST", "/api/file/delete", {"path": root})
+crud_ok = (
+    st_nd == 200 and st_nf == 200 and st_sv == 200 and st_rd == 200
+    and rd_j.get("content") == "show GREET_S\n"
+    and rd_j.get("defs_content") == "define GREET_S as \"hi-studio\"\n"
+    and st_dd == 200 and st_df == 200 and st_dr == 200
+    and not os.path.exists(crud_dir)
+    and st_bad_del == 403
+)
+record("studio POST /api/file/new|save|read|delete round-trip + guard", crud_ok, f"statuses={st_nd},{st_nf},{st_sv},{st_rd},{st_dd},{st_df},{st_dr},{st_bad_del}")
+
+# 4. POST /api/check (clean + multi-error with .defs.sutra)
+st_c1, _, c1_body = req("POST", "/api/check", {
+    "path": "demo.sutra",
+    "content": "show APP_NAME\n",
+    "defs_content": "define APP_NAME as \"StudioOK\"\n",
+})
+c1 = json.loads(c1_body) if c1_body.startswith("{") else {}
+st_c2, _, c2_body = req("POST", "/api/check", {
+    "path": "demo.sutra",
+    "content": "show APP_NAM\nset LOCK_V to 2\nset z to 1 plus 2 times 3\n",
+    "defs_content": "define APP_NAME as \"StudioOK\"\nkeep LOCK_V as 1\n",
+})
+c2 = json.loads(c2_body) if c2_body.startswith("{") else {}
+c2_codes = {e.get("code") for e in c2.get("errors", [])}
+record("studio POST /api/check clean + multi-error with defs", st_c1 == 200 and c1.get("ok") is True and st_c2 == 200 and c2.get("ok") is False and {"E004", "E005", "E006"}.issubset(c2_codes), f"c1={c1} codes={c2_codes}")
+
+# 5. POST /api/run (native + target html preview_html + timeout guard)
+st_rn, _, rn_body = req("POST", "/api/run", {
+    "path": "run.sutra",
+    "content": "show GREET_V\n",
+    "defs_content": "define GREET_V as \"studio-ran\"\n",
+})
+rn = json.loads(rn_body) if rn_body.startswith("{") else {}
+record("studio POST /api/run native execution with defs", st_rn == 200 and rn.get("ok") is True and rn.get("exit_code") == 0 and rn.get("stdout", "").strip() == "studio-ran", f"rn={rn}")
+
+st_rh, _, rh_body = req("POST", "/api/run", {
+    "path": "ui.sutra",
+    "content": "target html\nui page \"Demo\":\n    ui heading \"Studio Preview\"\n",
+    "defs_content": "",
+})
+rh = json.loads(rh_body) if rh_body.startswith("{") else {}
+record("studio POST /api/run target html returns preview_html", st_rh == 200 and rh.get("ok") is True and "<h1>Studio Preview</h1>" in rh.get("preview_html", ""), f"rh_ok={rh.get('ok')}")
+
+st_rt, _, rt_body = req("POST", "/api/run", {
+    "path": "loop.sutra",
+    "content": "set x to 0\nwhile 1 is 1:\n    increase x by 1\n",
+    "defs_content": "",
+}, timeout=12)
+rt = json.loads(rt_body) if rt_body.startswith("{") else {}
+record("studio POST /api/run timeout guard (exit_code 124)", st_rt == 200 and rt.get("ok") is False and rt.get("exit_code") == 124, f"rt={rt}")
+
+# 6. POST /api/emit (wasm base64 validated via Node.js WebAssembly.validate)
+st_ew, _, ew_body = req("POST", "/api/emit", {
+    "path": "math.sutra",
+    "content": "to add_pair with a, b:\n    give back a plus b\n",
+    "defs_content": "",
+    "target": "wasm",
+})
+ew = json.loads(ew_body) if ew_body.startswith("{") else {}
+wasm_ok = False
+if st_ew == 200 and ew.get("ok") is True and ew.get("b64"):
+    wasm_path = os.path.join(tmp, "studio_emit.wasm")
+    with open(wasm_path, "wb") as wf:
+        wf.write(base64.b64decode(ew["b64"]))
+    proc = subprocess.run(
+        ["node", "-e", 'const fs=require("fs");const b=fs.readFileSync(process.argv[1]);if(!WebAssembly.validate(b))process.exit(1);const i=new WebAssembly.Instance(new WebAssembly.Module(b));console.log(i.exports.add_pair(17n,25n).toString());', wasm_path],
+        capture_output=True, text=True,
+    )
+    wasm_ok = (proc.returncode == 0 and proc.stdout.strip() == "42")
+record("studio POST /api/emit wasm base64 valid in Node.js", wasm_ok, f"st={st_ew} ok={ew.get('ok')}")
+
+# 7. POST /api/exec (403 disabled, 200 enabled)
+st_ex0, _, _ = req("POST", "/api/exec", {"command": "echo nope", "enabled": False})
+st_ex1, _, ex1_body = req("POST", "/api/exec", {"command": "echo studio_exec_ok", "enabled": True})
+ex1 = json.loads(ex1_body) if ex1_body.startswith("{") else {}
+record("studio POST /api/exec gated by enabled flag (403/200)", st_ex0 == 403 and st_ex1 == 200 and ex1.get("ok") is True and "studio_exec_ok" in ex1.get("stdout", ""), f"ex0={st_ex0} ex1={st_ex1}")
+
+# 8. POST /api/ai/ask (non-localhost 403, offline builtin_hints, mock Ollama direct_access:false)
+st_ai_ext, _, _ = req("POST", "/api/ai/ask", {"url": "http://example.com:11434", "prompt": "hi"})
+st_ai_evil, _, _ = req("POST", "/api/ai/ask", {"url": "http://localhost.evil.com:11434", "prompt": "hi"})
+record("studio POST /api/ai/ask rejects non-localhost URLs (403)", st_ai_ext == 403 and st_ai_evil == 403, f"ext={st_ai_ext} evil={st_ai_evil}")
+
+sock = socket.socket()
+sock.bind(("127.0.0.1", 0))
+dead_port = sock.getsockname()[1]
+sock.close()
+st_ai_off, _, ai_off_body = req("POST", "/api/ai/ask", {
+    "url": f"http://127.0.0.1:{dead_port}",
+    "prompt": "fix error",
+    "mirror_code": "set x to 1 plus 2 times 3",
+    "diagnostics": [{"line": 1, "col": 10, "code": "E006", "message": "mixed precedence", "hint": "add parens"}],
+    "direct_access": False,
+})
+ai_off = json.loads(ai_off_body) if ai_off_body.startswith("{") else {}
+record("studio POST /api/ai/ask offline builtin_hints fallback", st_ai_off == 200 and ai_off.get("ok") is True and ai_off.get("source") == "builtin_hints" and "E006" in ai_off.get("reply", ""), f"ai_off={ai_off}")
+
+canary_path = os.path.join(tmp, "ai_canary.txt")
+st_ai_mk, _, ai_mk_body = req("POST", "/api/ai/ask", {
+    "url": f"http://127.0.0.1:{mock_port}",
+    "model": "mock-model:1b",
+    "prompt": "explain code",
+    "mirror_code": "show 1",
+    "diagnostics": [],
+    "direct_access": False,
+    "file_path": canary_path,
+})
+ai_mk = json.loads(ai_mk_body) if ai_mk_body.startswith("{") else {}
+req_log = os.path.join(tmp, "ollama_reqs.jsonl")
+logged = open(req_log, "r", encoding="utf-8").read() if os.path.exists(req_log) else ""
+record(
+    "studio POST /api/ai/ask mock Ollama honors direct_access:false",
+    st_ai_mk == 200 and ai_mk.get("ok") is True and ai_mk.get("source") == "mock-model:1b" and ai_mk.get("reply") == "mock-ollama-ok" and "CANARY_NO_DISK_READ_77123" not in logged and "/api/generate" in logged,
+    f"ai_mk={ai_mk} logged_len={len(logged)}",
+)
+
+# 9. Unknown route -> 404
+st_404, _, _ = req("GET", "/api/does-not-exist")
+record("studio unknown route returns 404", st_404 == 404, f"st={st_404}")
+
+for name, ok, detail in results:
+    if ok:
+        print(f"PASS: {name}")
+    else:
+        print(f"  detail: {detail}")
+        print(f"FAIL: {name}")
+PY
+)"
+        while IFS= read -r line; do
+            echo "$line"
+            case "$line" in
+                "PASS: "*) PASS=$((PASS + 1)) ;;
+                "FAIL: "*) FAIL=$((FAIL + 1)) ;;
+            esac
+        done <<< "$STUDIO_RES"
+
+        kill "$MOCK_OLLAMA_PID" 2>/dev/null || true
+        wait "$MOCK_OLLAMA_PID" 2>/dev/null || true
+        MOCK_OLLAMA_PID=""
+    fi
+
+    kill "$STUDIO_PID" 2>/dev/null || true
+    wait "$STUDIO_PID" 2>/dev/null || true
+    STUDIO_PID=""
+fi
 
 echo ""
 echo "======================================"

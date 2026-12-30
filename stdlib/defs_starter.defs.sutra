@@ -1,0 +1,82 @@
+# Sutra v6 Starter Companion Definitions Side-File
+#
+# How companion `.defs.sutra` files work:
+#   Pair this file alongside any program `<name>.sutra` as `<name>.defs.sutra`
+#   in the same directory, or import it explicitly with:
+#       use defs "stdlib/defs_starter.defs.sutra"
+#
+# Tooling integration:
+#   - `./sutractl check <name>.sutra` auto-detects `<name>.defs.sutra`
+#   - `./sutractl watch <name>.sutra` reloads whenever either file changes
+#   - Sutra Studio displays `<name>.defs.sutra` in a docked split editor
+#   - `./sutractl repl` stores reusable session words in a temp `.defs.sutra`
+#
+# Conversational v6 aliases you can use in your main `.sutra` file:
+#   make total be 0
+#   when total is at least 10:
+#       show "ready"
+#   repeat 3 times:
+#       increase total by 1
+#   ask user "Your name: " into user_name
+#
+# Calling these definitions and helpers from your main `.sutra` file:
+#   show APP_LABEL
+#   show TAX_RATE_PCT
+#   show BUILD_MODE
+#   show abs_val of -7
+#   show clamp_int of 150, 0, DEFAULT_LIMIT
+#   show pct_of of 200, TAX_RATE_PCT
+#   show is_even of 42
+#   do tag_label of "OK", "Starter"
+#   show starter_buf
+
+# v6 lexical constants (usable in expressions, buffer sizes, ports, repeat, paths)
+define APP_LABEL as "Sutra Starter App"
+define DEFAULT_LIMIT as 100
+define STARTER_BUF_SIZE as 128
+
+# v6 read-only bindings (reassignment is rejected with E005)
+keep TAX_RATE_PCT as 18
+keep "BUILD_MODE" as "local"
+
+# Shared reusable state buffer for text helpers
+shared text starter_buf size STARTER_BUF_SIZE
+
+# Return the non-negative magnitude of an integer
+to abs_val with n:
+    if n is less than 0:
+        give back 0 minus n
+    give back n
+
+# Clamp an integer value inside [lo, hi]
+to clamp_int with value, lo, hi:
+    if value is less than lo:
+        give back lo
+    if value is more than hi:
+        give back hi
+    give back value
+
+# Compute integer percentage: (value * percent) / 100
+to pct_of with value, percent:
+    give back (value times percent) divided by 100
+
+# Return 1 when n is even, 0 when odd
+to is_even with n:
+    if (n remainder 2) is 0:
+        give back 1
+    give back 0
+
+# Copy text into `starter_buf` wrapped with "[label] "
+to tag_label with text label, text body:
+    clear starter_buf
+    add letter 91 to starter_buf
+    set i to 0
+    while i is less than size of label:
+        add letter (byte i of label) to starter_buf
+        increase i by 1
+    add letter 93 to starter_buf
+    add letter 32 to starter_buf
+    set j to 0
+    while j is less than size of body:
+        add letter (byte j of body) to starter_buf
+        increase j by 1

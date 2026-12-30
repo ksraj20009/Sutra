@@ -4,31 +4,909 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SUTRA="$ROOT/sutra"
 
+die() {
+    echo "Error: $*" >&2
+    exit 1
+}
+
+ensure_sutra() {
+    [ -x "$SUTRA" ] || die "Sutra compiler not found or not executable: $SUTRA"
+}
+
+# Print companion `<basename>.defs.sutra` path if it exists alongside `<file.sutra>`.
+companion_defs_for() {
+    local src="$1"
+    case "$src" in
+        *.defs.sutra) return 0 ;;
+    esac
+    local dir base cand
+    dir="$(dirname "$src")"
+    base="$(basename "$src" .sutra)"
+    cand="$dir/$base.defs.sutra"
+    if [ -f "$cand" ]; then
+        printf '%s\n' "$cand"
+    fi
+}
+
+# Return 0 if `src` already contains a non-comment `use` / `use defs` for `defs_path`.
+file_imports_defs() {
+    local src="$1"
+    local defs_path="$2"
+    local defs_base
+    defs_base="$(basename "$defs_path")"
+    awk -v base="$defs_base" -v full="$defs_path" '
+        {
+            line = $0
+            sub(/^[ \t]+/, "", line)
+            if (line ~ /^#/) next
+            if (line ~ /^use[ \t]+/) {
+                if (index(line, "\"" base "\"") > 0 || index(line, "/" base "\"") > 0 || index(line, "\"" full "\"") > 0) {
+                    found = 1
+                    exit 0
+                }
+            }
+        }
+        END { exit(found ? 0 : 1) }
+    ' "$src"
+}
+
+# Compose `defs_path` (if non-empty and not already imported) + `src` into `out_file`.
+# Prints the number of prepended lines (0 if only `src` was copied).
+compose_source() {
+    local src="$1"
+    local defs_path="$2"
+    local out_file="$3"
+    if [ -n "$defs_path" ] && [ -s "$defs_path" ] && ! file_imports_defs "$src" "$defs_path"; then
+        cat "$defs_path" > "$out_file"
+        printf '\n' >> "$out_file"
+        local nlines
+        nlines="$(wc -l < "$out_file" | tr -d ' ')"
+        cat "$src" >> "$out_file"
+        printf '%s\n' "$nlines"
+    else
+        cat "$src" > "$out_file"
+        printf '0\n'
+    fi
+}
+
+# Validate that `path` looks like a JSON object (no NUL bytes, starts with '{').
+is_json_object_file() {
+    local f="$1"
+    [ -s "$f" ] || return 1
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$f" << 'PY' >/dev/null 2>&1
+import json, sys
+raw = open(sys.argv[1], "rb").read()
+if b"\x00" in raw:
+    sys.exit(1)
+obj = json.loads(raw.decode("utf-8"))
+sys.exit(0 if isinstance(obj, dict) and "ok" in obj else 1)
+PY
+        return $?
+    fi
+    if LC_ALL=C grep -qaP '\x00' "$f" 2>/dev/null; then
+        return 1
+    fi
+    local first
+    first="$(LC_ALL=C head -c 1 "$f" || true)"
+    [ "$first" = "{" ] && grep -q '"ok"' "$f"
+}
+
+# Emit a fallback JSON diagnostic when checking against an older non-`--check` binary.
+emit_legacy_diagnostic_json() {
+    local text_file="$1"
+    local out_json="$2"
+    local ok_flag="$3"
+    if [ "$ok_flag" = "1" ]; then
+        printf '{"ok":true,"errors":[]}\n' > "$out_json"
+        return 0
+    fi
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$text_file" "$out_json" << 'PY'
+import json, re, sys
+raw = open(sys.argv[1], "rb").read().decode("utf-8", errors="replace").strip()
+errors = []
+for ln in raw.splitlines():
+    s = ln.strip()
+    if not s:
+        continue
+    m = re.match(r"^(?:BLOCKED:\s*)?line\s+(\d+)(?::(\d+))?:\s*(.*)$", s, re.I)
+    if m:
+        errors.append({
+            "line": int(m.group(1)),
+            "col": int(m.group(2) or 1),
+            "severity": "error",
+            "code": "E000",
+            "message": m.group(3),
+            "hint": ""
+        })
+    else:
+        errors.append({
+            "line": 1,
+            "col": 1,
+            "severity": "error",
+            "code": "E000",
+            "message": s,
+            "hint": ""
+        })
+if not errors:
+    errors.append({
+        "line": 1,
+        "col": 1,
+        "severity": "error",
+        "code": "E000",
+        "message": "Compilation failed",
+        "hint": ""
+    })
+with open(sys.argv[2], "w", encoding="utf-8") as fh:
+    json.dump({"ok": False, "errors": errors}, fh)
+    fh.write("\n")
+PY
+    else
+        local msg
+        msg="$(head -n 1 "$text_file" 2>/dev/null | tr '\r\n"' '   ' | tr '\\' '/')"
+        [ -n "$msg" ] || msg="Compilation failed"
+        printf '{"ok":false,"errors":[{"line":1,"col":1,"severity":"error","code":"E000","message":"%s","hint":""}]}\n' "$msg" > "$out_json"
+    fi
+}
+
+# Run Sutra checker on `combined_file` and write normalized JSON diagnostics to `out_json`.
+# Returns 0 if diagnostics JSON was produced (regardless of ok:true/false).
+run_sutra_check_raw() {
+    local combined_file="$1"
+    local out_json="$2"
+    local tmp_dir="$3"
+    local raw_out="$tmp_dir/check_raw.out"
+    local target_in="$tmp_dir/check_target.sutra"
+    local legacy_bin="$tmp_dir/check_legacy.bin"
+    local legacy_err="$tmp_dir/check_legacy.err"
+
+    # 1. Native v6 `--check-json <file>` (single invocation, never hangs on stdin).
+    "$SUTRA" --check-json "$combined_file" </dev/null > "$raw_out" 2>&1 || true
+    if is_json_object_file "$raw_out"; then
+        cp "$raw_out" "$out_json"
+        return 0
+    fi
+
+    # 2. Alternate v6 `--check --json <file>` / `--check <file>` form.
+    "$SUTRA" --check --json "$combined_file" </dev/null > "$raw_out" 2>&1 || true
+    if is_json_object_file "$raw_out"; then
+        cp "$raw_out" "$out_json"
+        return 0
+    fi
+
+    "$SUTRA" --check "$combined_file" </dev/null > "$raw_out" 2>&1 || true
+    if is_json_object_file "$raw_out"; then
+        cp "$raw_out" "$out_json"
+        return 0
+    fi
+
+    # 3. Transition fallback: prepend `target check\n` (note: line numbers shift by +1).
+    printf 'target check\n' > "$target_in"
+    cat "$combined_file" >> "$target_in"
+    "$SUTRA" < "$target_in" > "$raw_out" 2>&1 || true
+    if is_json_object_file "$raw_out"; then
+        if command -v python3 >/dev/null 2>&1; then
+            python3 - "$raw_out" "$out_json" << 'PY'
+import json, sys
+data = json.load(open(sys.argv[1], "r", encoding="utf-8"))
+for err in data.get("errors", []):
+    if isinstance(err.get("line"), int) and err["line"] > 1:
+        err["line"] -= 1
+with open(sys.argv[2], "w", encoding="utf-8") as fh:
+    json.dump(data, fh)
+    fh.write("\n")
+PY
+        else
+            cp "$raw_out" "$out_json"
+        fi
+        return 0
+    fi
+
+    # 4. Legacy v5 compiler fallback: compile normally and wrap error text as JSON.
+    if "$SUTRA" < "$combined_file" > "$legacy_bin" 2> "$legacy_err"; then
+        emit_legacy_diagnostic_json "$legacy_err" "$out_json" "1"
+    else
+        # Older binaries may print errors to stdout rather than stderr.
+        if [ ! -s "$legacy_err" ] && [ -s "$legacy_bin" ] && ! LC_ALL=C head -c 4 "$legacy_bin" | grep -q $'^\x7fELF'; then
+            cp "$legacy_bin" "$legacy_err"
+        fi
+        emit_legacy_diagnostic_json "$legacy_err" "$out_json" "0"
+    fi
+    return 0
+}
+
+# Remap prepended defs line offsets and print either raw JSON (`want_json=1`)
+# or human-readable diagnostics (`want_json=0`). Returns 0 if ok:true, 1 if errors.
+format_check_result() {
+    local json_file="$1"
+    local src_label="$2"
+    local defs_label="$3"
+    local defs_lines="$4"
+    local want_json="$5"
+
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$json_file" "$src_label" "$defs_label" "$defs_lines" "$want_json" << 'PY'
+import json, sys
+
+json_file, src_label, defs_label, defs_lines_s, want_json_s = sys.argv[1:6]
+defs_lines = int(defs_lines_s)
+want_json = want_json_s == "1"
+
+with open(json_file, "r", encoding="utf-8") as fh:
+    data = json.load(fh)
+
+ok = bool(data.get("ok", False))
+errors = data.get("errors", [])
+if not isinstance(errors, list):
+    errors = []
+
+remapped = []
+for err in errors:
+    if not isinstance(err, dict):
+        continue
+    e = dict(err)
+    line = e.get("line", 1)
+    if not isinstance(line, int):
+        try:
+            line = int(line)
+        except (TypeError, ValueError):
+            line = 1
+    if defs_lines > 0 and defs_label:
+        if line <= defs_lines:
+            e["file"] = defs_label
+            e["line"] = max(1, line)
+        else:
+            e["file"] = src_label
+            e["line"] = line - defs_lines
+    else:
+        e.setdefault("file", src_label)
+        e["line"] = line
+    e.setdefault("col", 1)
+    e.setdefault("severity", "error")
+    e.setdefault("code", "E000")
+    e.setdefault("message", "")
+    e.setdefault("hint", "")
+    remapped.append(e)
+
+out_obj = {"ok": ok and len(remapped) == 0, "errors": remapped}
+
+if want_json:
+    print(json.dumps(out_obj))
+else:
+    if out_obj["ok"]:
+        if defs_lines > 0 and defs_label:
+            print(f"[OK] {src_label} (+ {defs_label}) — 0 errors")
+        else:
+            print(f"[OK] {src_label} — 0 errors")
+    else:
+        count = len(remapped)
+        noun = "error" if count == 1 else "errors"
+        print(f"[FAIL] {src_label} ({count} {noun})")
+        for e in remapped:
+            sev = str(e.get("severity", "error")).upper()
+            code = e.get("code", "E000")
+            f = e.get("file", src_label)
+            ln = e.get("line", 1)
+            col = e.get("col", 1)
+            msg = e.get("message", "")
+            hint = e.get("hint", "")
+            print(f"  {sev} {code} at {f}:{ln}:{col} — {msg}")
+            if hint:
+                print(f"    hint: {hint}")
+
+sys.exit(0 if out_obj["ok"] else 1)
+PY
+        return $?
+    fi
+
+    if command -v jq >/dev/null 2>&1; then
+        local ok_val
+        ok_val="$(jq -r '.ok // false' "$json_file")"
+        if [ "$want_json" = "1" ]; then
+            if [ "$defs_lines" -gt 0 ] && [ -n "$defs_label" ]; then
+                jq --arg src "$src_label" --arg defs "$defs_label" --argjson dl "$defs_lines" '
+                    .errors = ((.errors // []) | map(
+                        if ((.line // 1) <= $dl) then
+                            . + {file: $defs}
+                        else
+                            . + {file: $src, line: ((.line // 1) - $dl)}
+                        end
+                    ))
+                ' "$json_file"
+            else
+                cat "$json_file"
+            fi
+        else
+            if [ "$ok_val" = "true" ]; then
+                if [ "$defs_lines" -gt 0 ] && [ -n "$defs_label" ]; then
+                    echo "[OK] $src_label (+ $defs_label) — 0 errors"
+                else
+                    echo "[OK] $src_label — 0 errors"
+                fi
+            else
+                local count
+                count="$(jq -r '(.errors // []) | length' "$json_file")"
+                echo "[FAIL] $src_label ($count error(s))"
+                jq -r --arg src "$src_label" --arg defs "$defs_label" --argjson dl "$defs_lines" '
+                    (.errors // [])[] |
+                    (if ($dl > 0 and $defs != "" and ((.line // 1) <= $dl))
+                     then {f: $defs, l: (.line // 1)}
+                     else {f: $src, l: ((.line // 1) - (if $dl > 0 then $dl else 0 end))}
+                     end) as $loc |
+                    "  \((.severity // "error") | ascii_upcase) \(.code // "E000") at \($loc.f):\($loc.l):\(.col // 1) — \(.message // "")" +
+                    (if (.hint // "") != "" then "\n    hint: \(.hint)" else "" end)
+                ' "$json_file"
+            fi
+        fi
+        [ "$ok_val" = "true" ]
+        return $?
+    fi
+
+    # Minimal pure-bash fallback when neither python3 nor jq is installed.
+    if [ "$want_json" = "1" ]; then
+        cat "$json_file"
+    else
+        if grep -q '"ok":true' "$json_file"; then
+            echo "[OK] $src_label — 0 errors"
+            return 0
+        fi
+        echo "[FAIL] $src_label"
+        cat "$json_file"
+        return 1
+    fi
+}
+
+# Pure coreutils mtime+size signature for polling watcher.
+file_sig() {
+    local p="$1"
+    if [ -n "$p" ] && [ -f "$p" ]; then
+        stat -c '%Y:%y:%s' "$p" 2>/dev/null || echo "missing"
+    else
+        echo "missing"
+    fi
+}
+
+now_ms() {
+    date +%s%3N 2>/dev/null || echo "0"
+}
+
+run_check_cmd() {
+    local want_json=0
+    local src=""
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --json)
+                want_json=1
+                shift
+                ;;
+            -*)
+                die "Unknown option for check: $1 (usage: ./sutractl check [--json] <file.sutra>)"
+                ;;
+            *)
+                [ -z "$src" ] || die "Unexpected extra argument: $1 (usage: ./sutractl check [--json] <file.sutra>)"
+                src="$1"
+                shift
+                ;;
+        esac
+    done
+    [ -n "$src" ] || die "usage: ./sutractl check [--json] <file.sutra>"
+    [ -f "$src" ] || die "File not found: $src"
+    ensure_sutra
+
+    local tmp_dir defs_path combined defs_lines out_json rc=0
+    tmp_dir="$(mktemp -d)"
+
+    defs_path="$(companion_defs_for "$src")"
+    combined="$tmp_dir/combined.sutra"
+    out_json="$tmp_dir/result.json"
+    defs_lines="$(compose_source "$src" "$defs_path" "$combined")"
+
+    run_sutra_check_raw "$combined" "$out_json" "$tmp_dir"
+    if format_check_result "$out_json" "$src" "$defs_path" "$defs_lines" "$want_json"; then
+        rc=0
+    else
+        # In --json mode exit 0 when valid JSON diagnostics were emitted.
+        if [ "$want_json" = "1" ]; then
+            rc=0
+        else
+            rc=1
+        fi
+    fi
+    rm -rf "$tmp_dir"
+    return "$rc"
+}
+
+run_watch_cmd() {
+    local src="${1:?usage: ./sutractl watch <file.sutra>}"
+    [ -f "$src" ] || die "File not found: $src"
+    ensure_sutra
+
+    local dir base defs_candidate defs_path tmp_dir
+    dir="$(dirname "$src")"
+    base="$(basename "$src" .sutra)"
+    case "$src" in
+        *.defs.sutra) defs_candidate="" ;;
+        *) defs_candidate="$dir/$base.defs.sutra" ;;
+    esac
+
+    tmp_dir="$(mktemp -d)"
+    trap 'rm -rf "$tmp_dir"; echo; exit 0' INT TERM
+    trap 'rm -rf "$tmp_dir"' EXIT
+
+    local last_sig=""
+    while true; do
+        local cur_sig
+        cur_sig="$(file_sig "$src")|$(file_sig "$defs_candidate")"
+        if [ "$cur_sig" != "$last_sig" ]; then
+            last_sig="$cur_sig"
+            if [ -t 1 ]; then
+                printf '\033[2J\033[H'
+            fi
+            defs_path=""
+            if [ -n "$defs_candidate" ] && [ -f "$defs_candidate" ]; then
+                defs_path="$defs_candidate"
+            fi
+            local ts
+            ts="$(date '+%Y-%m-%d %H:%M:%S')"
+            echo "=== Sutra v6 Watch [$ts] ==="
+            if [ -n "$defs_path" ]; then
+                echo "File: $src (+ $defs_path)"
+            else
+                echo "File: $src"
+            fi
+            echo
+
+            local combined out_json defs_lines
+            combined="$tmp_dir/combined.sutra"
+            out_json="$tmp_dir/result.json"
+            defs_lines="$(compose_source "$src" "$defs_path" "$combined")"
+            run_sutra_check_raw "$combined" "$out_json" "$tmp_dir"
+
+            if format_check_result "$out_json" "$src" "$defs_path" "$defs_lines" 0; then
+                local bin_out c_err t0 t1 t2 compile_ms run_ms run_rc
+                bin_out="$tmp_dir/watch_app"
+                c_err="$tmp_dir/compile.err"
+                rm -f "$bin_out" "$c_err"
+                t0="$(now_ms)"
+                if "$SUTRA" < "$combined" > "$bin_out" 2> "$c_err"; then
+                    t1="$(now_ms)"
+                    chmod +x "$bin_out"
+                    echo "--- Output ---"
+                    set +e
+                    "$bin_out"
+                    run_rc=$?
+                    set -e
+                    t2="$(now_ms)"
+                    compile_ms=$((t1 - t0))
+                    run_ms=$((t2 - t1))
+                    echo "---"
+                    echo "Compiled in ${compile_ms}ms | Ran in ${run_ms}ms | Exit code ${run_rc}"
+                    rm -f "$bin_out"
+                else
+                    echo "--- Compile Error ---"
+                    cat "$c_err" >&2 || true
+                    rm -f "$bin_out"
+                fi
+            fi
+            echo
+            echo "Watching for changes (Ctrl+C to stop)..."
+        fi
+        sleep 0.4
+    done
+}
+
+# Classify declarations that belong in the session `.defs.sutra` side-file.
+is_defs_line() {
+    local trimmed="$1"
+    case "$trimmed" in
+        define\ *|keep\ *|shared\ *|to\ *|trait\ *|thing\ *|allow\ *|deny\ *|use\ *)
+            return 0
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+print_repl_help() {
+    cat << 'REPL_HELP'
+Sutra v6 REPL Commands:
+  :help                Show this help message
+  :defs                Show current session definitions (.defs.sutra)
+  :defs <line>         Validate and append a definition/helper to session defs
+  :show                Show session defs and main body with line numbers
+  :check               Run Sutra checker on the current session
+  :clear [all|defs|body]  Clear session buffer(s) (default: all)
+  :save <path>         Save session body to <path> (and companion .defs.sutra if non-empty)
+  :quit                Exit the REPL (aliases: :q, :exit)
+
+Tips:
+  - End a line with ':' to enter a multi-line block (finish with a blank line).
+  - Every line/block is validated before committing so errors never poison your session.
+REPL_HELP
+}
+
+repl_validate_and_maybe_run() {
+    local defs_file="$1"
+    local body_file="$2"
+    local tmp_dir="$3"
+    local do_run="$4"
+    local last_out="$5"
+
+    local combined out_json defs_lines
+    combined="$tmp_dir/repl_combined.sutra"
+    out_json="$tmp_dir/repl_check.json"
+    defs_lines="$(compose_source "$body_file" "$defs_file" "$combined")"
+    run_sutra_check_raw "$combined" "$out_json" "$tmp_dir"
+
+    if ! format_check_result "$out_json" "session.sutra" "session.defs.sutra" "$defs_lines" 0 >/dev/null; then
+        format_check_result "$out_json" "session.sutra" "session.defs.sutra" "$defs_lines" 0 || true
+        return 1
+    fi
+
+    local bin_out c_err new_out run_rc=0
+    bin_out="$tmp_dir/repl_bin"
+    c_err="$tmp_dir/repl_compile.err"
+    new_out="$tmp_dir/repl_new.out"
+    rm -f "$bin_out" "$c_err" "$new_out"
+
+    if ! "$SUTRA" < "$combined" > "$bin_out" 2> "$c_err"; then
+        if [ -s "$c_err" ]; then
+            cat "$c_err"
+        elif [ -s "$bin_out" ] && ! LC_ALL=C head -c 4 "$bin_out" | grep -q $'^\x7fELF'; then
+            cat "$bin_out"
+        else
+            echo "[FAIL] Compilation failed"
+        fi
+        rm -f "$bin_out"
+        return 1
+    fi
+    chmod +x "$bin_out"
+
+    if [ "$do_run" = "1" ]; then
+        set +e
+        "$bin_out" </dev/null > "$new_out"
+        run_rc=$?
+        set -e
+        if [ -s "$new_out" ]; then
+            if command -v python3 >/dev/null 2>&1; then
+                python3 - "$last_out" "$new_out" << 'PY'
+import sys
+prev = open(sys.argv[1], "rb").read()
+curr = open(sys.argv[2], "rb").read()
+if curr.startswith(prev):
+    delta = curr[len(prev):]
+    if delta:
+        sys.stdout.buffer.write(delta)
+else:
+    sys.stdout.buffer.write(curr)
+PY
+            else
+                cat "$new_out"
+            fi
+        fi
+        cp "$new_out" "$last_out"
+        if [ "$run_rc" -ne 0 ]; then
+            echo "(exited with status $run_rc)"
+        fi
+    fi
+    rm -f "$bin_out"
+    return 0
+}
+
+SUTRA_REPL_DIR=""
+cleanup_repl_dir() {
+    if [ -n "${SUTRA_REPL_DIR:-}" ]; then
+        rm -rf "$SUTRA_REPL_DIR"
+        SUTRA_REPL_DIR=""
+    fi
+}
+
+run_repl_cmd() {
+    ensure_sutra
+    local repl_dir defs_file body_file hist_file last_out
+    repl_dir="$(mktemp -d)"
+    SUTRA_REPL_DIR="$repl_dir"
+    trap 'cleanup_repl_dir' EXIT INT TERM
+    defs_file="$repl_dir/session.defs.sutra"
+    body_file="$repl_dir/session.sutra"
+    hist_file="$repl_dir/history"
+    last_out="$repl_dir/last.out"
+    : > "$defs_file"
+    : > "$body_file"
+    : > "$hist_file"
+    : > "$last_out"
+
+    local is_tty=0
+    [ -t 0 ] && is_tty=1
+
+    echo "Sutra v6 Interactive Shell"
+    echo "Type :help for commands, :quit to exit."
+
+    while true; do
+        local line=""
+        if [ "$is_tty" -eq 1 ]; then
+            if ! IFS= read -e -r -p "sutra> " line; then
+                echo
+                break
+            fi
+            [ -n "$line" ] && history -s "$line" && printf '%s\n' "$line" >> "$hist_file"
+        else
+            printf 'sutra> '
+            if ! IFS= read -r line; then
+                echo
+                break
+            fi
+            [ -n "$line" ] && printf '%s\n' "$line" >> "$hist_file"
+        fi
+
+        local trimmed
+        trimmed="$(printf '%s' "$line" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+        [ -n "$trimmed" ] || continue
+
+        case "$trimmed" in
+            :quit|:q|:exit)
+                break
+                ;;
+            :help|:h)
+                print_repl_help
+                ;;
+            :show)
+                echo "--- session.defs.sutra ---"
+                if [ -s "$defs_file" ]; then
+                    nl -ba "$defs_file"
+                else
+                    echo "(empty)"
+                fi
+                echo "--- session.sutra ---"
+                if [ -s "$body_file" ]; then
+                    nl -ba "$body_file"
+                else
+                    echo "(empty)"
+                fi
+                ;;
+            :check)
+                local combined out_json defs_lines
+                combined="$repl_dir/repl_combined.sutra"
+                out_json="$repl_dir/repl_check.json"
+                defs_lines="$(compose_source "$body_file" "$defs_file" "$combined")"
+                run_sutra_check_raw "$combined" "$out_json" "$repl_dir"
+                format_check_result "$out_json" "session.sutra" "session.defs.sutra" "$defs_lines" 0 || true
+                ;;
+            :clear|:clear\ all)
+                : > "$defs_file"
+                : > "$body_file"
+                : > "$last_out"
+                echo "Cleared session defs and body."
+                ;;
+            :clear\ defs)
+                : > "$defs_file"
+                : > "$last_out"
+                echo "Cleared session defs."
+                ;;
+            :clear\ body)
+                : > "$body_file"
+                : > "$last_out"
+                echo "Cleared session body."
+                ;;
+            :save)
+                echo "usage: :save <path>"
+                ;;
+            :save\ *)
+                local save_path
+                save_path="$(printf '%s' "${trimmed#:save }" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+                if [ -z "$save_path" ]; then
+                    echo "usage: :save <path>"
+                    continue
+                fi
+                mkdir -p "$(dirname "$save_path")"
+                case "$save_path" in
+                    *.defs.sutra)
+                        cp "$defs_file" "$save_path"
+                        echo "Saved definitions to $save_path"
+                        ;;
+                    *)
+                        cp "$body_file" "$save_path"
+                        if [ -s "$defs_file" ]; then
+                            local save_dir save_base save_defs
+                            save_dir="$(dirname "$save_path")"
+                            save_base="$(basename "$save_path" .sutra)"
+                            save_defs="$save_dir/$save_base.defs.sutra"
+                            cp "$defs_file" "$save_defs"
+                            echo "Saved session to $save_path and $save_defs"
+                        else
+                            echo "Saved session to $save_path"
+                        fi
+                        ;;
+                esac
+                ;;
+            :defs)
+                echo "--- session.defs.sutra ---"
+                if [ -s "$defs_file" ]; then
+                    nl -ba "$defs_file"
+                else
+                    echo "(empty)"
+                fi
+                ;;
+            :defs\ *|*)
+                local target_kind="body"
+                local entry="$line"
+                if [[ "$trimmed" == :defs\ * ]]; then
+                    target_kind="defs"
+                    entry="${trimmed#:defs }"
+                elif [[ "$trimmed" == :* ]]; then
+                    echo "Unknown command: $trimmed (type :help for commands)"
+                    continue
+                elif is_defs_line "$trimmed"; then
+                    target_kind="defs"
+                fi
+
+                local entry_trimmed
+                entry_trimmed="$(printf '%s' "$entry" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+                local block="$entry"
+                if [[ "$entry_trimmed" == *: ]]; then
+                    while true; do
+                        local cont=""
+                        if [ "$is_tty" -eq 1 ]; then
+                            if ! IFS= read -e -r -p "... " cont; then
+                                break
+                            fi
+                        else
+                            if ! IFS= read -r cont; then
+                                break
+                            fi
+                        fi
+                        [ -n "$cont" ] || break
+                        [ "$is_tty" -eq 1 ] && history -s "$cont"
+                        printf '%s\n' "$cont" >> "$hist_file"
+                        block="${block}"$'\n'"${cont}"
+                    done
+                fi
+
+                local cand_defs="$repl_dir/cand.defs.sutra"
+                local cand_body="$repl_dir/cand.sutra"
+                cp "$defs_file" "$cand_defs"
+                cp "$body_file" "$cand_body"
+                if [ "$target_kind" = "defs" ]; then
+                    printf '%s\n' "$block" >> "$cand_defs"
+                    if repl_validate_and_maybe_run "$cand_defs" "$cand_body" "$repl_dir" 0 "$last_out"; then
+                        cp "$cand_defs" "$defs_file"
+                        echo "(added to session defs)"
+                    else
+                        echo "(rejected — session unchanged)"
+                    fi
+                else
+                    printf '%s\n' "$block" >> "$cand_body"
+                    if repl_validate_and_maybe_run "$cand_defs" "$cand_body" "$repl_dir" 1 "$last_out"; then
+                        cp "$cand_body" "$body_file"
+                    else
+                        echo "(rejected — session unchanged)"
+                    fi
+                fi
+                ;;
+        esac
+    done
+    cleanup_repl_dir
+    trap - EXIT INT TERM
+}
+
+run_studio_cmd() {
+    local port="7420"
+    local desktop=0
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --port)
+                shift
+                [ "$#" -gt 0 ] || die "Missing value for --port"
+                port="$1"
+                shift
+                ;;
+            --port=*)
+                port="${1#--port=}"
+                shift
+                ;;
+            --desktop)
+                desktop=1
+                shift
+                ;;
+            *)
+                die "Unknown option for studio: $1 (usage: ./sutractl studio [--port 7420] [--desktop])"
+                ;;
+        esac
+    done
+    case "$port" in
+        ''|*[!0-9]*) die "Invalid port number: $port" ;;
+    esac
+    if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+        die "Port out of range (1-65535): $port"
+    fi
+
+    local studio_dir="$ROOT/studio"
+    local studio_src="$studio_dir/sutra_studio.sutra"
+    local studio_bin="$studio_dir/sutra-studio"
+    local launcher="$studio_dir/desktop_launcher.py"
+
+    if [ ! -x "$studio_bin" ]; then
+        ensure_sutra
+        [ -f "$studio_src" ] || die "Sutra Studio backend source not found: $studio_src"
+        echo "Building Sutra Studio backend: $studio_bin"
+        "$SUTRA" < "$studio_src" > "$studio_bin"
+        chmod +x "$studio_bin"
+    fi
+
+    if [ "$desktop" -eq 1 ]; then
+        command -v python3 >/dev/null 2>&1 || die "python3 is required for --desktop mode"
+        [ -f "$launcher" ] || die "Desktop launcher not found: $launcher"
+        exec python3 "$launcher" --port "$port"
+    fi
+
+    echo "Starting Sutra Studio on http://127.0.0.1:$port"
+    exec env SUTRA_STUDIO_HOST="127.0.0.1" SUTRA_STUDIO_PORT="$port" "$studio_bin" --port "$port"
+}
+
 cmd="${1:-help}"
 case "$cmd" in
     run)
         src="${2:?usage: ./sutractl run <file.sutra> [args...]}"
+        [ -f "$src" ] || die "File not found: $src"
+        ensure_sutra
         shift 2
-        out="$(mktemp)"
-        trap 'rm -f "$out"' EXIT
-        "$SUTRA" < "$src" > "$out"
+        tmp_dir="$(mktemp -d)"
+        trap 'rm -rf "$tmp_dir"' EXIT
+        defs_path="$(companion_defs_for "$src")"
+        combined="$tmp_dir/combined.sutra"
+        compose_source "$src" "$defs_path" "$combined" >/dev/null
+        out="$tmp_dir/app"
+        "$SUTRA" < "$combined" > "$out"
         chmod +x "$out"
         "$out" "$@"
         ;;
     build)
         src="${2:?usage: ./sutractl build <file.sutra> <output>}"
         out="${3:?usage: ./sutractl build <file.sutra> <output>}"
-        "$SUTRA" < "$src" > "$out"
+        [ -f "$src" ] || die "File not found: $src"
+        ensure_sutra
+        tmp_dir="$(mktemp -d)"
+        trap 'rm -rf "$tmp_dir"' EXIT
+        defs_path="$(companion_defs_for "$src")"
+        combined="$tmp_dir/combined.sutra"
+        compose_source "$src" "$defs_path" "$combined" >/dev/null
+        "$SUTRA" < "$combined" > "$out"
         chmod +x "$out"
         echo "Built native x86-64 binary: $out"
         ;;
     emit)
         src="${2:?usage: ./sutractl emit <file.sutra> <output>}"
         out="${3:?usage: ./sutractl emit <file.sutra> <output>}"
-        "$SUTRA" < "$src" > "$out"
+        [ -f "$src" ] || die "File not found: $src"
+        ensure_sutra
+        tmp_dir="$(mktemp -d)"
+        trap 'rm -rf "$tmp_dir"' EXIT
+        defs_path="$(companion_defs_for "$src")"
+        combined="$tmp_dir/combined.sutra"
+        compose_source "$src" "$defs_path" "$combined" >/dev/null
+        "$SUTRA" < "$combined" > "$out"
         echo "Emitted target artifact: $out"
         ;;
+    check)
+        shift
+        run_check_cmd "$@"
+        ;;
+    watch)
+        shift
+        run_watch_cmd "$@"
+        ;;
+    repl)
+        shift
+        run_repl_cmd "$@"
+        ;;
+    studio)
+        shift
+        run_studio_cmd "$@"
+        ;;
     self-host)
+        ensure_sutra
         mkdir -p "$ROOT/build"
         "$SUTRA" < "$ROOT/src/sutra.sutra" > "$ROOT/build/sutra2"
         chmod +x "$ROOT/build/sutra2"
@@ -43,12 +921,16 @@ case "$cmd" in
         ;;
     *)
         cat << 'USAGE'
-Sutra v4 — One-Command Runner
-  ./sutractl run <file.sutra> [args...]   Compile to native x86-64 and run
-  ./sutractl build <file.sutra> <out>     Compile to standalone ELF64 binary
-  ./sutractl emit <file.sutra> <out>      Emit IR / Verilog / QASM / HTML / SQL / WASM
-  ./sutractl self-host                    Verify bit-for-bit Stage 2/3 self-hosting
-  ./sutractl test                         Run full automated test suite
+Sutra v6 — One-Command Runner & Developer CLI
+  ./sutractl run <file.sutra> [args...]        Compile to native x86-64 and run
+  ./sutractl build <file.sutra> <out>          Compile to standalone ELF64 binary
+  ./sutractl emit <file.sutra> <out>           Emit IR / Verilog / QASM / HTML / SQL / WASM
+  ./sutractl check [--json] <file.sutra>       Check syntax/types/capabilities (auto-loads .defs.sutra)
+  ./sutractl watch <file.sutra>                Watch file + .defs.sutra, live-check, build & run
+  ./sutractl repl                              Interactive Sutra shell (with session .defs.sutra)
+  ./sutractl studio [--port 7420] [--desktop]  Launch Sutra Studio IDE (web or desktop wrapper)
+  ./sutractl self-host                         Verify bit-for-bit Stage 2/3 self-hosting
+  ./sutractl test                              Run full automated test suite
 USAGE
         ;;
 esac

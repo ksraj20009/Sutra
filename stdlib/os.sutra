@@ -1,0 +1,131 @@
+# Sutra v6 Standard Library — Zero-Libc Linux OS Helpers
+#
+# Required capabilities in the importing program:
+#   - `allow os`   : required for dynamic-path folder/file syscalls
+#                    (`os_list_dir`, `os_ensure_folder`, `os_has_file`,
+#                     `os_write_file`, `os_rename`, `os_delete`,
+#                     `os_cwd`, `os_chdir`)
+#   - `allow env`  : required for `os_get_env` (also covered by `allow os`
+#                    unless explicitly blocked by `deny env` or `deny os`)
+#   - `allow folder "<dir>"` : suffices for direct literal-path folder calls
+#                    in user code; dynamic helpers below require `allow os`.
+#   - No capability is required for `os_arg_count` or `os_get_arg`.
+#
+# Note: This module intentionally omits top-level `allow` statements so the
+# importing application remains in full control of its sandbox policy and
+# `deny` overrides (Utsarga-Apavada).
+#
+# Shared output buffers populated by helper actions:
+#   - `os_out`      : result text from `os_get_arg`, `os_get_env`, `os_cwd`,
+#                     and `os_list_dir`
+#   - `os_path_buf` : joined path produced by `os_join_path`
+
+shared text os_out size 4096
+shared text os_path_buf size 1024
+
+# Return CLI argument count (argc).
+to os_arg_count:
+    give back args count
+
+# Copy CLI argument at 0-based index `idx` into `os_out`; returns byte length.
+to os_get_arg with idx:
+    clear os_out
+    arg idx into os_out
+    give back size of os_out
+
+# Look up environment variable `key` into `os_out`; returns byte length.
+# Requires `allow env` or `allow os` (blocked by `deny env`).
+to os_get_env with text key:
+    clear os_out
+    env key into os_out
+    give back size of os_out
+
+# Store current working directory (sys_getcwd) in `os_out`; returns byte length.
+# Requires `allow os` or `allow folder`.
+to os_cwd:
+    clear os_out
+    current folder into os_out
+    give back size of os_out
+
+# Change current working directory (sys_chdir); returns syscall status (0 = OK).
+# Requires `allow os`.
+to os_chdir with text dir:
+    change folder dir
+    give back status
+
+# List directory entries (sys_getdents64) into `os_out` as newline-separated names
+# (skipping `.` and `..`). Returns entry count, or -1 on error.
+# Requires `allow os`.
+to os_list_dir with text dir:
+    clear os_out
+    list files in dir into os_out
+    give back status
+
+# Check whether `path` exists (sys_faccessat); returns 1 if present, else 0.
+# Requires `allow os` (for dynamic paths).
+to os_has_file with text path:
+    give back file exists path
+
+# Ensure folder `dir` exists (sys_mkdirat, mode 0755).
+# Returns 0 if already present or newly created; negative errno on failure.
+# Requires `allow os`.
+to os_ensure_folder with text dir:
+    when (file exists dir) is 1:
+        give back 0
+    make folder dir
+    give back status
+
+# Write `body` to `path` (creates or truncates); returns status.
+# Requires `allow os` (for dynamic paths).
+to os_write_file with text path, text body:
+    write body to file path
+    give back status
+
+# Rename/move `old_path` to `new_path` (sys_renameat); returns status (0 = OK).
+# Requires `allow os`.
+to os_rename with text old_path, text new_path:
+    rename file old_path to new_path
+    give back status
+
+# Delete file or empty folder at `path` (sys_unlinkat, AT_REMOVEDIR fallback);
+# returns status (0 = OK). Requires `allow os`.
+to os_delete with text path:
+    delete file path
+    give back status
+
+# Join `dir` and `name` with a single `/` into `os_path_buf`; returns length.
+to os_join_path with text dir, text name:
+    clear os_path_buf
+    set dlen to size of dir
+    set i to 0
+    while i is less than dlen:
+        add letter (byte i of dir) to os_path_buf
+        increase i by 1
+    when dlen is more than 0:
+        when (byte (dlen minus 1) of dir) is not 47:
+            add letter 47 to os_path_buf
+    set nlen to size of name
+    set j to 0
+    while j is less than nlen:
+        add letter (byte j of name) to os_path_buf
+        increase j by 1
+    give back size of os_path_buf
+
+# Count non-empty newline-delimited entries in a directory listing buffer.
+to os_entry_count with text listing:
+    set total to 0
+    set in_line to 0
+    set n to size of listing
+    set i to 0
+    while i is less than n:
+        set ch to byte i of listing
+        when ch is 10:
+            when in_line is 1:
+                increase total by 1
+                set in_line to 0
+        otherwise:
+            set in_line to 1
+        increase i by 1
+    when in_line is 1:
+        increase total by 1
+    give back total

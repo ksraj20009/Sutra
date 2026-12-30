@@ -1,0 +1,88 @@
+# Sutra v6 Showcase App 13 — Zero-Libc OS File Manager
+# Demonstrates capability-gated Linux x86-64 syscalls (`allow os`, `allow env`)
+# plus v6 conversational syntax (`keep ... as`, `make ... be`, `when ...:`,
+# and `repeat N times:`).
+
+allow screen
+allow os
+allow env
+
+keep demo_dir as "/tmp/sutra_v6_file_manager"
+keep note_file as "/tmp/sutra_v6_file_manager/hello.txt"
+keep renamed_file as "/tmp/sutra_v6_file_manager/archive.txt"
+keep repeat_log as "/tmp/sutra_v6_file_manager/log.txt"
+
+shared text cwd_buf size 512
+shared text home_buf size 512
+shared text arg0_buf size 512
+shared text entries_buf size 2048
+shared text log_buf size 256
+
+show "=== Sutra v6 OS File Manager ==="
+
+# 1. Process arguments & environment
+make argc be args count
+arg 0 into arg0_buf
+env "HOME" into home_buf
+current folder into cwd_buf
+
+show "argc={argc}"
+show "arg0={arg0_buf}"
+show "HOME={home_buf}"
+show "cwd={cwd_buf}"
+
+# 2. Clean any leftover folder from a previous run, then create workspace folder
+when (file exists demo_dir) is 1:
+    when (file exists note_file) is 1:
+        delete file note_file
+    when (file exists renamed_file) is 1:
+        delete file renamed_file
+    when (file exists repeat_log) is 1:
+        delete file repeat_log
+    delete file demo_dir
+
+make folder demo_dir
+make mk_rc be status
+show "mkdir status={mk_rc}"
+
+# 3. Write files (including a bounded `repeat N times:` loop)
+write "Namaste from Sutra v6 zero-libc syscalls!" to file note_file
+
+clear log_buf
+make step be 0
+repeat 3 times:
+    increase step by 1
+    add "tick" to log_buf
+    add letter 10 to log_buf
+write log_buf to file repeat_log
+
+make note_before be file exists note_file
+make arch_before be file exists renamed_file
+show "note exists (before rename)={note_before}"
+show "archive exists (before rename)={arch_before}"
+
+# 4. List files in directory via sys_getdents64
+list files in demo_dir into entries_buf
+make entry_count be status
+show "entries count={entry_count}"
+show "entries:"
+show entries_buf
+
+# 5. Rename file via sys_renameat and verify existence
+rename file note_file to renamed_file
+make mv_rc be status
+make note_after be file exists note_file
+make arch_after be file exists renamed_file
+show "rename status={mv_rc}"
+show "note exists (after rename)={note_after}"
+show "archive exists (after rename)={arch_after}"
+
+# 6. Clean up files and empty directory via sys_unlinkat (+ AT_REMOVEDIR)
+delete file renamed_file
+delete file repeat_log
+delete file demo_dir
+make rm_rc be status
+make dir_after be file exists demo_dir
+show "rmdir status={rm_rc}"
+show "demo_dir exists (after cleanup)={dir_after}"
+show "=== Done ({step} ticks logged) ==="

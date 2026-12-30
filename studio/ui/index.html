@@ -1,0 +1,3878 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Sutra Studio v6</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='20' height='20' rx='5' fill='%230f1623' stroke='%23f59e0b' stroke-width='1.8'/%3E%3Cpath d='M8 7.5L5.5 12L8 16.5M16 7.5L18.5 12L16 16.5' fill='none' stroke='%2338bdf8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='2.3' fill='%23f59e0b'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --editor-font-size: 13px;
+      --editor-line-h: 20px;
+      --editor-pad-x: 12px;
+      --editor-pad-y: 10px;
+
+      /* Dark theme (default) */
+      --bg-shell: #0a0e16;
+      --bg-toolbar: #0f1623;
+      --bg-pane: #111927;
+      --bg-pane-hdr: #141e2e;
+      --bg-editor: #0c121e;
+      --bg-gutter: #0f1726;
+      --bg-input: #0b111c;
+      --bg-hover: #1b283d;
+      --bg-active: #1d324d;
+      --bg-chip: #1a2436;
+      --bg-banner: #1e2433;
+      --bg-backdrop: rgb(3 7 18 / 0.72);
+
+      --border: #202d42;
+      --border-strong: #2f4260;
+
+      --text: #e6edf7;
+      --text-muted: #93a6bf;
+      --text-dim: #647996;
+
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --accent-ink: #0f172a;
+      --cyan: #38bdf8;
+      --cyan-soft: rgb(56 189 248 / 0.14);
+      --green: #34d399;
+      --green-soft: rgb(52 211 153 / 0.15);
+      --red: #f87171;
+      --red-soft: rgb(248 113 113 / 0.16);
+      --amber: #fbbf24;
+      --amber-soft: rgb(251 191 36 / 0.14);
+      --violet: #c084fc;
+      --teal: #2dd4bf;
+
+      /* Syntax tokens (dark) */
+      --tok-kw: #7dd3fc;
+      --tok-cap: #2dd4bf;
+      --tok-str: #86efac;
+      --tok-interp: #fbbf24;
+      --tok-num: #f9a8d4;
+      --tok-cmt: #647996;
+      --tok-op: #94a3b8;
+      --tok-def: #fcd34d;
+
+      /* Scrollbars */
+      --sb-track: #0d1421;
+      --sb-thumb: #3b4f6e;
+
+      /* Layout track defaults */
+      --w-sidebar: 248px;
+      --w-preview: 350px;
+      --fr-editor: 1.12fr;
+      --h-terminal: 190px;
+      --h-defs: 155px;
+
+      color-scheme: dark;
+      accent-color: var(--cyan);
+    }
+
+    :root[data-theme="light"] {
+      --bg-shell: #eef2f7;
+      --bg-toolbar: #ffffff;
+      --bg-pane: #f8fafc;
+      --bg-pane-hdr: #f1f5f9;
+      --bg-editor: #ffffff;
+      --bg-gutter: #f1f5f9;
+      --bg-input: #ffffff;
+      --bg-hover: #e2e8f0;
+      --bg-active: #dbeafe;
+      --bg-chip: #e2e8f0;
+      --bg-banner: #fef3c7;
+      --bg-backdrop: rgb(15 23 42 / 0.45);
+
+      --border: #d4dce6;
+      --border-strong: #94a3b8;
+
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+
+      --accent: #b45309;
+      --accent-hover: #92400e;
+      --accent-ink: #ffffff;
+      --cyan: #0284c7;
+      --cyan-soft: rgb(2 132 199 / 0.12);
+      --green: #047857;
+      --green-soft: rgb(4 120 87 / 0.12);
+      --red: #dc2626;
+      --red-soft: rgb(220 38 38 / 0.12);
+      --amber: #b45309;
+      --amber-soft: rgb(180 83 9 / 0.12);
+      --violet: #7e22ce;
+      --teal: #0f766e;
+
+      /* Syntax tokens (light) */
+      --tok-kw: #0369a1;
+      --tok-cap: #0f766e;
+      --tok-str: #15803d;
+      --tok-interp: #b45309;
+      --tok-num: #be185d;
+      --tok-cmt: #64748b;
+      --tok-op: #475569;
+      --tok-def: #92400e;
+
+      --sb-track: #e2e8f0;
+      --sb-thumb: #64748b;
+
+      color-scheme: light;
+      accent-color: var(--cyan);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      block-size: 100dvh;
+      inline-size: 100%;
+      overflow: hidden;
+      background: var(--bg-shell);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    /* Scrollbars */
+    .scroller {
+      scrollbar-width: thin;
+      scrollbar-color: var(--sb-thumb) var(--sb-track);
+      overscroll-behavior: contain;
+    }
+
+    @supports not (scrollbar-color: auto) {
+      .scroller { scrollbar-width: auto; }
+      .scroller::-webkit-scrollbar { width: 9px; height: 9px; }
+      .scroller::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 5px; }
+      .scroller::-webkit-scrollbar-track { background: var(--sb-track); }
+    }
+
+    /* App Shell Grid */
+    .app-shell {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "toolbar"
+        "workspace"
+        "terminal"
+        "statusbar";
+      block-size: 100dvh;
+      inline-size: 100%;
+      overflow: hidden;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      grid-area: toolbar;
+      display: flex;
+      align-items: safe center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      background: var(--bg-toolbar);
+      border-block-end: 1px solid var(--border);
+      min-inline-size: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      font-size: 13.5px;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      padding-inline-end: 6px;
+    }
+
+    .brand svg {
+      display: block;
+      inline-size: 22px;
+      block-size: 22px;
+      flex: none;
+    }
+
+    .version-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--amber-soft);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    }
+
+    .tb-sep {
+      inline-size: 1px;
+      block-size: 20px;
+      background: var(--border);
+      margin-inline: 2px;
+      flex: none;
+    }
+
+    .active-file-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--bg-chip);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      max-inline-size: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dirty-dot {
+      inline-size: 7px;
+      block-size: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+      flex: none;
+    }
+
+    .tb-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+
+    .tb-spacer {
+      margin-inline-start: auto;
+    }
+
+    button, select, input, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-chip);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 1px;
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: transparent;
+    }
+
+    .btn-danger {
+      background: var(--red-soft);
+      color: var(--red);
+      border-color: color-mix(in srgb, var(--red) 45%, transparent);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--red) 25%, transparent);
+    }
+
+    .btn-ok {
+      background: var(--green-soft);
+      color: var(--green);
+      border-color: color-mix(in srgb, var(--green) 45%, transparent);
+    }
+
+    .btn-sm {
+      padding: 2px 7px;
+      font-size: 11px;
+      border-radius: 5px;
+    }
+
+    .btn-icon {
+      padding: 3px 6px;
+      min-inline-size: 26px;
+    }
+
+    .btn[aria-pressed="true"] {
+      background: var(--cyan-soft);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    select.ctrl, input.ctrl {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 12px;
+      min-inline-size: 0;
+    }
+
+    label.toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-chip);
+      font-size: 11.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    label.toggle-pill input[type="checkbox"] {
+      margin: 0;
+      inline-size: 13px;
+      block-size: 13px;
+      cursor: pointer;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .status-pill.live {
+      background: var(--green-soft);
+      color: var(--green);
+      border-color: color-mix(in srgb, var(--green) 40%, transparent);
+    }
+
+    .status-pill.offline {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: color-mix(in srgb, var(--amber) 40%, transparent);
+    }
+
+    .status-dot {
+      inline-size: 6px;
+      block-size: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      grid-area: workspace;
+      display: grid;
+      grid-template-columns: var(--w-sidebar) 4px minmax(240px, var(--fr-editor)) 4px minmax(240px, 1fr) 4px var(--w-preview);
+      grid-template-areas: "explorer rs1 editor rs2 rightpane rs3 preview";
+      min-block-size: 0;
+      min-inline-size: 0;
+      overflow: hidden;
+      background: var(--bg-shell);
+    }
+
+    .workspace[data-layout="focus"] {
+      grid-template-columns: var(--w-sidebar) 4px minmax(360px, 1.7fr) 4px minmax(240px, 0.9fr);
+      grid-template-areas: "explorer rs1 editor rs2 rightpane";
+    }
+    .workspace[data-layout="focus"] .resizer-3,
+    .workspace[data-layout="focus"] .preview-pane { display: none; }
+
+    .workspace[data-layout="mirror"] {
+      grid-template-columns: minmax(320px, 1fr) 4px minmax(320px, 1.1fr);
+      grid-template-areas: "editor rs2 rightpane";
+    }
+    .workspace[data-layout="mirror"] .explorer-pane,
+    .workspace[data-layout="mirror"] .resizer-1,
+    .workspace[data-layout="mirror"] .resizer-3,
+    .workspace[data-layout="mirror"] .preview-pane { display: none; }
+
+    .workspace[data-layout="preview"] {
+      grid-template-columns: var(--w-sidebar) 4px minmax(280px, 1fr) 4px minmax(320px, 1.2fr);
+      grid-template-areas: "explorer rs1 editor rs3 preview";
+    }
+    .workspace[data-layout="preview"] .resizer-2,
+    .workspace[data-layout="preview"] .right-pane { display: none; }
+
+    /* Pane Resizers */
+    .resizer {
+      background: var(--border);
+      cursor: col-resize;
+      position: relative;
+      transition: background 100ms ease;
+    }
+    .resizer:hover, .resizer.dragging {
+      background: var(--cyan);
+    }
+    .resizer-1 { grid-area: rs1; }
+    .resizer-2 { grid-area: rs2; }
+    .resizer-3 { grid-area: rs3; }
+
+    .resizer-h {
+      block-size: 4px;
+      inline-size: 100%;
+      background: var(--border);
+      cursor: row-resize;
+      flex: none;
+    }
+    .resizer-h:hover, .resizer-h.dragging {
+      background: var(--cyan);
+    }
+
+    /* Generic Pane */
+    .pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-pane);
+      min-inline-size: 0;
+      min-block-size: 0;
+      overflow: hidden;
+    }
+
+    .pane-hdr {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      background: var(--bg-pane-hdr);
+      border-block-end: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      flex: none;
+      min-inline-size: 0;
+    }
+
+    .pane-hdr-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-inline-start: auto;
+      text-transform: none;
+      letter-spacing: 0;
+      font-weight: 500;
+    }
+
+    /* Explorer */
+    .explorer-pane { grid-area: explorer; }
+
+    .scope-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 5px 8px;
+      background: var(--bg-pane-hdr);
+      border-block-end: 1px solid var(--border);
+      font-size: 11px;
+    }
+
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--bg-input);
+    }
+
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg button[aria-pressed="true"] {
+      background: var(--cyan-soft);
+      color: var(--cyan);
+    }
+
+    .seg button.warn-active[aria-pressed="true"] {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .dir-bar {
+      display: flex;
+      gap: 3px;
+      padding: 5px 6px;
+      border-block-end: 1px solid var(--border);
+      align-items: center;
+    }
+
+    .dir-bar input {
+      flex: 1 1 auto;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 6px;
+    }
+
+    .file-list {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-gutter: stable;
+      padding: 4px;
+      list-style: none;
+      margin: 0;
+    }
+
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 12px;
+      user-select: none;
+      border: 1px solid transparent;
+    }
+
+    .file-item:hover {
+      background: var(--bg-hover);
+    }
+
+    .file-item.selected {
+      background: var(--bg-active);
+      border-color: color-mix(in srgb, var(--cyan) 50%, transparent);
+    }
+
+    .file-item .fi-tag {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 3px;
+      flex: none;
+      min-inline-size: 28px;
+      text-align: center;
+      background: var(--bg-chip);
+      color: var(--text-muted);
+    }
+
+    .file-item .fi-tag.dir { color: var(--amber); background: var(--amber-soft); }
+    .file-item .fi-tag.sutra { color: var(--cyan); background: var(--cyan-soft); }
+    .file-item .fi-tag.defs { color: var(--violet); background: rgb(192 132 252 / 0.16); }
+    .file-item .fi-tag.web { color: var(--green); background: var(--green-soft); }
+
+    .file-item .fi-name {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .file-item .fi-size {
+      color: var(--text-dim);
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      flex: none;
+    }
+
+    .explorer-note {
+      padding: 5px 8px;
+      font-size: 10.5px;
+      color: var(--text-dim);
+      border-block-start: 1px solid var(--border);
+      background: var(--bg-pane-hdr);
+    }
+
+    /* Center-Left Editor Stack */
+    .editor-pane { grid-area: editor; }
+
+    .tablist {
+      display: flex;
+      overflow-x: auto;
+      overflow-y: hidden;
+      background: var(--bg-pane-hdr);
+      border-block-end: 1px solid var(--border);
+      scrollbar-width: thin;
+      scrollbar-color: var(--sb-thumb) var(--sb-track);
+      flex: none;
+    }
+    @supports not (scrollbar-color: auto) {
+      .tablist { scrollbar-width: auto; }
+      .tablist::-webkit-scrollbar { height: 5px; }
+      .tablist::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 3px; }
+      .tablist::-webkit-scrollbar-track { background: var(--sb-track); }
+    }
+
+    .tab-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border: 0;
+      border-inline-end: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex: 0 0 auto;
+      max-inline-size: 210px;
+    }
+
+    .tab-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-inline-size: 0;
+    }
+
+    .tab-btn:hover { background: var(--bg-hover); color: var(--text); }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--bg-editor);
+      color: var(--text);
+    }
+
+    .tab-btn[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 2px solid var(--cyan);
+    }
+
+    .tab-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 16px;
+      block-size: 16px;
+      border-radius: 3px;
+      font-size: 13px;
+      line-height: 1;
+      color: var(--text-dim);
+      flex: 0 0 auto;
+    }
+    .tab-close:hover { background: var(--bg-hover); color: var(--text); }
+
+    .editor-stack-body {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-block-size: 0;
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+
+    .code-shell {
+      position: relative;
+      display: grid;
+      grid-template-columns: 46px minmax(0, 1fr);
+      flex: 1 1 auto;
+      min-block-size: 80px;
+      min-inline-size: 0;
+      background: var(--bg-editor);
+      overflow: hidden;
+    }
+
+    .gutter {
+      margin: 0;
+      background: var(--bg-gutter);
+      border-inline-end: 1px solid var(--border);
+      overflow: hidden;
+      padding: var(--editor-pad-y) 4px var(--editor-pad-y) 2px;
+      font-family: var(--font-mono);
+      font-size: var(--editor-font-size);
+      line-height: var(--editor-line-h);
+      color: var(--text-dim);
+      text-align: right;
+      user-select: none;
+      position: relative;
+    }
+
+    .gutter-inner {
+      will-change: transform;
+    }
+
+    .gutter-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 3px;
+      block-size: var(--editor-line-h);
+      padding-inline-end: 2px;
+      border-radius: 2px;
+    }
+
+    .gutter-row.has-error { color: var(--red); font-weight: 700; cursor: pointer; }
+    .gutter-row.has-warn { color: var(--amber); font-weight: 700; cursor: pointer; }
+    .gutter-row.is-active { background: rgb(56 189 248 / 0.08); color: var(--text); }
+
+    .gutter-dot {
+      inline-size: 7px;
+      block-size: 7px;
+      border-radius: 50%;
+      flex: none;
+    }
+    .gutter-dot.err { background: var(--red); }
+    .gutter-dot.warn { background: var(--amber); }
+
+    .code-stage {
+      position: relative;
+      min-inline-size: 0;
+      min-block-size: 0;
+      overflow: hidden;
+      background: var(--bg-editor);
+    }
+
+    .code-layer, .code-input {
+      margin: 0;
+      padding: var(--editor-pad-y) var(--editor-pad-x);
+      font-family: var(--font-mono);
+      font-size: var(--editor-font-size);
+      line-height: var(--editor-line-h);
+      tab-size: 4;
+      letter-spacing: 0;
+      word-spacing: 0;
+      font-variant-ligatures: none;
+      box-sizing: border-box;
+      border: 0;
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      overflow: auto;
+    }
+
+    .code-layer {
+      pointer-events: none;
+      color: var(--text);
+      overflow: hidden;
+      white-space: normal;
+      z-index: 1;
+    }
+
+    .code-layer-inner {
+      min-inline-size: max-content;
+      white-space: pre;
+      will-change: transform;
+    }
+
+    .code-line {
+      min-block-size: var(--editor-line-h);
+      block-size: var(--editor-line-h);
+      display: block;
+    }
+
+    .code-line.err-line { background: rgb(248 113 113 / 0.08); }
+    .code-line.warn-line { background: rgb(251 191 36 / 0.07); }
+    .code-line.flash-line { animation: lineFlash 900ms ease-out; }
+
+    @keyframes lineFlash {
+      from { background: rgb(56 189 248 / 0.34); }
+      to { background: transparent; }
+    }
+
+    .squig-layer {
+      pointer-events: none;
+      z-index: 2;
+      color: transparent;
+      overflow: hidden;
+    }
+
+    .squig-err {
+      text-decoration: underline wavy var(--red);
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 2px;
+      color: transparent;
+    }
+
+    .squig-warn {
+      text-decoration: underline wavy var(--amber);
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 2px;
+      color: transparent;
+    }
+
+    .code-input {
+      white-space: pre;
+      background: transparent;
+      color: transparent;
+      caret-color: var(--cyan);
+      resize: none;
+      outline: none;
+      z-index: 3;
+      scrollbar-width: thin;
+      scrollbar-color: var(--sb-thumb) var(--sb-track);
+    }
+
+    .code-input::selection {
+      background: rgb(56 189 248 / 0.3);
+      color: transparent;
+    }
+
+    /* Syntax token colors */
+    .t-kw { color: var(--tok-kw); font-weight: 600; }
+    .t-cap { color: var(--tok-cap); font-weight: 700; }
+    .t-str { color: var(--tok-str); }
+    .t-interp { color: var(--tok-interp); font-weight: 600; }
+    .t-num { color: var(--tok-num); }
+    .t-cmt { color: var(--tok-cmt); font-style: italic; }
+    .t-op { color: var(--tok-op); }
+    .t-def { color: var(--tok-def); text-decoration: underline dotted color-mix(in srgb, var(--tok-def) 55%, transparent); text-underline-offset: 2px; }
+
+    /* Diagnostic hover tooltip */
+    .diag-tooltip {
+      position: fixed;
+      z-index: 60;
+      max-inline-size: 360px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: var(--bg-toolbar);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 10px 28px rgb(0 0 0 / 0.42);
+      font-size: 12px;
+      pointer-events: none;
+    }
+    .diag-tooltip[hidden] { display: none; }
+    .diag-tooltip .dt-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-block-end: 3px;
+      font-weight: 700;
+    }
+    .diag-tooltip .dt-code {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--red-soft);
+      color: var(--red);
+    }
+    .diag-tooltip .dt-code.warn { background: var(--amber-soft); color: var(--amber); }
+    .diag-tooltip .dt-hint {
+      margin-block-start: 4px;
+      color: var(--cyan);
+      font-size: 11.5px;
+    }
+
+    /* Autocomplete Popup */
+    .ac-popup {
+      position: fixed;
+      z-index: 55;
+      inline-size: 250px;
+      max-block-size: 210px;
+      overflow-y: auto;
+      background: var(--bg-toolbar);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      box-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
+      padding: 3px;
+      list-style: none;
+      margin: 0;
+    }
+    .ac-popup[hidden] { display: none; }
+    .ac-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .ac-item.active, .ac-item:hover {
+      background: var(--bg-active);
+      color: var(--text);
+    }
+    .ac-kind {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: var(--bg-chip);
+      color: var(--text-dim);
+      font-family: var(--font-sans);
+      font-weight: 700;
+    }
+    .ac-kind.def { color: var(--amber); background: var(--amber-soft); }
+    .ac-kind.cap { color: var(--teal); background: rgb(45 212 191 / 0.14); }
+    .ac-kind.kw { color: var(--cyan); background: var(--cyan-soft); }
+
+    /* Docked .defs.sutra panel */
+    .defs-panel {
+      display: flex;
+      flex-direction: column;
+      flex: 0 0 var(--h-defs);
+      min-block-size: 0;
+      border-block-start: 1px solid var(--border);
+      background: var(--bg-pane);
+    }
+    .defs-panel.collapsed {
+      flex: 0 0 auto;
+    }
+    .defs-panel.collapsed .defs-body { display: none; }
+    .defs-body {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-block-size: 0;
+    }
+    .defs-shell {
+      position: relative;
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr);
+      flex: 1 1 auto;
+      min-block-size: 0;
+      background: var(--bg-editor);
+    }
+    .defs-hdr {
+      flex-wrap: wrap;
+      gap: 4px 6px;
+    }
+    .defs-title {
+      white-space: nowrap;
+      flex: none;
+    }
+    .defs-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgb(192 132 252 / 0.16);
+      color: var(--violet);
+      text-transform: none;
+      letter-spacing: 0;
+      max-inline-size: 140px;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Center-Right Dual Parallel Sub-Panes */
+    .right-pane {
+      grid-area: rightpane;
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+      min-block-size: 0;
+    }
+
+    .dual-container {
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-rows: minmax(0, 0.88fr) minmax(0, 1.32fr);
+      grid-template-columns: minmax(0, 1fr);
+      min-block-size: 0;
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+
+    .dual-container.side-by-side {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    }
+
+    .sub-pane {
+      display: flex;
+      flex-direction: column;
+      min-block-size: 0;
+      min-inline-size: 0;
+      overflow: hidden;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .dual-container.side-by-side .sub-pane {
+      border-block-end: 0;
+      border-inline-end: 1px solid var(--border);
+    }
+    .sub-pane:last-child { border: 0; }
+
+    /* Console Output */
+    .console-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 4px 8px;
+      background: var(--bg-pane);
+      border-block-end: 1px solid var(--border);
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      background: var(--bg-chip);
+      color: var(--text-muted);
+    }
+    .badge.ok { background: var(--green-soft); color: var(--green); }
+    .badge.err { background: var(--red-soft); color: var(--red); }
+    .badge.warn { background: var(--amber-soft); color: var(--amber); }
+    .badge.info { background: var(--cyan-soft); color: var(--cyan); }
+
+    .console-body {
+      flex: 1 1 auto;
+      overflow: auto;
+      scrollbar-gutter: stable;
+      padding: 8px 10px;
+      background: var(--bg-editor);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .c-sec-label {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      margin-block: 4px 2px;
+    }
+    .c-stderr { color: var(--red); }
+    .c-stdout { color: var(--text); }
+    .c-emit { color: var(--teal); }
+    .c-info { color: var(--text-muted); font-style: italic; }
+
+    .line-ref-link {
+      background: var(--red-soft);
+      color: var(--red);
+      border: 0;
+      border-radius: 3px;
+      padding: 0 4px;
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .line-ref-link:hover {
+      background: color-mix(in srgb, var(--red) 28%, transparent);
+    }
+
+    /* Parallel Code Mirror + Local AI Bridge */
+    .mirror-list {
+      flex: 1 1 38%;
+      min-block-size: 62px;
+      overflow: auto;
+      scrollbar-gutter: stable;
+      background: var(--bg-editor);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      padding: 6px 0;
+    }
+
+    .mirror-row {
+      display: flex;
+      flex-direction: column;
+      padding: 2px 8px;
+      border-inline-start: 2px solid transparent;
+      cursor: pointer;
+    }
+    .mirror-row:hover { background: var(--bg-hover); }
+    .mirror-row.m-err { border-inline-start-color: var(--red); background: rgb(248 113 113 / 0.08); }
+    .mirror-row.m-warn { border-inline-start-color: var(--amber); background: rgb(251 191 36 / 0.07); }
+
+    .mirror-line-top {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      white-space: pre;
+      overflow-x: auto;
+    }
+    .mirror-ln {
+      inline-size: 28px;
+      text-align: right;
+      color: var(--text-dim);
+      flex: none;
+      user-select: none;
+    }
+    .mirror-code { flex: 1 1 auto; min-inline-size: 0; color: var(--text); }
+    .mirror-diag {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 0 3px 36px;
+      font-family: var(--font-sans);
+      font-size: 11px;
+    }
+    .mirror-diag-hint { color: var(--cyan); }
+
+    /* Local AI Section */
+    .ai-box {
+      flex: 0 0 auto;
+      max-block-size: 68%;
+      display: flex;
+      flex-direction: column;
+      border-block-start: 1px solid var(--border);
+      background: var(--bg-pane);
+      overflow: hidden;
+    }
+
+    .ai-hdr {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      background: var(--bg-pane-hdr);
+      border-block-end: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      flex: none;
+    }
+
+    .ai-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 5px 8px;
+      overflow-y: auto;
+      min-block-size: 0;
+    }
+
+    .ai-field-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ai-field {
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1fr);
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ai-field-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .ai-field input.ctrl {
+      inline-size: 100%;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 6px;
+    }
+
+    .ai-row {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .ai-row input.ctrl {
+      flex: 1 1 130px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .ai-perm {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      flex-wrap: wrap;
+    }
+
+    .ai-reply {
+      padding: 6px 8px;
+      background: var(--bg-editor);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      min-block-size: 46px;
+      max-block-size: 150px;
+      overflow-y: auto;
+      font-family: var(--font-sans);
+    }
+
+    /* Diff Preview */
+    .diff-box {
+      border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
+      border-radius: 6px;
+      background: var(--bg-editor);
+      overflow: hidden;
+    }
+    .diff-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 8px;
+      background: var(--amber-soft);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber);
+    }
+    .diff-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      max-block-size: 160px;
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    .diff-col {
+      min-inline-size: 0;
+      border-inline-end: 1px solid var(--border);
+    }
+    .diff-col:last-child { border-inline-end: 0; }
+    .diff-line {
+      padding: 0 6px;
+      white-space: pre;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-block-size: 16px;
+    }
+    .diff-line.del { background: rgb(248 113 113 / 0.16); color: var(--red); }
+    .diff-line.add { background: rgb(52 211 153 / 0.16); color: var(--green); }
+    .diff-line.ctx { color: var(--text-dim); }
+
+    /* Right Preview Pane */
+    .preview-pane { grid-area: preview; }
+
+    .url-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 6px;
+      background: var(--bg-pane-hdr);
+      border-block-end: 1px solid var(--border);
+    }
+    .url-bar input {
+      flex: 1 1 auto;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 3px 7px;
+    }
+
+    .iframe-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 6px 9px;
+      background: var(--bg-banner);
+      border-block-end: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.38;
+    }
+    .iframe-banner strong { color: var(--amber); }
+
+    .preview-frame-wrap {
+      flex: 1 1 auto;
+      min-block-size: 0;
+      background: #ffffff;
+      position: relative;
+    }
+    .preview-frame {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      border: 0;
+      background: #ffffff;
+    }
+
+    /* Integrated Terminal Drawer */
+    .terminal-drawer {
+      grid-area: terminal;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-pane);
+      border-block-start: 1px solid var(--border);
+      min-block-size: 0;
+    }
+    .terminal-drawer.collapsed .terminal-body,
+    .terminal-drawer.collapsed .resizer-h { display: none; }
+
+    .terminal-hdr {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      background: var(--bg-pane-hdr);
+      font-size: 11.5px;
+      flex-wrap: wrap;
+    }
+
+    .terminal-body {
+      display: flex;
+      flex-direction: column;
+      block-size: var(--h-terminal);
+      background: var(--bg-editor);
+      min-block-size: 80px;
+    }
+
+    .terminal-out {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .term-entry-cmd { color: var(--cyan); font-weight: 600; }
+    .term-entry-err { color: var(--red); }
+    .term-entry-note { color: var(--amber); font-style: italic; }
+
+    .terminal-input-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-block-start: 1px solid var(--border);
+      background: var(--bg-pane);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .terminal-prompt { color: var(--green); font-weight: 700; flex: none; }
+    .terminal-input-row input {
+      flex: 1 1 auto;
+      background: transparent;
+      border: 0;
+      outline: none;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    /* Status Bar */
+    .statusbar {
+      grid-area: statusbar;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 3px 10px;
+      background: var(--bg-toolbar);
+      border-block-start: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .sb-right { margin-inline-start: auto; display: inline-flex; gap: 12px; }
+
+    /* Native Modal Dialogs */
+    dialog {
+      background: var(--bg-toolbar);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 18px 20px;
+      inline-size: min(420px, 92vw);
+      box-shadow: 0 20px 50px rgb(0 0 0 / 0.55);
+    }
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+      background: var(--bg-backdrop);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    dialog h1 {
+      margin: 0 0 10px;
+      font-size: 15px;
+    }
+    dialog p {
+      margin: 0 0 12px;
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+    dialog input.ctrl {
+      inline-size: 100%;
+      padding: 7px 9px;
+      font-family: var(--font-mono);
+      margin-block-end: 14px;
+    }
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      inset: auto 16px 32px auto;
+      z-index: 80;
+      padding: 8px 13px;
+      border-radius: 7px;
+      background: var(--bg-toolbar);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+      font-size: 12px;
+      max-inline-size: 380px;
+    }
+    .toast[hidden] { display: none; }
+    .toast.err { border-color: var(--red); color: var(--red); }
+    .toast.ok { border-color: var(--green); color: var(--green); }
+
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: 180px 4px minmax(220px, 1fr) 4px minmax(220px, 1fr);
+        grid-template-areas: "explorer rs1 editor rs2 rightpane";
+      }
+      .workspace:not([data-layout="preview"]) .resizer-3,
+      .workspace:not([data-layout="preview"]) .preview-pane { display: none; }
+      .workspace[data-layout="preview"] {
+        grid-template-columns: minmax(220px, 1fr) 4px minmax(260px, 1.2fr);
+        grid-template-areas: "editor rs3 preview";
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Toolbar -->
+    <header class="toolbar" aria-label="Sutra Studio toolbar">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor" fill-opacity="0.14" stroke="#f59e0b" stroke-width="1.6"/>
+          <path d="M8 7.5L5.5 12L8 16.5M16 7.5L18.5 12L16 16.5" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="12" cy="12" r="2.2" fill="#f59e0b"/>
+        </svg>
+        <span>Sutra Studio</span>
+        <span class="version-badge">v6</span>
+      </div>
+
+      <span class="tb-sep" aria-hidden="true"></span>
+
+      <div class="active-file-pill" id="activeFilePill" title="Active file">
+        <span class="dirty-dot" id="dirtyDot" hidden></span>
+        <span id="activeFileLabel">demo.sutra</span>
+      </div>
+
+      <div class="tb-group">
+        <button type="button" class="btn btn-primary" id="btnRun" title="Compile and run (Ctrl+Enter)">&#9654; Run</button>
+        <button type="button" class="btn" id="btnSave" title="Save file &amp; .defs.sutra (Ctrl+S)">Save</button>
+        <button type="button" class="btn" id="btnCheck" title="Run diagnostics now (Ctrl+Shift+C)">Check Now</button>
+        <label class="toggle-pill" title="Automatically check syntax 250ms after typing">
+          <input type="checkbox" id="chkAutoCheck" checked>
+          <span>Auto-Check</span>
+        </label>
+      </div>
+
+      <span class="tb-sep" aria-hidden="true"></span>
+
+      <div class="tb-group">
+        <select class="ctrl" id="emitTarget" aria-label="Emit target">
+          <option value="html">html</option>
+          <option value="wasm">wasm</option>
+          <option value="sql">sql</option>
+          <option value="ir">ir</option>
+          <option value="qasm">qasm</option>
+          <option value="verilog">verilog</option>
+        </select>
+        <button type="button" class="btn" id="btnEmit" title="Emit target via Kāraka-IR">Emit</button>
+      </div>
+
+      <span class="tb-spacer"></span>
+
+      <div class="tb-group">
+        <select class="ctrl" id="layoutPreset" aria-label="Layout preset" title="Switch pane layout">
+          <option value="spyder">Layout: Spyder</option>
+          <option value="focus">Layout: Focus</option>
+          <option value="mirror">Layout: Mirror + AI</option>
+          <option value="preview">Layout: Preview</option>
+        </select>
+        <button type="button" class="btn" id="btnTheme" title="Toggle dark / light theme">Light</button>
+        <button type="button" class="status-pill offline" id="connPill" title="Click to retry backend connection">
+          <span class="status-dot"></span>
+          <span id="connText">Connecting…</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Multi-Pane Workspace -->
+    <main class="workspace" id="workspace" data-layout="spyder">
+      <!-- Left Sidebar: File Explorer -->
+      <aside class="pane explorer-pane" aria-label="File explorer">
+        <div class="pane-hdr">
+          <span>Explorer</span>
+          <div class="pane-hdr-actions">
+            <button type="button" class="btn btn-sm btn-icon" id="btnNewFile" title="New File">+F</button>
+            <button type="button" class="btn btn-sm btn-icon" id="btnNewDir" title="New Folder">+D</button>
+            <button type="button" class="btn btn-sm btn-icon" id="btnDeleteEntry" title="Delete selected">Del</button>
+            <button type="button" class="btn btn-sm btn-icon" id="btnRefreshDir" title="Refresh directory">&#8635;</button>
+          </div>
+        </div>
+        <div class="scope-bar">
+          <span>Scope:</span>
+          <div class="seg" role="group" aria-label="OS access scope">
+            <button type="button" id="btnScopeWorkspace" aria-pressed="true">Workspace</button>
+            <button type="button" id="btnScopeFull" class="warn-active" aria-pressed="false">Full OS</button>
+          </div>
+        </div>
+        <div class="dir-bar">
+          <button type="button" class="btn btn-sm btn-icon" id="btnDirUp" title="Parent folder">&uarr;</button>
+          <input type="text" class="ctrl" id="dirInput" aria-label="Current directory path" value=".">
+          <button type="button" class="btn btn-sm" id="btnDirGo">Go</button>
+        </div>
+        <ul class="file-list scroller" id="fileList" role="listbox" aria-label="Files and folders"></ul>
+        <div class="explorer-note" id="explorerNote">Scoped to workspace root.</div>
+      </aside>
+
+      <div class="resizer resizer-1" id="rs1" role="separator" aria-orientation="vertical" aria-label="Resize file explorer"></div>
+
+      <!-- Center-Left: Editor Stack (.sutra + .defs.sutra) -->
+      <section class="pane editor-pane" aria-label="Code editor stack">
+        <div class="tablist" id="editorTabs" role="tablist" aria-label="Open files"></div>
+        <div class="editor-stack-body">
+          <div class="code-shell" id="mainEditorShell">
+            <div class="gutter" id="mainGutter" aria-hidden="true">
+              <div class="gutter-inner" id="mainGutterInner"></div>
+            </div>
+            <div class="code-stage">
+              <div class="code-layer" id="mainHighlight" aria-hidden="true"><div class="code-layer-inner" id="mainHighlightInner"></div></div>
+              <div class="code-layer squig-layer" id="mainSquig" aria-hidden="true"><div class="code-layer-inner" id="mainSquigInner"></div></div>
+              <textarea id="mainCode" class="code-input scroller" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Main Sutra code editor"></textarea>
+            </div>
+          </div>
+
+          <!-- Docked Custom Definitions Sub-File (.defs.sutra) -->
+          <div class="defs-panel" id="defsPanel">
+            <div class="pane-hdr defs-hdr">
+              <button type="button" class="btn btn-sm btn-icon" id="btnToggleDefs" aria-expanded="true" title="Collapse/expand definitions sub-file">&#9662;</button>
+              <span class="defs-title">DEFS</span>
+              <span class="defs-badge" id="defsPathLabel">demo.defs.sutra</span>
+              <div class="pane-hdr-actions">
+                <button type="button" class="btn btn-sm" id="btnInsDefine" title="Insert define constant">+ def</button>
+                <button type="button" class="btn btn-sm" id="btnInsKeep" title="Insert read-only keep">+ keep</button>
+                <button type="button" class="btn btn-sm" id="btnInsHelper" title="Insert helper action">+ fn</button>
+              </div>
+            </div>
+            <div class="defs-body">
+              <div class="defs-shell">
+                <div class="gutter" id="defsGutter" aria-hidden="true">
+                  <div class="gutter-inner" id="defsGutterInner"></div>
+                </div>
+                <div class="code-stage">
+                  <div class="code-layer" id="defsHighlight" aria-hidden="true"><div class="code-layer-inner" id="defsHighlightInner"></div></div>
+                  <textarea id="defsCode" class="code-input scroller" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Paired definitions sub-file editor"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="resizer resizer-2" id="rs2" role="separator" aria-orientation="vertical" aria-label="Resize output pane"></div>
+
+      <!-- Center-Right: Dual Parallel Sub-Panes -->
+      <section class="pane right-pane" aria-label="Output console, code mirror, and local AI bridge">
+        <div class="pane-hdr">
+          <span>Output &amp; Mirror</span>
+          <div class="pane-hdr-actions">
+            <div class="seg" role="group" aria-label="Sub-pane orientation">
+              <button type="button" id="btnDualStack" aria-pressed="true">Stacked</button>
+              <button type="button" id="btnDualSide" aria-pressed="false">Side-by-Side</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="dual-container" id="dualContainer">
+          <!-- Sub-pane A: Live Output & Console -->
+          <div class="sub-pane" aria-label="Live output and console">
+            <div class="pane-hdr">
+              <span>A &middot; Console</span>
+              <div class="pane-hdr-actions">
+                <button type="button" class="btn btn-sm" id="btnCopyOut">Copy</button>
+                <button type="button" class="btn btn-sm" id="btnClearOut">Clear</button>
+              </div>
+            </div>
+            <div class="console-meta" id="consoleMeta">
+              <span class="badge" id="exitBadge">exit —</span>
+              <span class="badge info" id="compileMsBadge">compile: —</span>
+              <span class="badge info" id="runMsBadge">run: —</span>
+              <span class="badge ok" id="diagCountBadge">0 issues</span>
+            </div>
+            <div class="console-body scroller" id="consoleBody"></div>
+          </div>
+
+          <!-- Sub-pane B: Parallel Code Mirror & Local AI Bridge -->
+          <div class="sub-pane" aria-label="Parallel code mirror and local AI bridge">
+            <div class="pane-hdr">
+              <span>B &middot; Parallel Mirror &amp; AI</span>
+              <div class="pane-hdr-actions">
+                <span class="badge" id="mirrorSyncBadge">live sync</span>
+              </div>
+            </div>
+            <div class="mirror-list scroller" id="mirrorList" aria-label="Line-by-line mirrored code with inline diagnostics"></div>
+
+            <!-- Opt-in Local AI Assistant -->
+            <div class="ai-box" aria-label="Local AI assistant">
+              <div class="ai-hdr">
+                <span>Local AI Bridge (opt-in)</span>
+                <span class="badge" id="aiSourceBadge">idle</span>
+                <button type="button" class="btn btn-sm" id="btnToggleAi" style="margin-inline-start:auto" aria-expanded="true">Hide</button>
+              </div>
+              <div class="ai-controls scroller" id="aiControls">
+                <div class="ai-field-stack">
+                  <div class="ai-field">
+                    <label class="ai-field-label" for="aiEndpoint">URL</label>
+                    <input type="text" class="ctrl" id="aiEndpoint" value="http://127.0.0.1:11434" aria-label="Local AI endpoint URL" title="Local Ollama/compatible endpoint URL">
+                  </div>
+                  <div class="ai-field">
+                    <label class="ai-field-label" for="aiModel">Model</label>
+                    <input type="text" class="ctrl" id="aiModel" value="qwen2.5-coder:7b" aria-label="Local AI model name" title="Local model name">
+                  </div>
+                </div>
+                <div class="ai-perm">
+                  <div class="seg" role="group" aria-label="AI permission mode">
+                    <button type="button" id="btnAiScoped" aria-pressed="true" title="Safe default: sends only mirrored code and diagnostics">Scoped Mirror Only</button>
+                    <button type="button" id="btnAiDirect" class="warn-active" aria-pressed="false" title="Allows sending file path and requesting a diff patch (never overwrites automatically)">Direct File Read + Diff Patch</button>
+                  </div>
+                </div>
+                <div class="ai-row">
+                  <input type="text" class="ctrl" id="aiPrompt" placeholder="Ask about diagnostics, fixes, or structure…" aria-label="AI prompt">
+                  <button type="button" class="btn btn-sm btn-primary" id="btnAiAsk">Ask AI</button>
+                </div>
+                <div class="ai-row">
+                  <button type="button" class="btn btn-sm" data-ai-quick="Explain the current compiler diagnostics and suggest minimal fixes.">Explain errors</button>
+                  <button type="button" class="btn btn-sm" data-ai-quick="Provide a corrected full patch for the current file without changing behavior.">Suggest patch</button>
+                  <button type="button" class="btn btn-sm" data-ai-quick="Suggest reusable constants and helpers to move into the .defs.sutra side-file.">Refactor defs</button>
+                </div>
+                <div class="ai-reply scroller" id="aiReply">Built-in Sutra hints are always active. Click "Ask AI" to query your local model or view diagnostic hints when offline.</div>
+                <div class="diff-box" id="diffBox" hidden>
+                  <div class="diff-hdr">
+                    <span>Proposed Diff Patch (review before applying)</span>
+                    <span class="tb-group">
+                      <button type="button" class="btn btn-sm btn-ok" id="btnApplyPatch">Apply Patch</button>
+                      <button type="button" class="btn btn-sm btn-danger" id="btnRejectPatch">Reject</button>
+                    </span>
+                  </div>
+                  <div class="diff-grid scroller" id="diffGrid"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="resizer resizer-3" id="rs3" role="separator" aria-orientation="vertical" aria-label="Resize preview pane"></div>
+
+      <!-- Right: Inbuilt Browser & Live Web Preview -->
+      <section class="pane preview-pane" aria-label="Inbuilt browser and live preview">
+        <div class="pane-hdr">
+          <span>Preview</span>
+          <div class="pane-hdr-actions">
+            <span class="badge info" id="previewModeBadge">idle</span>
+          </div>
+        </div>
+        <div class="url-bar">
+          <button type="button" class="btn btn-sm btn-icon" id="btnPrevBack" title="Back" disabled>&larr;</button>
+          <button type="button" class="btn btn-sm btn-icon" id="btnPrevReload" title="Reload preview">&#8635;</button>
+          <input type="text" class="ctrl" id="previewUrl" value="about:preview" aria-label="Preview URL" placeholder="http://127.0.0.1:8084">
+          <button type="button" class="btn btn-sm" id="btnPrevGo">Go</button>
+          <button type="button" class="btn btn-sm" id="btnPrevExt" title="Open Externally in a new browser tab" aria-label="Open Externally">Ext &#8599;</button>
+        </div>
+        <div class="iframe-banner" role="note">
+          <span><strong>Note:</strong> External websites with <code>X-Frame-Options</code> or CSP <code>frame-ancestors</code> headers block iframes inside browser-hosted IDEs. Use <em>Open Externally</em>, or run <code>./sutractl studio --desktop</code> for native window mode.</span>
+        </div>
+        <div class="preview-frame-wrap">
+          <iframe id="previewFrame" class="preview-frame" title="Live web and WASM preview" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Collapsible Integrated Terminal Drawer -->
+    <section class="terminal-drawer collapsed" id="terminalDrawer" aria-label="Integrated terminal">
+      <div class="resizer-h" id="rsTerm" role="separator" aria-orientation="horizontal" aria-label="Resize terminal drawer"></div>
+      <div class="terminal-hdr">
+        <button type="button" class="btn btn-sm" id="btnToggleTerminal" aria-expanded="false">&#9656; Terminal</button>
+        <label class="toggle-pill" title="Explicit user safety gate for running shell commands via /api/exec">
+          <input type="checkbox" id="chkEnableTerminal">
+          <span id="termSafetyLabel">Enable Terminal (OFF)</span>
+        </label>
+        <div class="tb-group">
+          <button type="button" class="btn btn-sm" data-term-cmd="check">Check</button>
+          <button type="button" class="btn btn-sm" data-term-cmd="run">Run</button>
+          <button type="button" class="btn btn-sm" data-term-cmd="self-host">Self-Host</button>
+          <button type="button" class="btn btn-sm" data-term-cmd="test">Test</button>
+        </div>
+        <button type="button" class="btn btn-sm" id="btnTermClear" style="margin-inline-start:auto">Clear</button>
+      </div>
+      <div class="terminal-body">
+        <div class="terminal-out scroller" id="terminalOut"></div>
+        <form class="terminal-input-row" id="terminalForm">
+          <span class="terminal-prompt">sutra$</span>
+          <input type="text" id="terminalInput" autocomplete="off" spellcheck="false" placeholder="Toggle 'Enable Terminal' above to run commands via POST /api/exec" aria-label="Terminal command input">
+          <button type="submit" class="btn btn-sm">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Status Bar -->
+    <footer class="statusbar" aria-label="Editor status">
+      <span id="sbPos">Ln 1, Col 1</span>
+      <span id="sbMode">Sutra v6</span>
+      <span id="sbDefs">Defs: 0 symbols</span>
+      <span class="sb-right">
+        <span id="sbScope">Scope: Workspace</span>
+        <span id="sbHints">Ctrl+Enter Run &middot; Ctrl+S Save &middot; Ctrl+Space Complete</span>
+      </span>
+    </footer>
+  </div>
+
+  <!-- Floating Diagnostic Tooltip & Autocomplete Popup -->
+  <div class="diag-tooltip" id="diagTooltip" hidden role="tooltip"></div>
+  <ul class="ac-popup scroller" id="acPopup" hidden role="listbox" aria-label="Autocomplete suggestions"></ul>
+  <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+  <!-- Native Modal Dialog: Create File / Folder -->
+  <dialog id="dlgNew" aria-labelledby="dlgNewTitle">
+    <h1 id="dlgNewTitle">Create New File</h1>
+    <p id="dlgNewDesc">Enter a name or path relative to the current directory.</p>
+    <form method="dialog" id="dlgNewForm">
+      <input type="text" class="ctrl" id="dlgNewInput" placeholder="hello.sutra" autofocus required>
+      <div class="dialog-actions">
+        <button type="submit" class="btn" value="cancel" formnovalidate>Cancel</button>
+        <button type="submit" class="btn btn-primary" value="create">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal Dialog: Confirm Delete -->
+  <dialog id="dlgDelete" aria-labelledby="dlgDeleteTitle">
+    <h1 id="dlgDeleteTitle">Delete item?</h1>
+    <p id="dlgDeleteMsg">This will permanently delete the selected file or folder.</p>
+    <form method="dialog">
+      <div class="dialog-actions">
+        <button type="submit" class="btn" value="cancel" autofocus>Cancel</button>
+        <button type="submit" class="btn btn-danger" value="delete">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ---- Constants: Sutra v6 vocabulary ---- */
+      const SUTRA_KEYWORDS = [
+        "to", "give", "back", "set", "create", "make", "be", "if", "when", "otherwise", "else",
+        "while", "repeat", "times", "try", "fails", "it", "use", "defs", "define", "keep", "as",
+        "shared", "heap", "map", "table", "trait", "thing", "from", "follows", "needs", "do", "on",
+        "show", "print", "say", "ask", "user", "into", "target", "serve", "parallel", "reply",
+        "json", "plain", "missing", "page", "fetch", "chip", "quantum", "qubits", "realtime",
+        "every", "ms", "for", "cycles", "select", "insert", "delete", "save", "load", "where",
+        "values", "and", "or", "not", "is", "plus", "minus", "divided", "by", "less", "more",
+        "than", "equals", "starts", "with", "leave", "exit", "loop", "increase", "decrease",
+        "add", "clear", "size", "of", "entry", "in", "decimal", "text", "whole", "list", "files",
+        "exists", "rename", "current", "change", "args", "arg", "count", "dot", "cosine", "relu",
+        "sigmoid", "matmul", "nearest", "ffi", "map_exec", "call_addr", "qprob", "qprob1", "qmeas",
+        "cnot", "swap", "cz", "measure", "ui", "heading", "state", "button", "adds", "register",
+        "wire", "input", "output", "clock", "status", "self", "true", "false"
+      ];
+      const SUTRA_KW_SET = new Set(SUTRA_KEYWORDS);
+      const SUTRA_CAPS = new Set([
+        "allow", "deny", "screen", "input", "file", "folder", "program", "port", "db",
+        "net", "ai", "hw", "quantum", "ffi", "env", "os"
+      ]);
+      const SUTRA_ALL_WORDS = [...new Set([...SUTRA_KEYWORDS, ...SUTRA_CAPS])].sort();
+
+      /* ---- Offline Demo Workspace ---- */
+      const DEMO_FILES = {
+        "demo.sutra": [
+          "# Sutra v6 Interactive Studio Demo",
+          "allow screen",
+          'use defs "demo.defs.sutra"',
+          "",
+          "define app_title as \"Sutra Studio v6\"",
+          'keep greeting as "Namaste"',
+          "",
+          "to compute_score with n:",
+          "    give back (n times 2) plus bonus_points",
+          "",
+          'show "{greeting} from {app_title}!"',
+          "set s to compute_score of 15",
+          'show "Score = {s}"',
+          "",
+          "repeat 3 times:",
+          '    show "tick"'
+        ].join("\n"),
+        "demo.defs.sutra": [
+          "# Paired custom definitions for demo.sutra",
+          "# Saved once and reused automatically during Live Auto-Check.",
+          "define bonus_points as 12",
+          'keep studio_mode as "offline-first"',
+          "",
+          "to double_val with x:",
+          "    give back x times 2"
+        ].join("\n"),
+        "apps/10_habit_tracker_ui.sutra": [
+          "# Showcase 10: Reactive Single-File HTML Web UI Habit Tracker",
+          "target html",
+          "",
+          'ui page "Sutra Habit Tracker":',
+          '    ui heading "Daily Habit Tracker"',
+          '    ui text "Built from one Sutra source file — zero JS frameworks."',
+          "    ui state water to 0",
+          '    ui button "Drink Water (+1)" adds 1 to water',
+          "    ui state pages to 0",
+          '    ui button "Read 10 Pages (+10)" adds 10 to pages',
+          "    ui state focus to 0",
+          '    ui button "Deep Work (+25m)" adds 25 to focus'
+        ].join("\n"),
+        "apps/08_wasm_fib.sutra": [
+          "# Showcase 08: Binary WebAssembly Module",
+          "target wasm",
+          "",
+          "to fib with n:",
+          "    if n is less than 2:",
+          "        give back n",
+          "    give back (fib of (n minus 1)) plus (fib of (n minus 2))",
+          "",
+          "to fact with n:",
+          "    if n is less than 2:",
+          "        give back 1",
+          "    give back n times (fact of (n minus 1))"
+        ].join("\n"),
+        "apps/05_quantum_lab.sutra": [
+          "# Showcase 05: Native SSE2 Quantum Lab",
+          "allow quantum",
+          "",
+          'show "Bell State (|00> + |11>)/sqrt(2)"',
+          "quantum 2 qubits:",
+          "    h 0",
+          "    cnot 0, 1",
+          "set b0 to qprob of 0",
+          "set b3 to qprob of 3",
+          'show "P(|00>)={b0} P(|11>)={b3}"'
+        ].join("\n")
+      };
+      const DEMO_WASM_B64 = "AGFzbQEAAAABEANgAX4BfmABfgF+YAF+AX4DBAMAAQIHHgMDZmliAAAEZmFjdAABDXF1YWRfcGx1c19vbmUAAgpBAxwAIABCAVcEfiAABSAAQgF9EAAgAEICfRAAfAsLFwAgAEIBVwR+QgEFIAAgAEIBfRABfgsLCgAgAEIEfkIBfAs=";
+
+      /* ---- Application State ---- */
+      const state = {
+        connected: false,
+        workspaceRoot: ".",
+        currentDir: ".",
+        osScope: "workspace",
+        entries: [],
+        selectedEntry: null,
+        tabs: [],
+        activeTabPath: null,
+        autoCheck: true,
+        theme: "dark",
+        layout: "spyder",
+        dualMode: "stacked",
+        terminalOpen: false,
+        terminalEnabled: false,
+        terminalHistory: [],
+        termHistIdx: -1,
+        aiDirectAccess: false,
+        aiPendingPatch: null,
+        previewHistory: [],
+        previewHistIdx: -1,
+        previewMode: "idle",
+        lastPreviewSrcdoc: null,
+        lastPreviewUrl: null,
+        lastEmit: null,
+        defsSymbols: [],
+        acItems: [],
+        acIndex: 0,
+        acRange: null,
+        checkTimer: null,
+        checkSeq: 0,
+        lastUndoContent: null,
+        toastTimer: null,
+        demoFiles: { ...DEMO_FILES }
+      };
+
+      /* ---- DOM Helpers (XSS-safe) ---- */
+      const $ = (id) => document.getElementById(id);
+
+      function el(tag, attrs, ...children) {
+        const node = document.createElement(tag);
+        if (attrs) {
+          for (const [k, v] of Object.entries(attrs)) {
+            if (v === null || v === undefined || v === false) continue;
+            if (k === "class") node.className = v;
+            else if (k === "text") node.textContent = String(v);
+            else if (k.startsWith("on") && typeof v === "function") {
+              node.addEventListener(k.slice(2), v);
+            } else {
+              node.setAttribute(k, v === true ? "" : String(v));
+            }
+          }
+        }
+        for (const child of children) {
+          if (child === null || child === undefined || child === false) continue;
+          node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+        }
+        return node;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatSize(bytes) {
+        const n = Number(bytes) || 0;
+        if (n < 1024) return `${n} B`;
+        if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+        return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+      }
+
+      function normalizePath(p) {
+        if (!p) return ".";
+        const raw = String(p).replace(/\\/g, "/");
+        const isAbs = raw.startsWith("/");
+        const parts = [];
+        for (const seg of raw.split("/")) {
+          if (!seg || seg === ".") continue;
+          if (seg === "..") {
+            if (parts.length && parts[parts.length - 1] !== "..") parts.pop();
+            else if (!isAbs) parts.push("..");
+          } else {
+            parts.push(seg);
+          }
+        }
+        const joined = parts.join("/");
+        if (isAbs) return "/" + joined;
+        return joined || ".";
+      }
+
+      function joinPath(dir, name) {
+        const d = normalizePath(dir);
+        if (d === "." || d === "") return name;
+        if (d === "/") return "/" + name;
+        return d + "/" + name;
+      }
+
+      function baseName(p) {
+        const s = normalizePath(p);
+        const i = s.lastIndexOf("/");
+        return i >= 0 ? s.slice(i + 1) : s;
+      }
+
+      function parentDir(p) {
+        const s = normalizePath(p);
+        if (s === "/" || s === ".") return s;
+        const i = s.lastIndexOf("/");
+        if (i < 0) return ".";
+        if (i === 0) return "/";
+        return s.slice(0, i);
+      }
+
+      function pairedDefsPath(filePath) {
+        const p = normalizePath(filePath);
+        if (p.endsWith(".defs.sutra")) return p;
+        if (p.endsWith(".sutra")) return p.slice(0, -6) + ".defs.sutra";
+        return p + ".defs.sutra";
+      }
+
+      function isWithinWorkspace(p) {
+        const target = normalizePath(p);
+        const root = normalizePath(state.workspaceRoot);
+        if (root === ".") {
+          return !target.startsWith("/") && !target.split("/").includes("..");
+        }
+        return target === root || target.startsWith(root === "/" ? "/" : root + "/");
+      }
+
+      function isSafeExternalUrl(raw) {
+        try {
+          const u = new URL(raw, location.href);
+          return u.protocol === "http:" || u.protocol === "https:";
+        } catch {
+          return false;
+        }
+      }
+
+      function showToast(msg, kind = "") {
+        const t = $("toast");
+        t.textContent = String(msg);
+        t.className = "toast" + (kind ? " " + kind : "");
+        t.hidden = false;
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
+      }
+
+      /* ---- Active Tab Accessor ---- */
+      function activeTab() {
+        return state.tabs.find((t) => t.path === state.activeTabPath) || null;
+      }
+
+      function isTabDirty(tab) {
+        if (!tab) return false;
+        return tab.content !== tab.savedContent || tab.defsContent !== tab.savedDefsContent;
+      }
+
+      /* ---- Backend REST API Client ---- */
+      async function apiCall(method, url, body, timeoutMs = 15000) {
+        if (location.protocol === "file:") {
+          throw new Error("Offline Demo (file://)");
+        }
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          const opts = { method, signal: ctrl.signal, headers: {} };
+          if (body !== undefined) {
+            opts.headers["Content-Type"] = "application/json";
+            opts.body = JSON.stringify(body);
+          }
+          const resp = await fetch(url, opts);
+          const text = await resp.text();
+          let data;
+          try {
+            data = text ? JSON.parse(text) : {};
+          } catch {
+            data = { ok: false, error: `Invalid JSON from ${url} (HTTP ${resp.status})` };
+          }
+          if (!state.connected) {
+            setConnected(true);
+          }
+          return data;
+        } catch (err) {
+          throw err;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      function setConnected(live) {
+        state.connected = live;
+        const pill = $("connPill");
+        const txt = $("connText");
+        pill.classList.toggle("live", live);
+        pill.classList.toggle("offline", !live);
+        txt.textContent = live ? "Live Backend" : "Offline Demo";
+      }
+
+      /* ---- Theme & Layout ---- */
+      function applyTheme(theme) {
+        state.theme = theme === "light" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", state.theme);
+        $("btnTheme").textContent = state.theme === "dark" ? "Light" : "Dark";
+        try { localStorage.setItem("sutra_studio_theme", state.theme); } catch {}
+      }
+
+      function applyLayout(preset) {
+        const valid = ["spyder", "focus", "mirror", "preview"];
+        state.layout = valid.includes(preset) ? preset : "spyder";
+        $("workspace").setAttribute("data-layout", state.layout);
+        $("layoutPreset").value = state.layout;
+      }
+
+      function applyDualMode(mode) {
+        state.dualMode = mode === "side" ? "side" : "stacked";
+        $("dualContainer").classList.toggle("side-by-side", state.dualMode === "side");
+        $("btnDualStack").setAttribute("aria-pressed", String(state.dualMode === "stacked"));
+        $("btnDualSide").setAttribute("aria-pressed", String(state.dualMode === "side"));
+      }
+
+      /* ---- OS Scope Toggle ---- */
+      function setOsScope(scope) {
+        state.osScope = scope === "full" ? "full" : "workspace";
+        const isFull = state.osScope === "full";
+        $("btnScopeWorkspace").setAttribute("aria-pressed", String(!isFull));
+        $("btnScopeFull").setAttribute("aria-pressed", String(isFull));
+        $("explorerNote").textContent = isFull
+          ? "Full OS scope active — navigating outside workspace."
+          : "Scoped to workspace root.";
+        $("sbScope").textContent = `Scope: ${isFull ? "Full OS" : "Workspace"}`;
+      }
+
+      /* ---- File Explorer ---- */
+      function demoListDir(dir) {
+        const d = normalizePath(dir);
+        const prefix = d === "." ? "" : d + "/";
+        const dirs = new Set();
+        const files = [];
+        for (const k of Object.keys(state.demoFiles)) {
+          if (!k.startsWith(prefix)) continue;
+          const rest = k.slice(prefix.length);
+          const slash = rest.indexOf("/");
+          if (slash >= 0) {
+            dirs.add(rest.slice(0, slash));
+          } else if (rest) {
+            files.push({ name: rest, type: "file", size: state.demoFiles[k].length });
+          }
+        }
+        const entries = [...dirs].sort().map((n) => ({ name: n, type: "dir", size: 0 }));
+        files.sort((a, b) => a.name.localeCompare(b.name));
+        return { ok: true, dir: d, entries: [...entries, ...files] };
+      }
+
+      async function loadDir(dir) {
+        const target = normalizePath(dir || ".");
+        if (state.osScope === "workspace" && state.connected && !isWithinWorkspace(target) && target !== ".") {
+          showToast("Workspace scope is active. Switch to Full OS to browse outside the workspace.", "err");
+          return;
+        }
+        let data;
+        try {
+          data = await apiCall("GET", `/api/files?dir=${encodeURIComponent(target)}`);
+        } catch {
+          setConnected(false);
+          data = demoListDir(target);
+        }
+        if (!data || !data.ok) {
+          showToast((data && data.error) || `Failed to list ${target}`, "err");
+          return;
+        }
+        if (state.currentDir === "." && state.workspaceRoot === "." && data.dir) {
+          state.workspaceRoot = normalizePath(data.dir);
+        }
+        state.currentDir = normalizePath(data.dir || target);
+        $("dirInput").value = state.currentDir;
+        state.entries = Array.isArray(data.entries) ? data.entries : [];
+        state.selectedEntry = null;
+        renderFileList();
+      }
+
+      function entryTag(entry) {
+        if (entry.type === "dir") return { label: "DIR", cls: "dir" };
+        const n = entry.name.toLowerCase();
+        if (n.endsWith(".defs.sutra")) return { label: "DEF", cls: "defs" };
+        if (n.endsWith(".sutra")) return { label: "SUT", cls: "sutra" };
+        if (n.endsWith(".html") || n.endsWith(".htm") || n.endsWith(".wasm")) return { label: "WEB", cls: "web" };
+        const dot = n.lastIndexOf(".");
+        return { label: dot >= 0 ? n.slice(dot + 1, dot + 4).toUpperCase() : "FIL", cls: "" };
+      }
+
+      function renderFileList() {
+        const list = $("fileList");
+        list.replaceChildren();
+        const sorted = [...state.entries].sort((a, b) => {
+          if (a.type !== b.type) return a.type === "dir" ? -1 : 1;
+          return String(a.name).localeCompare(String(b.name));
+        });
+        if (sorted.length === 0) {
+          list.appendChild(el("li", { class: "explorer-note", text: "(empty directory)" }));
+          return;
+        }
+        for (const entry of sorted) {
+          const fullPath = joinPath(state.currentDir, entry.name);
+          const tag = entryTag(entry);
+          const isSel = state.selectedEntry && state.selectedEntry.path === fullPath;
+          const li = el(
+            "li",
+            {
+              class: "file-item" + (isSel ? " selected" : ""),
+              role: "option",
+              "aria-selected": String(Boolean(isSel)),
+              tabindex: "0",
+              title: fullPath,
+              onclick: () => {
+                state.selectedEntry = { ...entry, path: fullPath };
+                renderFileList();
+              },
+              ondblclick: () => {
+                if (entry.type === "dir") loadDir(fullPath);
+                else openFile(fullPath);
+              },
+              onkeydown: (e) => {
+                if (e.key === "Enter") {
+                  if (entry.type === "dir") loadDir(fullPath);
+                  else openFile(fullPath);
+                }
+              }
+            },
+            el("span", { class: "fi-tag " + tag.cls, text: tag.label }),
+            el("span", { class: "fi-name", text: entry.name }),
+            entry.type === "file" ? el("span", { class: "fi-size", text: formatSize(entry.size) }) : null
+          );
+          list.appendChild(li);
+        }
+      }
+
+      async function openFile(filePath) {
+        const norm = normalizePath(filePath);
+        const existing = state.tabs.find((t) => t.path === norm);
+        if (existing) {
+          activateTab(existing.path);
+          return;
+        }
+        let data;
+        try {
+          data = await apiCall("POST", "/api/file/read", { path: norm });
+        } catch {
+          setConnected(false);
+          if (Object.prototype.hasOwnProperty.call(state.demoFiles, norm)) {
+            const dp = pairedDefsPath(norm);
+            data = {
+              ok: true,
+              path: norm,
+              content: state.demoFiles[norm],
+              defs_path: dp,
+              defs_content: state.demoFiles[dp] || ""
+            };
+          } else {
+            showToast(`Offline demo: file ${norm} not found`, "err");
+            return;
+          }
+        }
+        if (!data || !data.ok) {
+          showToast((data && data.error) || `Could not open ${norm}`, "err");
+          return;
+        }
+        const tab = {
+          path: data.path || norm,
+          content: typeof data.content === "string" ? data.content : "",
+          savedContent: typeof data.content === "string" ? data.content : "",
+          defsPath: data.defs_path || pairedDefsPath(norm),
+          defsContent: typeof data.defs_content === "string" ? data.defs_content : "",
+          savedDefsContent: typeof data.defs_content === "string" ? data.defs_content : "",
+          diagnostics: [],
+          scrollTop: 0
+        };
+        state.tabs.push(tab);
+        activateTab(tab.path);
+        runCheckNow();
+      }
+
+      function activateTab(tabPath) {
+        const prev = activeTab();
+        if (prev) {
+          prev.content = $("mainCode").value;
+          prev.defsContent = $("defsCode").value;
+          prev.scrollTop = $("mainCode").scrollTop;
+        }
+        state.activeTabPath = tabPath;
+        const tab = activeTab();
+        if (tab) {
+          $("mainCode").value = tab.content;
+          $("defsCode").value = tab.defsContent;
+          $("defsPathLabel").textContent = baseName(tab.defsPath);
+          $("mainCode").scrollTop = tab.scrollTop || 0;
+          extractDefsSymbols();
+          syncAllEditorViews();
+          renderDiagnostics();
+          updateHeaderIndicators();
+        }
+        renderTabs();
+      }
+
+      function closeTab(tabPath, ev) {
+        if (ev) ev.stopPropagation();
+        const idx = state.tabs.findIndex((t) => t.path === tabPath);
+        if (idx < 0) return;
+        state.tabs.splice(idx, 1);
+        if (state.activeTabPath === tabPath) {
+          const next = state.tabs[idx] || state.tabs[idx - 1] || null;
+          state.activeTabPath = next ? next.path : null;
+          if (next) activateTab(next.path);
+          else {
+            $("mainCode").value = "";
+            $("defsCode").value = "";
+            syncAllEditorViews();
+            updateHeaderIndicators();
+          }
+        }
+        renderTabs();
+      }
+
+      function renderTabs() {
+        const bar = $("editorTabs");
+        bar.replaceChildren();
+        let activeBtn = null;
+        for (const tab of state.tabs) {
+          const isSel = tab.path === state.activeTabPath;
+          const dirty = isTabDirty(tab);
+          const btn = el(
+            "button",
+            {
+              type: "button",
+              role: "tab",
+              class: "tab-btn",
+              "aria-selected": String(isSel),
+              title: tab.path,
+              onclick: () => activateTab(tab.path)
+            },
+            dirty ? el("span", { class: "dirty-dot" }) : null,
+            el("span", { class: "tab-label", text: baseName(tab.path) }),
+            state.tabs.length > 1
+              ? el("span", {
+                  class: "tab-close",
+                  title: "Close tab",
+                  text: "×",
+                  onclick: (e) => closeTab(tab.path, e)
+                })
+              : null
+          );
+          if (isSel) activeBtn = btn;
+          bar.appendChild(btn);
+        }
+        if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+          activeBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+      }
+
+      function updateHeaderIndicators() {
+        const tab = activeTab();
+        $("activeFileLabel").textContent = tab ? baseName(tab.path) : "(none)";
+        $("activeFilePill").title = tab ? tab.path : "No active file";
+        $("dirtyDot").hidden = !isTabDirty(tab);
+      }
+
+      async function saveActiveFile() {
+        const tab = activeTab();
+        if (!tab) return;
+        tab.content = $("mainCode").value;
+        tab.defsContent = $("defsCode").value;
+        let data;
+        try {
+          data = await apiCall("POST", "/api/file/save", {
+            path: tab.path,
+            content: tab.content,
+            defs_content: tab.defsContent
+          });
+        } catch {
+          setConnected(false);
+          state.demoFiles[tab.path] = tab.content;
+          if (tab.defsContent) state.demoFiles[tab.defsPath] = tab.defsContent;
+          data = { ok: true };
+        }
+        if (!data || !data.ok) {
+          showToast((data && data.error) || "Save failed", "err");
+          return;
+        }
+        tab.savedContent = tab.content;
+        tab.savedDefsContent = tab.defsContent;
+        updateHeaderIndicators();
+        renderTabs();
+        showToast(state.connected ? `Saved ${baseName(tab.path)}` : `Saved locally (Offline Demo): ${baseName(tab.path)}`, "ok");
+      }
+
+      /* ---- Create / Delete Modals ---- */
+      let pendingNewKind = "file";
+      function openNewDialog(kind) {
+        pendingNewKind = kind === "dir" ? "dir" : "file";
+        $("dlgNewTitle").textContent = pendingNewKind === "dir" ? "Create New Folder" : "Create New File";
+        $("dlgNewDesc").textContent = `Enter ${pendingNewKind === "dir" ? "folder" : "file"} name inside ${state.currentDir}:`;
+        $("dlgNewInput").value = pendingNewKind === "dir" ? "" : "new_app.sutra";
+        $("dlgNew").showModal();
+        $("dlgNewInput").select();
+      }
+
+      $("dlgNew").addEventListener("close", async () => {
+        const dlg = $("dlgNew");
+        const rv = dlg.returnValue;
+        dlg.returnValue = "";
+        if (rv !== "create") return;
+        const name = $("dlgNewInput").value.trim();
+        if (!name) return;
+        const target = name.startsWith("/") ? normalizePath(name) : joinPath(state.currentDir, name);
+        let data;
+        try {
+          data = await apiCall("POST", "/api/file/new", { path: target, kind: pendingNewKind });
+        } catch {
+          setConnected(false);
+          if (pendingNewKind === "file") state.demoFiles[target] = "# New Sutra file\nallow screen\nshow \"Hello Sutra!\"\n";
+          else state.demoFiles[target + "/.keep"] = "";
+          data = { ok: true };
+        }
+        if (!data || !data.ok) {
+          showToast((data && data.error) || "Create failed", "err");
+          return;
+        }
+        showToast(`Created ${name}`, "ok");
+        await loadDir(state.currentDir);
+        if (pendingNewKind === "file") await openFile(target);
+      });
+
+      function openDeleteDialog() {
+        if (!state.selectedEntry) {
+          showToast("Select a file or folder in Explorer first.", "err");
+          return;
+        }
+        $("dlgDeleteMsg").textContent = `Permanently delete ${state.selectedEntry.type} "${state.selectedEntry.path}"?`;
+        $("dlgDelete").showModal();
+      }
+
+      $("dlgDelete").addEventListener("close", async () => {
+        const dlg = $("dlgDelete");
+        const rv = dlg.returnValue;
+        dlg.returnValue = "";
+        if (rv !== "delete" || !state.selectedEntry) return;
+        const target = state.selectedEntry.path;
+        let data;
+        try {
+          data = await apiCall("POST", "/api/file/delete", { path: target });
+        } catch {
+          setConnected(false);
+          delete state.demoFiles[target];
+          data = { ok: true };
+        }
+        if (!data || !data.ok) {
+          showToast((data && data.error) || "Delete failed", "err");
+          return;
+        }
+        showToast(`Deleted ${baseName(target)}`, "ok");
+        if (state.tabs.some((t) => t.path === target)) closeTab(target);
+        await loadDir(state.currentDir);
+      });
+
+      /* ---- Defs Symbol Extraction (for Syntax Highlight + Autocomplete) ---- */
+      function extractDefsSymbols() {
+        const src = ($("defsCode").value || "") + "\n" + ($("mainCode").value || "");
+        const defsOnly = $("defsCode").value || "";
+        const found = new Map();
+        const reList = [
+          { re: /^\s*define\s+([A-Za-z_]\w*)\s+as\b/gm, kind: "def" },
+          { re: /^\s*keep\s+"?([A-Za-z_]\w*)"?\s+as\b/gm, kind: "def" },
+          { re: /^\s*to\s+(?:text|decimal|whole)?\s*([A-Za-z_]\w*)\b/gm, kind: "def" },
+          { re: /^\s*shared\s+(?:heap|map|table|text)?\s*([A-Za-z_]\w*)\b/gm, kind: "local" },
+          { re: /^\s*(?:thing|trait|chip)\s+([A-Za-z_]\w*)\b/gm, kind: "def" },
+          { re: /^\s*(?:set|create|make)\s+([A-Za-z_]\w*)\s+(?:to|be)\b/gm, kind: "local" }
+        ];
+        const scan = (text, isDefs) => {
+          for (const { re, kind } of reList) {
+            re.lastIndex = 0;
+            let m;
+            while ((m = re.exec(text)) !== null) {
+              const name = m[1];
+              if (!name || SUTRA_KW_SET.has(name) || SUTRA_CAPS.has(name)) continue;
+              if (isDefs || !found.has(name)) {
+                found.set(name, isDefs ? "def" : kind);
+              }
+            }
+          }
+        };
+        scan(src, false);
+        scan(defsOnly, true);
+        state.defsSymbols = [...found.entries()].map(([name, kind]) => ({ name, kind }));
+        const defsCount = state.defsSymbols.filter((s) => s.kind === "def").length;
+        $("sbDefs").textContent = `Defs: ${defsCount} symbol${defsCount === 1 ? "" : "s"}`;
+      }
+
+      /* ---- Single-Pass Sutra Tokenizer (XSS-safe DOM spans) ---- */
+      function tokenizeLine(line, defNameSet) {
+        const tokens = [];
+        let i = 0;
+        const n = line.length;
+        const push = (cls, text) => {
+          if (!text) return;
+          if (tokens.length && tokens[tokens.length - 1].cls === cls) tokens[tokens.length - 1].text += text;
+          else tokens.push({ cls, text });
+        };
+
+        while (i < n) {
+          const ch = line[i];
+          if (ch === "#") {
+            push("t-cmt", line.slice(i));
+            break;
+          }
+          if (ch === '"') {
+            let j = i + 1;
+            let cur = '"';
+            while (j < n) {
+              const c = line[j];
+              if (c === "\\" && j + 1 < n) {
+                cur += c + line[j + 1];
+                j += 2;
+                continue;
+              }
+              if (c === "{") {
+                const endBrace = line.indexOf("}", j + 1);
+                if (endBrace > j + 1 && /^[A-Za-z_][A-Za-z0-9_]*$/.test(line.slice(j + 1, endBrace))) {
+                  push("t-str", cur);
+                  cur = "";
+                  push("t-interp", line.slice(j, endBrace + 1));
+                  j = endBrace + 1;
+                  continue;
+                }
+              }
+              cur += c;
+              j++;
+              if (c === '"') break;
+            }
+            push("t-str", cur);
+            i = j;
+            continue;
+          }
+          if (/[0-9]/.test(ch)) {
+            let j = i + 1;
+            while (j < n && /[0-9.]/.test(line[j])) j++;
+            push("t-num", line.slice(i, j));
+            i = j;
+            continue;
+          }
+          if (/[A-Za-z_]/.test(ch)) {
+            let j = i + 1;
+            while (j < n && /[A-Za-z0-9_]/.test(line[j])) j++;
+            const word = line.slice(i, j);
+            const lw = word.toLowerCase();
+            if (lw === "allow" || lw === "deny") push("t-cap", word);
+            else if (SUTRA_CAPS.has(lw) && /^\s*(allow|deny)\b/i.test(line)) push("t-cap", word);
+            else if (SUTRA_KW_SET.has(lw)) push("t-kw", word);
+            else if (defNameSet && defNameSet.has(word)) push("t-def", word);
+            else push("", word);
+            i = j;
+            continue;
+          }
+          if (/[=<>+\-*/:,(){}[\]]/.test(ch)) {
+            push("t-op", ch);
+            i++;
+            continue;
+          }
+          push("", ch);
+          i++;
+        }
+        return tokens;
+      }
+
+      function renderHighlighted(text, targetInner, diagsByLine, defNameSet) {
+        const frag = document.createDocumentFragment();
+        const lines = text.split("\n");
+        for (let idx = 0; idx < lines.length; idx++) {
+          const lineNo = idx + 1;
+          const line = lines[idx];
+          const rowDiags = diagsByLine ? diagsByLine.get(lineNo) : null;
+          let cls = "code-line";
+          if (rowDiags && rowDiags.length) {
+            cls += rowDiags.some((d) => d.severity !== "warning") ? " err-line" : " warn-line";
+          }
+          const div = document.createElement("div");
+          div.className = cls;
+          div.dataset.line = String(lineNo);
+          if (line.length === 0) {
+            div.appendChild(document.createTextNode("\u200b"));
+          } else {
+            const toks = tokenizeLine(line, defNameSet);
+            for (const tok of toks) {
+              if (tok.cls) {
+                const sp = document.createElement("span");
+                sp.className = tok.cls;
+                sp.textContent = tok.text;
+                div.appendChild(sp);
+              } else {
+                div.appendChild(document.createTextNode(tok.text));
+              }
+            }
+          }
+          frag.appendChild(div);
+        }
+        targetInner.replaceChildren(frag);
+      }
+
+      function renderSquiggles(text, diagsByLine) {
+        const frag = document.createDocumentFragment();
+        const lines = text.split("\n");
+        for (let idx = 0; idx < lines.length; idx++) {
+          const lineNo = idx + 1;
+          const line = lines[idx];
+          const div = document.createElement("div");
+          div.className = "code-line";
+          const rowDiags = diagsByLine.get(lineNo);
+          if (!rowDiags || !rowDiags.length || line.length === 0) {
+            div.textContent = line || "\u200b";
+          } else {
+            const d = rowDiags[0];
+            const start = Math.max(0, Math.min(line.length - 1, (Number(d.col) || 1) - 1));
+            let end = start + 1;
+            while (end < line.length && /[A-Za-z0-9_"]/.test(line[end])) end++;
+            if (end - start < 2) end = Math.min(line.length, Math.max(end, start + 6));
+            if (start === 0 && !line.trimStart().length) end = line.length;
+            if (start > 0) div.appendChild(document.createTextNode(line.slice(0, start)));
+            const sp = document.createElement("span");
+            sp.className = d.severity === "warning" ? "squig-warn" : "squig-err";
+            sp.textContent = line.slice(start, end) || " ";
+            div.appendChild(sp);
+            if (end < line.length) div.appendChild(document.createTextNode(line.slice(end)));
+          }
+          frag.appendChild(div);
+        }
+        $("mainSquigInner").replaceChildren(frag);
+      }
+
+      function renderGutter(text, targetInner, diagsByLine, activeLine) {
+        const frag = document.createDocumentFragment();
+        const count = text.split("\n").length;
+        for (let lineNo = 1; lineNo <= count; lineNo++) {
+          const rowDiags = diagsByLine ? diagsByLine.get(lineNo) : null;
+          const hasErr = rowDiags && rowDiags.some((d) => d.severity !== "warning");
+          const hasWarn = rowDiags && !hasErr;
+          const row = el("div", {
+            class: "gutter-row" + (hasErr ? " has-error" : hasWarn ? " has-warn" : "") + (lineNo === activeLine ? " is-active" : ""),
+            title: rowDiags ? rowDiags.map((d) => `${d.code || "E"}: ${d.message}`).join("\n") : ""
+          });
+          if (hasErr || hasWarn) {
+            const dot = el("span", { class: "gutter-dot " + (hasErr ? "err" : "warn") });
+            row.appendChild(dot);
+            row.addEventListener("mouseenter", (e) => showDiagTooltip(rowDiags[0], e.clientX + 14, e.clientY + 12));
+            row.addEventListener("mouseleave", hideDiagTooltip);
+            row.addEventListener("click", () => jumpToLine(lineNo, rowDiags[0].col || 1));
+          }
+          row.appendChild(document.createTextNode(String(lineNo)));
+          frag.appendChild(row);
+        }
+        targetInner.replaceChildren(frag);
+      }
+
+      function groupDiagsByLine(diags) {
+        const map = new Map();
+        for (const d of (diags || [])) {
+          const ln = Math.max(1, Number(d.line) || 1);
+          if (!map.has(ln)) map.set(ln, []);
+          map.get(ln).push(d);
+        }
+        return map;
+      }
+
+      function getCursorLineCol(ta) {
+        const pos = ta.selectionStart || 0;
+        const upTo = ta.value.slice(0, pos);
+        const lines = upTo.split("\n");
+        return { line: lines.length, col: lines[lines.length - 1].length + 1 };
+      }
+
+      function syncMainScroll() {
+        const ta = $("mainCode");
+        const tx = `translate(${-ta.scrollLeft}px, ${-ta.scrollTop}px)`;
+        $("mainHighlightInner").style.transform = tx;
+        $("mainSquigInner").style.transform = tx;
+        $("mainGutterInner").style.transform = `translateY(${-ta.scrollTop}px)`;
+      }
+
+      function syncDefsScroll() {
+        const ta = $("defsCode");
+        $("defsHighlightInner").style.transform = `translate(${-ta.scrollLeft}px, ${-ta.scrollTop}px)`;
+        $("defsGutterInner").style.transform = `translateY(${-ta.scrollTop}px)`;
+      }
+
+      function syncAllEditorViews() {
+        const tab = activeTab();
+        const diags = tab ? tab.diagnostics : [];
+        const diagsByLine = groupDiagsByLine(diags);
+        const defSet = new Set(state.defsSymbols.map((s) => s.name));
+        const { line, col } = getCursorLineCol($("mainCode"));
+        $("sbPos").textContent = `Ln ${line}, Col ${col}`;
+        renderHighlighted($("mainCode").value, $("mainHighlightInner"), diagsByLine, defSet);
+        renderSquiggles($("mainCode").value, diagsByLine);
+        renderGutter($("mainCode").value, $("mainGutterInner"), diagsByLine, line);
+        renderHighlighted($("defsCode").value, $("defsHighlightInner"), null, defSet);
+        renderGutter($("defsCode").value, $("defsGutterInner"), null, 0);
+        renderMirror($("mainCode").value, diagsByLine);
+        syncMainScroll();
+        syncDefsScroll();
+      }
+
+      /* ---- Jump to line & flash ---- */
+      function jumpToLine(lineNo, col = 1) {
+        const ta = $("mainCode");
+        const lines = ta.value.split("\n");
+        const ln = Math.max(1, Math.min(lines.length, Number(lineNo) || 1));
+        let offset = 0;
+        for (let i = 0; i < ln - 1; i++) offset += lines[i].length + 1;
+        const c = Math.max(0, Math.min(lines[ln - 1].length, (Number(col) || 1) - 1));
+        ta.focus();
+        ta.setSelectionRange(offset + c, offset + c);
+        const targetScrollTop = Math.max(0, (ln - 4) * 20);
+        ta.scrollTop = targetScrollTop;
+        syncMainScroll();
+        const lineNode = $("mainHighlightInner").querySelector(`[data-line="${ln}"]`);
+        if (lineNode) {
+          lineNode.classList.remove("flash-line");
+          void lineNode.offsetWidth;
+          lineNode.classList.add("flash-line");
+        }
+        const pos = getCursorLineCol(ta);
+        $("sbPos").textContent = `Ln ${pos.line}, Col ${pos.col}`;
+      }
+
+      /* ---- Hover Tooltip ---- */
+      function showDiagTooltip(d, x, y) {
+        const tip = $("diagTooltip");
+        tip.replaceChildren(
+          el("div", { class: "dt-head" },
+            el("span", { class: "dt-code" + (d.severity === "warning" ? " warn" : ""), text: d.code || (d.severity === "warning" ? "WARN" : "ERR") }),
+            el("span", { text: `Line ${d.line}:${d.col || 1}` })
+          ),
+          el("div", { text: d.message || "Compiler diagnostic" }),
+          d.hint ? el("div", { class: "dt-hint", text: `Hint: ${d.hint}` }) : null
+        );
+        tip.hidden = false;
+        const rect = tip.getBoundingClientRect();
+        const left = Math.min(window.innerWidth - rect.width - 10, Math.max(8, x));
+        const top = Math.min(window.innerHeight - rect.height - 10, Math.max(8, y));
+        tip.style.left = `${left}px`;
+        tip.style.top = `${top}px`;
+      }
+      function hideDiagTooltip() { $("diagTooltip").hidden = true; }
+
+      function handleEditorMouseMove(e) {
+        const tab = activeTab();
+        if (!tab || !tab.diagnostics.length) { hideDiagTooltip(); return; }
+        const ta = $("mainCode");
+        const r = ta.getBoundingClientRect();
+        const relY = e.clientY - r.top + ta.scrollTop - 10;
+        const lineNo = Math.floor(relY / 20) + 1;
+        const hits = tab.diagnostics.filter((d) => Number(d.line) === lineNo);
+        if (hits.length) showDiagTooltip(hits[0], e.clientX + 14, e.clientY + 14);
+        else hideDiagTooltip();
+      }
+
+      /* ---- Autocomplete Popup ---- */
+      function getWordBeforeCursor(ta) {
+        const pos = ta.selectionStart || 0;
+        const before = ta.value.slice(0, pos);
+        const m = before.match(/([A-Za-z_][A-Za-z0-9_]*)$/);
+        if (!m) return null;
+        return { prefix: m[1], start: pos - m[1].length, end: pos };
+      }
+
+      function openAutocomplete(force = false) {
+        const ta = $("mainCode");
+        const w = getWordBeforeCursor(ta);
+        if (!force && (!w || w.prefix.length < 2)) {
+          hideAutocomplete();
+          return;
+        }
+        const prefix = w ? w.prefix.toLowerCase() : "";
+        const items = [];
+        const seen = new Set();
+        for (const sym of state.defsSymbols) {
+          if (sym.name.toLowerCase().startsWith(prefix) && !seen.has(sym.name)) {
+            seen.add(sym.name);
+            items.push({ label: sym.name, kind: sym.kind });
+          }
+        }
+        for (const kw of SUTRA_ALL_WORDS) {
+          if (kw.startsWith(prefix) && !seen.has(kw)) {
+            seen.add(kw);
+            items.push({ label: kw, kind: SUTRA_CAPS.has(kw) ? "cap" : "kw" });
+          }
+        }
+        if (!items.length || (items.length === 1 && items[0].label === (w && w.prefix))) {
+          hideAutocomplete();
+          return;
+        }
+        state.acItems = items.slice(0, 14);
+        state.acIndex = 0;
+        state.acRange = w || { start: ta.selectionStart, end: ta.selectionStart };
+        renderAutocomplete();
+      }
+
+      function renderAutocomplete() {
+        const popup = $("acPopup");
+        const ta = $("mainCode");
+        const r = ta.getBoundingClientRect();
+        const { line, col } = getCursorLineCol(ta);
+        const approxX = r.left + 12 + (col - 1) * 7.8 - ta.scrollLeft;
+        const approxY = r.top + 10 + line * 20 - ta.scrollTop;
+        popup.style.left = `${Math.min(window.innerWidth - 260, Math.max(8, approxX))}px`;
+        popup.style.top = `${Math.min(window.innerHeight - 220, Math.max(8, approxY))}px`;
+        popup.replaceChildren();
+        state.acItems.forEach((item, idx) => {
+          const li = el(
+            "li",
+            {
+              class: "ac-item" + (idx === state.acIndex ? " active" : ""),
+              role: "option",
+              "aria-selected": String(idx === state.acIndex),
+              onmousedown: (e) => {
+                e.preventDefault();
+                acceptAutocomplete(idx);
+              }
+            },
+            el("span", { text: item.label }),
+            el("span", { class: "ac-kind " + item.kind, text: item.kind })
+          );
+          popup.appendChild(li);
+        });
+        popup.hidden = false;
+      }
+
+      function acceptAutocomplete(idx = state.acIndex) {
+        const item = state.acItems[idx];
+        if (!item || !state.acRange) { hideAutocomplete(); return; }
+        const ta = $("mainCode");
+        const before = ta.value.slice(0, state.acRange.start);
+        const after = ta.value.slice(state.acRange.end);
+        ta.value = before + item.label + after;
+        const newPos = before.length + item.label.length;
+        ta.setSelectionRange(newPos, newPos);
+        hideAutocomplete();
+        onMainCodeEdited();
+      }
+
+      function hideAutocomplete() {
+        $("acPopup").hidden = true;
+        state.acItems = [];
+        state.acRange = null;
+      }
+
+      /* ---- Local Fallback Checker (Offline Demo) ---- */
+      function localCheckSutra(content, defsContent) {
+        const errors = [];
+        const full = (defsContent ? defsContent + "\n" : "") + content;
+        const keeps = new Set();
+        const hasCap = (c) => new RegExp(`^\\s*allow\\s+${c}\\b`, "m").test(full);
+        for (const m of full.matchAll(/^\s*keep\s+"?([A-Za-z_]\w*)"?\s+as\b/gm)) keeps.add(m[1]);
+        const lines = content.split("\n");
+        lines.forEach((raw, idx) => {
+          const ln = idx + 1;
+          const stripped = raw.replace(/#.*$/, "");
+          if (!stripped.trim()) return;
+          if (raw.includes("\t")) {
+            errors.push({ line: ln, col: raw.indexOf("\t") + 1, severity: "error", code: "E002", message: "Tab indentation detected.", hint: "Use 4 spaces per indentation level." });
+          }
+          const indent = raw.match(/^ */)[0].length;
+          if (indent % 4 !== 0) {
+            errors.push({ line: ln, col: 1, severity: "warning", code: "W001", message: `Indentation is ${indent} spaces (not a multiple of 4).`, hint: "Align block indentation to multiples of 4 spaces." });
+          }
+          // Count unescaped quotes
+          let q = 0;
+          for (let i = 0; i < stripped.length; i++) {
+            if (stripped[i] === "\\" && i + 1 < stripped.length) { i++; continue; }
+            if (stripped[i] === '"') q++;
+          }
+          if (q % 2 !== 0) {
+            errors.push({ line: ln, col: Math.max(1, stripped.indexOf('"') + 1), severity: "error", code: "E003", message: "Unterminated string literal.", hint: 'Add closing double quote ".' });
+          }
+          const noStr = stripped.replace(/"(?:\\.|[^"\\])*"/g, '""');
+          if (/\bplus\b/.test(noStr) && /\btimes\b/.test(noStr) && !/[()]/.test(noStr)) {
+            errors.push({ line: ln, col: noStr.indexOf("plus") + 1, severity: "error", code: "E004", message: "Ambiguous mixed 'plus' and 'times' without brackets.", hint: "Wrap one operation in parentheses, e.g., (a times b) plus c." });
+          }
+          const reassign = noStr.match(/^\s*(?:set|create|make)\s+([A-Za-z_]\w*)\s+(?:to|be)\b/);
+          if (reassign && keeps.has(reassign[1])) {
+            errors.push({ line: ln, col: noStr.indexOf(reassign[1]) + 1, severity: "error", code: "E005", message: `Cannot reassign read-only 'keep' binding "${reassign[1]}".`, hint: "Use a mutable 'set' variable instead of modifying a 'keep' constant." });
+          }
+          if (/^\s*quantum\b/.test(noStr) && !hasCap("quantum")) {
+            errors.push({ line: ln, col: 1, severity: "error", code: "E010", message: "Missing capability: allow quantum.", hint: "Add `allow quantum` near the top of the file." });
+          }
+          if (/^\s*serve\b/.test(noStr) && !hasCap("port")) {
+            errors.push({ line: ln, col: 1, severity: "error", code: "E011", message: "Missing capability: allow port <N>.", hint: "Declare `allow port 8080` before `serve`." });
+          }
+          if (/^\s*fetch\b/.test(noStr) && !hasCap("net")) {
+            errors.push({ line: ln, col: 1, severity: "error", code: "E012", message: "Missing capability: allow net.", hint: "Add `allow net` before network requests." });
+          }
+        });
+        return { ok: errors.filter((e) => e.severity !== "warning").length === 0, errors };
+      }
+
+      /* ---- Live Check ---- */
+      function scheduleCheck() {
+        if (!state.autoCheck) return;
+        clearTimeout(state.checkTimer);
+        state.checkTimer = setTimeout(() => runCheckNow(), 250);
+      }
+
+      async function runCheckNow() {
+        const tab = activeTab();
+        if (!tab) return;
+        tab.content = $("mainCode").value;
+        tab.defsContent = $("defsCode").value;
+        const seq = ++state.checkSeq;
+        $("mirrorSyncBadge").textContent = "checking…";
+        let data;
+        try {
+          data = await apiCall("POST", "/api/check", {
+            path: tab.path,
+            content: tab.content,
+            defs_content: tab.defsContent
+          });
+        } catch {
+          setConnected(false);
+          data = localCheckSutra(tab.content, tab.defsContent);
+        }
+        if (seq !== state.checkSeq) return;
+        tab.diagnostics = Array.isArray(data && data.errors) ? data.errors : [];
+        $("mirrorSyncBadge").textContent = state.connected ? "live sync" : "local check";
+        renderDiagnostics();
+        syncAllEditorViews();
+      }
+
+      function renderDiagnostics() {
+        const tab = activeTab();
+        const diags = tab ? tab.diagnostics : [];
+        const errs = diags.filter((d) => d.severity !== "warning").length;
+        const warns = diags.length - errs;
+        const b = $("diagCountBadge");
+        b.textContent = diags.length === 0 ? "0 issues" : `${errs} err, ${warns} warn`;
+        b.className = "badge " + (errs > 0 ? "err" : warns > 0 ? "warn" : "ok");
+      }
+
+      /* ---- Parallel Code Mirror ---- */
+      function renderMirror(text, diagsByLine) {
+        const list = $("mirrorList");
+        const frag = document.createDocumentFragment();
+        const lines = text.split("\n");
+        for (let i = 0; i < lines.length; i++) {
+          const ln = i + 1;
+          const rowDiags = diagsByLine.get(ln);
+          const hasErr = rowDiags && rowDiags.some((d) => d.severity !== "warning");
+          const hasWarn = rowDiags && !hasErr;
+          const row = el(
+            "div",
+            {
+              class: "mirror-row" + (hasErr ? " m-err" : hasWarn ? " m-warn" : ""),
+              onclick: () => jumpToLine(ln, rowDiags ? rowDiags[0].col || 1 : 1)
+            },
+            el(
+              "div",
+              { class: "mirror-line-top" },
+              el("span", { class: "mirror-ln", text: String(ln) }),
+              el("span", { class: "mirror-code", text: lines[i] || " " })
+            )
+          );
+          if (rowDiags) {
+            for (const d of rowDiags) {
+              row.appendChild(
+                el(
+                  "div",
+                  { class: "mirror-diag" },
+                  el("span", { class: "badge " + (d.severity === "warning" ? "warn" : "err"), text: d.code || (d.severity === "warning" ? "WARN" : "ERR") }),
+                  el("span", { text: d.message || "" }),
+                  d.hint ? el("span", { class: "mirror-diag-hint", text: `→ ${d.hint}` }) : null
+                )
+              );
+            }
+          }
+          frag.appendChild(row);
+        }
+        list.replaceChildren(frag);
+      }
+
+      /* ---- Console Rendering with Clickable Line References ---- */
+      function appendTextWithLineRefs(container, text, cls) {
+        const span = document.createElement("span");
+        span.className = cls;
+        const re = /\b(?:[Ll]ine\s+(\d+)(?::(\d+))?|:(\d+):(\d+))/g;
+        let last = 0;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          if (m.index > last) span.appendChild(document.createTextNode(text.slice(last, m.index)));
+          const ln = Number(m[1] || m[3]);
+          const col = Number(m[2] || m[4] || 1);
+          const btn = el("button", {
+            type: "button",
+            class: "line-ref-link",
+            text: m[0],
+            title: `Jump to line ${ln}, col ${col}`,
+            onclick: () => jumpToLine(ln, col)
+          });
+          span.appendChild(btn);
+          last = re.lastIndex;
+        }
+        if (last < text.length) span.appendChild(document.createTextNode(text.slice(last)));
+        container.appendChild(span);
+      }
+
+      function renderConsoleResult({ stdout, stderr, exit_code, compile_ms, run_ms, emitTarget, emitOutput }) {
+        const body = $("consoleBody");
+        body.replaceChildren();
+        const code = Number(exit_code);
+        const eb = $("exitBadge");
+        eb.textContent = Number.isFinite(code) ? `exit ${code}` : "exit —";
+        eb.className = "badge " + (code === 0 ? "ok" : "err");
+        $("compileMsBadge").textContent = compile_ms !== undefined && compile_ms !== null ? `compile: ${compile_ms} ms` : "compile: —";
+        $("runMsBadge").textContent = run_ms !== undefined && run_ms !== null ? `run: ${run_ms} ms` : "run: —";
+
+        if (emitTarget) {
+          body.appendChild(el("span", { class: "c-sec-label", text: `Emitted Target: ${emitTarget}` }));
+          body.appendChild(el("span", { class: "c-emit", text: emitOutput || "(empty output)" }));
+          return;
+        }
+        if (stdout) {
+          body.appendChild(el("span", { class: "c-sec-label", text: "stdout" }));
+          appendTextWithLineRefs(body, stdout, "c-stdout");
+        }
+        if (stderr) {
+          body.appendChild(el("span", { class: "c-sec-label", text: "stderr" }));
+          appendTextWithLineRefs(body, stderr, "c-stderr");
+        }
+        if (!stdout && !stderr) {
+          body.appendChild(el("span", { class: "c-info", text: "(no output)" }));
+        }
+      }
+
+      /* ---- Offline HTML / WASM Preview Helpers ---- */
+      function buildOfflineHtmlPreview(source) {
+        const titleM = source.match(/ui\s+page\s+"([^"]+)"/);
+        const title = escapeHtml(titleM ? titleM[1] : "Sutra UI Preview");
+        const parts = [];
+        for (const line of source.split("\n")) {
+          const hm = line.match(/ui\s+heading\s+"([^"]+)"/);
+          if (hm) parts.push(`<h1>${escapeHtml(hm[1])}</h1>`);
+          const tm = line.match(/ui\s+text\s+"([^"]+)"/);
+          if (tm) parts.push(`<p>${escapeHtml(tm[1])}</p>`);
+          const sm = line.match(/ui\s+state\s+([A-Za-z_]\w*)\s+to\s+(-?\d+)/);
+          if (sm) {
+            const k = escapeHtml(sm[1]);
+            parts.push(`<div class="stat"><span>${k}</span><strong id="st_${k}">${escapeHtml(sm[2])}</strong></div>`);
+          }
+          const bm = line.match(/ui\s+button\s+"([^"]+)"\s+adds\s+(-?\d+)\s+to\s+([A-Za-z_]\w*)/);
+          if (bm) {
+            const k = escapeHtml(bm[3]);
+            const n = Number(bm[2]) || 0;
+            parts.push(`<button data-k="${k}" data-n="${n}">${escapeHtml(bm[1])}</button>`);
+          }
+        }
+        return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
+<style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#f1f5f9;padding:24px;margin:0}
+h1{margin:0 0 8px;color:#38bdf8}p{color:#94a3b8;margin:0 0 18px}
+.stat{display:flex;justify-content:space-between;background:#1e293b;padding:10px 14px;border-radius:8px;margin:8px 0}
+button{margin:4px 6px 8px 0;padding:8px 14px;border-radius:8px;border:0;background:#f59e0b;color:#0f172a;font-weight:700;cursor:pointer}
+button:hover{background:#fbbf24}</style></head><body>${parts.join("") || `<p>Preview ready for ${title}.</p>`}
+<script>document.querySelectorAll("button[data-k]").forEach(b=>{b.onclick=()=>{const el=document.getElementById("st_"+b.dataset.k);if(el)el.textContent=String((Number(el.textContent)||0)+(Number(b.dataset.n)||0));};});<\/script></body></html>`;
+      }
+
+      function buildWasmReportHtml(b64, rawOutput, sourcePath) {
+        const cleanB64 = String(b64 || "").replace(/[^A-Za-z0-9+/=]/g, "");
+        const safePath = escapeHtml(sourcePath || "module.wasm");
+        const safeRawJson = JSON.stringify(String(rawOutput || "").slice(0, 2000)).replace(/</g, "\\u003c");
+        return `<!doctype html><html><head><meta charset="utf-8"><title>WASM Interactive Report</title>
+<style>body{font-family:system-ui,sans-serif;background:#0f172a;color:#f1f5f9;margin:0;padding:18px;font-size:13px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:14px}
+h1{margin:0 0 6px;font-size:16px;color:#38bdf8}.sub{color:#94a3b8;margin:0 0 12px;font-size:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+select,input,button{border-radius:6px;padding:6px 9px;border:1px solid #475569;background:#0f172a;color:#f1f5f9;font:inherit}
+button{background:#f59e0b;color:#0f172a;border:0;font-weight:700;cursor:pointer}
+.out{margin-top:10px;padding:10px;border-radius:8px;background:#020617;color:#34d399;font-family:ui-monospace,monospace}
+.meta{margin-top:10px;color:#94a3b8;font-family:ui-monospace,monospace;font-size:11px;white-space:pre-wrap;word-break:break-all}</style></head>
+<body><div class="card"><h1>WASM Interactive Run Report</h1>
+<p class="sub">Source: <code>${safePath}</code> (sandboxed WebAssembly execution)</p>
+<div class="row"><select id="fn"></select><input id="arg" type="number" value="10" style="width:90px"><button id="run">Run Function</button></div>
+<div class="out" id="out">Loading WASM…</div><div class="meta" id="meta"></div></div>
+<script>
+const B64=${JSON.stringify(cleanB64)};
+const rawInfo=${safeRawJson};
+if(!B64){document.getElementById("out").textContent="No base64 WASM payload returned.";document.getElementById("meta").textContent=rawInfo;}
+else{
+  const bin=Uint8Array.from(atob(B64),c=>c.charCodeAt(0));
+  WebAssembly.instantiate(bin).then(({instance})=>{
+    const sel=document.getElementById("fn");
+    const exps=Object.keys(instance.exports).filter(k=>typeof instance.exports[k]==="function");
+    exps.forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=k+"(n)";sel.appendChild(o);});
+    const exec=()=>{
+      if(!exps.length){document.getElementById("out").textContent="Module has no exported functions.";return;}
+      const fn=sel.value;
+      const n=BigInt(parseInt(document.getElementById("arg").value||"0",10));
+      const t0=performance.now();
+      let res;
+      try{res=String(instance.exports[fn](n));}catch(e){res="Trap: "+e;}
+      const dt=(performance.now()-t0).toFixed(3);
+      document.getElementById("out").textContent=fn+"("+n+") = "+res+"  ("+dt+" ms)";
+    };
+    document.getElementById("run").onclick=exec;sel.onchange=exec;
+    document.getElementById("meta").textContent="Module size: "+bin.length+" bytes | Exports: "+(exps.join(", ")||"(none)");
+    exec();
+  }).catch(e=>{document.getElementById("out").textContent="WASM error: "+e;document.getElementById("meta").textContent=rawInfo;});
+}
+<\/script></body></html>`;
+      }
+
+      /* ---- Run & Emit ---- */
+      async function runCurrentFile() {
+        const tab = activeTab();
+        if (!tab) return;
+        tab.content = $("mainCode").value;
+        tab.defsContent = $("defsCode").value;
+        $("exitBadge").textContent = "running…";
+        $("exitBadge").className = "badge warn";
+        let data;
+        try {
+          data = await apiCall("POST", "/api/run", {
+            path: tab.path,
+            content: tab.content,
+            defs_content: tab.defsContent
+          }, 30000);
+        } catch {
+          setConnected(false);
+          const chk = localCheckSutra(tab.content, tab.defsContent);
+          tab.diagnostics = chk.errors;
+          renderDiagnostics();
+          syncAllEditorViews();
+          if (/^\s*target\s+html\b/m.test(tab.content)) {
+            const html = buildOfflineHtmlPreview(tab.content);
+            setPreviewSrcdoc(html, "html (offline)");
+            data = { ok: true, stdout: "[Offline Demo] Built interactive HTML preview locally from Sutra ui statements.\n", stderr: "", exit_code: 0, compile_ms: 4, run_ms: 1, preview_html: html };
+          } else if (/^\s*target\s+wasm\b/m.test(tab.content)) {
+            const html = buildWasmReportHtml(DEMO_WASM_B64, "Offline demo sample module", tab.path);
+            setPreviewSrcdoc(html, "wasm (offline)");
+            data = { ok: true, stdout: "[Offline Demo] Loaded sample Sutra WASM module into interactive Preview.\n", stderr: "", exit_code: 0, compile_ms: 3, run_ms: 1 };
+          } else {
+            data = {
+              ok: chk.ok,
+              stdout: chk.ok ? "[Offline Demo] Native backend unreachable at 127.0.0.1:7420.\nStart Sutra Studio server with `./sutractl studio` to execute natively.\n" : "",
+              stderr: chk.errors.map((e) => `${tab.path}:${e.line}:${e.col}: ${e.code} ${e.message}`).join("\n"),
+              exit_code: chk.ok ? 0 : 1,
+              compile_ms: 2,
+              run_ms: 0
+            };
+          }
+        }
+        renderConsoleResult(data);
+        if (data && data.preview_html) {
+          setPreviewSrcdoc(data.preview_html, "html");
+        }
+      }
+
+      async function emitCurrentTarget() {
+        const tab = activeTab();
+        if (!tab) return;
+        const target = $("emitTarget").value;
+        tab.content = $("mainCode").value;
+        tab.defsContent = $("defsCode").value;
+        let data;
+        try {
+          data = await apiCall("POST", "/api/emit", {
+            path: tab.path,
+            content: tab.content,
+            defs_content: tab.defsContent,
+            target
+          }, 30000);
+        } catch {
+          setConnected(false);
+          if (target === "html") {
+            const html = buildOfflineHtmlPreview(tab.content);
+            data = { ok: true, target, output: html };
+          } else if (target === "wasm") {
+            data = { ok: true, target, output: "[Offline Demo] Sample WASM module (131 bytes)", b64: DEMO_WASM_B64 };
+          } else {
+            data = { ok: false, target, output: `[Offline Demo] Start ./sutractl studio to emit real target '${target}' from the native Sutra compiler.` };
+          }
+        }
+        if (!data || !data.ok) {
+          renderConsoleResult({ stdout: "", stderr: (data && data.error) || (data && data.output) || `Emit ${target} failed`, exit_code: 1 });
+          return;
+        }
+        state.lastEmit = data;
+        renderConsoleResult({ stdout: "", stderr: "", exit_code: 0, emitTarget: data.target || target, emitOutput: data.output || "" });
+        if (target === "html" && data.output) {
+          setPreviewSrcdoc(data.output, "html");
+        } else if (target === "wasm") {
+          setPreviewSrcdoc(buildWasmReportHtml(data.b64, data.output, tab.path), "wasm");
+        }
+      }
+
+      /* ---- Inbuilt Preview Browser ---- */
+      function setPreviewSrcdoc(html, modeLabel = "html") {
+        const frame = $("previewFrame");
+        // Strictly no allow-same-origin on srcdoc previews so generated scripts cannot reach Studio APIs
+        frame.setAttribute("sandbox", "allow-scripts allow-forms");
+        frame.removeAttribute("src");
+        frame.srcdoc = String(html || "");
+        state.previewMode = modeLabel;
+        state.lastPreviewSrcdoc = String(html || "");
+        state.lastPreviewUrl = null;
+        $("previewModeBadge").textContent = modeLabel;
+        $("previewUrl").value = `about:preview/${modeLabel}`;
+      }
+
+      function navigatePreviewUrl(raw, pushHist = true) {
+        const val = String(raw || "").trim();
+        if (!val) return;
+        if (val.startsWith("about:preview")) {
+          if (state.lastPreviewSrcdoc) setPreviewSrcdoc(state.lastPreviewSrcdoc, state.previewMode);
+          return;
+        }
+        let parsed;
+        try {
+          parsed = new URL(val);
+        } catch {
+          showToast("Enter a valid http:// or https:// URL.", "err");
+          return;
+        }
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          showToast("Only http:// and https:// URLs are permitted in Preview.", "err");
+          return;
+        }
+        const frame = $("previewFrame");
+        // Allow same-origin only for distinct remote/local-port http(s) URLs, warn if same origin as Studio
+        if (parsed.origin === location.origin) {
+          showToast("Refusing to nest Studio inside itself.", "err");
+          return;
+        }
+        frame.setAttribute("sandbox", "allow-scripts allow-forms allow-same-origin");
+        frame.removeAttribute("srcdoc");
+        frame.src = parsed.href;
+        state.lastPreviewUrl = parsed.href;
+        state.lastPreviewSrcdoc = null;
+        $("previewModeBadge").textContent = parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost" ? "local url" : "web url";
+        $("previewUrl").value = parsed.href;
+        if (pushHist) {
+          state.previewHistory = state.previewHistory.slice(0, state.previewHistIdx + 1);
+          state.previewHistory.push(parsed.href);
+          state.previewHistIdx = state.previewHistory.length - 1;
+        }
+        $("btnPrevBack").disabled = state.previewHistIdx <= 0;
+      }
+
+      function setWelcomePreview() {
+        const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;padding:24px;font-family:system-ui,sans-serif;background:#0c121e;color:#e6edf7;line-height:1.5}
+h2{margin:0 0 8px;color:#38bdf8;font-size:17px}p{margin:0 0 12px;color:#93a6bf;font-size:13px}
+ul{margin:0;padding-left:18px;color:#cbd5e1;font-size:12.5px}li{margin:5px 0}
+code{background:#1a2436;padding:1px 5px;border-radius:4px;color:#fbbf24;font-family:ui-monospace,monospace}</style></head>
+<body><h2>Sutra Live Preview</h2><p>Run or Emit a target to preview live UI output inside this sandboxed frame:</p>
+<ul><li>Select <code>html</code> and click <b>Emit</b> (or open <code>apps/10_habit_tracker_ui.sutra</code> and click <b>Run</b>).</li>
+<li>Select <code>wasm</code> and click <b>Emit</b> for an interactive WebAssembly benchmark runner.</li>
+<li>Type a local server address like <code>http://127.0.0.1:8084</code> in the URL bar above.</li></ul></body></html>`;
+        setPreviewSrcdoc(html, "ready");
+        $("previewUrl").value = "about:preview";
+      }
+
+      /* ---- Local AI Bridge + Side-by-Side Diff Preview ---- */
+      function setAiMode(direct) {
+        state.aiDirectAccess = Boolean(direct);
+        $("btnAiScoped").setAttribute("aria-pressed", String(!state.aiDirectAccess));
+        $("btnAiDirect").setAttribute("aria-pressed", String(state.aiDirectAccess));
+      }
+
+      function computeSideBySideDiff(oldText, newText) {
+        const a = oldText.split("\n");
+        const b = newText.split("\n");
+        // Fast cap for huge files
+        if (a.length * b.length > 60000) {
+          const rows = [];
+          const len = Math.max(a.length, b.length);
+          for (let i = 0; i < len; i++) {
+            const la = a[i];
+            const lb = b[i];
+            if (la === lb) rows.push({ lt: la ?? "", lc: "ctx", rt: lb ?? "", rc: "ctx" });
+            else rows.push({ lt: la ?? "", lc: la !== undefined ? "del" : "ctx", rt: lb ?? "", rc: lb !== undefined ? "add" : "ctx" });
+          }
+          return rows;
+        }
+        const m = a.length;
+        const n = b.length;
+        const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+        for (let i = m - 1; i >= 0; i--) {
+          for (let j = n - 1; j >= 0; j--) {
+            if (a[i] === b[j]) dp[i][j] = dp[i + 1][j + 1] + 1;
+            else dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+          }
+        }
+        const rows = [];
+        let i = 0, j = 0;
+        while (i < m && j < n) {
+          if (a[i] === b[j]) {
+            rows.push({ lt: a[i], lc: "ctx", rt: b[j], rc: "ctx" });
+            i++; j++;
+          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            rows.push({ lt: a[i], lc: "del", rt: "", rc: "ctx" });
+            i++;
+          } else {
+            rows.push({ lt: "", lc: "ctx", rt: b[j], rc: "add" });
+            j++;
+          }
+        }
+        while (i < m) { rows.push({ lt: a[i++], lc: "del", rt: "", rc: "ctx" }); }
+        while (j < n) { rows.push({ lt: "", lc: "ctx", rt: b[j++], rc: "add" }); }
+        return rows;
+      }
+
+      function showDiffPreview(patchText) {
+        state.aiPendingPatch = String(patchText);
+        const rows = computeSideBySideDiff($("mainCode").value, state.aiPendingPatch);
+        const leftCol = el("div", { class: "diff-col" });
+        const rightCol = el("div", { class: "diff-col" });
+        for (const r of rows) {
+          leftCol.appendChild(el("div", { class: "diff-line " + r.lc, text: (r.lc === "del" ? "- " : "  ") + r.lt }));
+          rightCol.appendChild(el("div", { class: "diff-line " + r.rc, text: (r.rc === "add" ? "+ " : "  ") + r.rt }));
+        }
+        $("diffGrid").replaceChildren(leftCol, rightCol);
+        $("diffBox").hidden = false;
+      }
+
+      function hideDiffPreview() {
+        state.aiPendingPatch = null;
+        $("diffBox").hidden = true;
+        $("diffGrid").replaceChildren();
+      }
+
+      function buildBuiltinAiHints(diags) {
+        if (!diags || !diags.length) {
+          return "No local AI model connected.\nBuilt-in Sutra analyzer: current file has 0 diagnostics! Try moving reusable `define`/`keep` constants and `to` helpers into the paired `.defs.sutra` side-file.";
+        }
+        const lines = ["No local AI model reached — showing built-in Sutra diagnostic hints:"];
+        for (const d of diags) {
+          lines.push(`• Line ${d.line}:${d.col || 1} [${d.code || "ERR"}] ${d.message}${d.hint ? "\n  Hint: " + d.hint : ""}`);
+        }
+        return lines.join("\n");
+      }
+
+      async function askLocalAi(overridePrompt) {
+        const tab = activeTab();
+        const promptText = String(overridePrompt || $("aiPrompt").value || "").trim() || "Explain diagnostics and suggest fixes.";
+        $("aiSourceBadge").textContent = "querying…";
+        $("aiSourceBadge").className = "badge warn";
+        hideDiffPreview();
+        const payload = {
+          url: $("aiEndpoint").value.trim(),
+          model: $("aiModel").value.trim(),
+          prompt: promptText,
+          mirror_code: $("mainCode").value,
+          diagnostics: tab ? tab.diagnostics : [],
+          direct_access: state.aiDirectAccess,
+          file_path: state.aiDirectAccess && tab ? tab.path : ""
+        };
+        let data;
+        try {
+          data = await apiCall("POST", "/api/ai/ask", payload, 30000);
+        } catch {
+          data = {
+            ok: true,
+            source: "builtin-hints",
+            reply: buildBuiltinAiHints(tab ? tab.diagnostics : [])
+          };
+        }
+        const src = (data && data.source) || "builtin-hints";
+        const controls = $("aiControls");
+        if (controls.hidden) {
+          controls.hidden = false;
+          $("btnToggleAi").textContent = "Hide";
+          $("btnToggleAi").setAttribute("aria-expanded", "true");
+        }
+        $("aiSourceBadge").textContent = src;
+        $("aiSourceBadge").className = "badge " + (src.includes("hint") || src.includes("offline") ? "warn" : "ok");
+        const replyEl = $("aiReply");
+        replyEl.textContent = (data && (data.reply || data.error)) || buildBuiltinAiHints(tab ? tab.diagnostics : []);
+        if (data && typeof data.patch === "string" && data.patch.length > 0 && data.patch !== $("mainCode").value) {
+          if (state.aiDirectAccess) {
+            showDiffPreview(data.patch);
+            $("diffBox").scrollIntoView({ block: "nearest" });
+          } else {
+            replyEl.textContent += "\n\n(A patch was returned, but 'Scoped Mirror Only' mode is active. Switch to 'Direct File Read + Diff Patch' to inspect and apply diffs.)";
+            replyEl.scrollIntoView({ block: "nearest" });
+          }
+        } else if (typeof replyEl.scrollIntoView === "function") {
+          replyEl.scrollIntoView({ block: "nearest" });
+        }
+      }
+
+      /* ---- Integrated Terminal ---- */
+      function toggleTerminal(force) {
+        state.terminalOpen = typeof force === "boolean" ? force : !state.terminalOpen;
+        $("terminalDrawer").classList.toggle("collapsed", !state.terminalOpen);
+        $("btnToggleTerminal").setAttribute("aria-expanded", String(state.terminalOpen));
+        $("btnToggleTerminal").textContent = (state.terminalOpen ? "▾ " : "▸ ") + "Terminal";
+      }
+
+      function appendTerminalLine(text, cls = "") {
+        const out = $("terminalOut");
+        out.appendChild(el("div", { class: cls, text: String(text) }));
+        out.scrollTop = out.scrollHeight;
+      }
+
+      async function execTerminal(command) {
+        const cmd = String(command || "").trim();
+        if (!cmd) return;
+        toggleTerminal(true);
+        state.terminalHistory.push(cmd);
+        state.termHistIdx = state.terminalHistory.length;
+        appendTerminalLine(`sutra$ ${cmd}`, "term-entry-cmd");
+        if (!state.terminalEnabled) {
+          appendTerminalLine("Safety gate is OFF. Enable the 'Enable Terminal' toggle above to execute commands via POST /api/exec.", "term-entry-note");
+          return;
+        }
+        let data;
+        try {
+          data = await apiCall("POST", "/api/exec", { command: cmd, enabled: true }, 60000);
+        } catch {
+          setConnected(false);
+          data = { ok: false, stdout: "", stderr: "[Offline Demo] Backend unreachable — command not executed.", exit_code: -1 };
+        }
+        if (data.stdout) appendTerminalLine(data.stdout.replace(/\n$/, ""), "");
+        if (data.stderr) appendTerminalLine(data.stderr.replace(/\n$/, ""), "term-entry-err");
+        if (!data.ok && !data.stderr && data.error) appendTerminalLine(data.error, "term-entry-err");
+        appendTerminalLine(`[exit ${data.exit_code ?? "?"}]`, data.exit_code === 0 ? "c-info" : "term-entry-err");
+      }
+
+      /* ---- Pane Resizers (Pointer Events) ---- */
+      function attachColResizer(handleId, onDrag) {
+        const handle = $(handleId);
+        if (!handle) return;
+        handle.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          handle.setPointerCapture(e.pointerId);
+          handle.classList.add("dragging");
+          const startX = e.clientX;
+          const move = (ev) => onDrag(ev.clientX - startX);
+          const up = () => {
+            handle.classList.remove("dragging");
+            handle.removeEventListener("pointermove", move);
+            handle.removeEventListener("pointerup", up);
+            handle.removeEventListener("pointercancel", up);
+          };
+          handle.addEventListener("pointermove", move);
+          handle.addEventListener("pointerup", up);
+          handle.addEventListener("pointercancel", up);
+        });
+      }
+
+      function initResizers() {
+        let baseSide = 230, basePrev = 340, baseEdFr = 1.15, basePairW = 600;
+        const rs1 = $("rs1");
+        rs1.addEventListener("pointerdown", () => {
+          baseSide = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--w-sidebar"), 10) || 230;
+        });
+        attachColResizer("rs1", (dx) => {
+          const w = Math.max(150, Math.min(460, baseSide + dx));
+          document.documentElement.style.setProperty("--w-sidebar", `${w}px`);
+        });
+        const rs2 = $("rs2");
+        rs2.addEventListener("pointerdown", () => {
+          const edEl = document.querySelector(".editor-pane");
+          const rtEl = document.querySelector(".right-pane");
+          const edW = edEl ? edEl.getBoundingClientRect().width : 350;
+          const rtW = rtEl ? rtEl.getBoundingClientRect().width : 350;
+          basePairW = Math.max(200, edW + rtW);
+          baseEdFr = edW / Math.max(120, rtW);
+        });
+        attachColResizer("rs2", (dx) => {
+          const total = Math.max(200, basePairW);
+          const curEd = (baseEdFr / (1 + baseEdFr)) * total + dx;
+          const clampedEd = Math.max(240, Math.min(total - 240, curEd));
+          const ratio = clampedEd / Math.max(120, total - clampedEd);
+          document.documentElement.style.setProperty("--fr-editor", `${ratio.toFixed(3)}fr`);
+        });
+        const rs3 = $("rs3");
+        rs3.addEventListener("pointerdown", () => {
+          basePrev = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--w-preview"), 10) || 340;
+        });
+        attachColResizer("rs3", (dx) => {
+          const w = Math.max(200, Math.min(680, basePrev - dx));
+          document.documentElement.style.setProperty("--w-preview", `${w}px`);
+        });
+        const rsTerm = $("rsTerm");
+        rsTerm.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          rsTerm.setPointerCapture(e.pointerId);
+          rsTerm.classList.add("dragging");
+          const startY = e.clientY;
+          const startH = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--h-terminal"), 10) || 190;
+          const move = (ev) => {
+            const h = Math.max(90, Math.min(460, startH + (startY - ev.clientY)));
+            document.documentElement.style.setProperty("--h-terminal", `${h}px`);
+          };
+          const up = () => {
+            rsTerm.classList.remove("dragging");
+            rsTerm.removeEventListener("pointermove", move);
+            rsTerm.removeEventListener("pointerup", up);
+          };
+          rsTerm.addEventListener("pointermove", move);
+          rsTerm.addEventListener("pointerup", up);
+        });
+      }
+
+      /* ---- Editor Editing Helpers ---- */
+      function onMainCodeEdited() {
+        const tab = activeTab();
+        if (tab) tab.content = $("mainCode").value;
+        extractDefsSymbols();
+        updateHeaderIndicators();
+        renderTabs();
+        syncAllEditorViews();
+        scheduleCheck();
+      }
+
+      function onDefsCodeEdited() {
+        const tab = activeTab();
+        if (tab) tab.defsContent = $("defsCode").value;
+        extractDefsSymbols();
+        updateHeaderIndicators();
+        renderTabs();
+        syncAllEditorViews();
+        // Editing paired .defs.sutra immediately triggers re-check of the main file!
+        if (state.autoCheck) {
+          clearTimeout(state.checkTimer);
+          runCheckNow();
+        }
+      }
+
+      function handleCodeKeydown(e, isMain) {
+        const ta = e.target;
+        if (isMain && !$("acPopup").hidden) {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            state.acIndex = (state.acIndex + 1) % state.acItems.length;
+            renderAutocomplete();
+            return;
+          }
+          if (e.key === "ArrowUp") {
+            e.preventDefault();
+            state.acIndex = (state.acIndex - 1 + state.acItems.length) % state.acItems.length;
+            renderAutocomplete();
+            return;
+          }
+          if (e.key === "Enter" || e.key === "Tab") {
+            e.preventDefault();
+            acceptAutocomplete();
+            return;
+          }
+          if (e.key === "Escape") {
+            e.preventDefault();
+            hideAutocomplete();
+            return;
+          }
+        }
+        if (isMain && (e.ctrlKey || e.metaKey) && e.code === "Space") {
+          e.preventDefault();
+          openAutocomplete(true);
+          return;
+        }
+        if (e.key === "Tab") {
+          e.preventDefault();
+          const start = ta.selectionStart;
+          const end = ta.selectionEnd;
+          if (e.shiftKey) {
+            const lineStart = ta.value.lastIndexOf("\n", start - 1) + 1;
+            const lineText = ta.value.slice(lineStart, end);
+            const removed = lineText.match(/^ {1,4}/);
+            if (removed) {
+              ta.value = ta.value.slice(0, lineStart) + ta.value.slice(lineStart + removed[0].length);
+              const shift = removed[0].length;
+              ta.setSelectionRange(Math.max(lineStart, start - shift), Math.max(lineStart, end - shift));
+            }
+          } else {
+            ta.value = ta.value.slice(0, start) + "    " + ta.value.slice(end);
+            ta.setSelectionRange(start + 4, start + 4);
+          }
+          isMain ? onMainCodeEdited() : onDefsCodeEdited();
+          return;
+        }
+        if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
+          const start = ta.selectionStart;
+          const end = ta.selectionEnd;
+          const lineStart = ta.value.lastIndexOf("\n", start - 1) + 1;
+          const curLine = ta.value.slice(lineStart, start);
+          const indent = curLine.match(/^ */)[0];
+          const extra = /:\s*$/.test(curLine) ? "    " : "";
+          if (indent || extra) {
+            e.preventDefault();
+            const ins = "\n" + indent + extra;
+            ta.value = ta.value.slice(0, start) + ins + ta.value.slice(end);
+            ta.setSelectionRange(start + ins.length, start + ins.length);
+            isMain ? onMainCodeEdited() : onDefsCodeEdited();
+          }
+        }
+      }
+
+      function insertDefsSnippet(snippet) {
+        const ta = $("defsCode");
+        const panel = $("defsPanel");
+        if (panel.classList.contains("collapsed")) {
+          panel.classList.remove("collapsed");
+          $("btnToggleDefs").setAttribute("aria-expanded", "true");
+          $("btnToggleDefs").textContent = "▾";
+        }
+        const prefix = ta.value && !ta.value.endsWith("\n") ? "\n" : "";
+        ta.value = ta.value + prefix + snippet + "\n";
+        ta.focus();
+        onDefsCodeEdited();
+      }
+
+      /* ---- Wire Events ---- */
+      function wireEvents() {
+        $("btnRun").addEventListener("click", runCurrentFile);
+        $("btnSave").addEventListener("click", saveActiveFile);
+        $("btnCheck").addEventListener("click", runCheckNow);
+        $("chkAutoCheck").addEventListener("change", (e) => {
+          state.autoCheck = e.target.checked;
+          if (state.autoCheck) runCheckNow();
+        });
+        $("btnEmit").addEventListener("click", emitCurrentTarget);
+        $("layoutPreset").addEventListener("change", (e) => applyLayout(e.target.value));
+        $("btnTheme").addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
+        $("connPill").addEventListener("click", async () => {
+          await loadDir(state.currentDir);
+          await runCheckNow();
+          showToast(state.connected ? "Connected to Sutra Studio backend." : "Still offline — running in Demo mode.", state.connected ? "ok" : "err");
+        });
+
+        // Explorer
+        $("btnNewFile").addEventListener("click", () => openNewDialog("file"));
+        $("btnNewDir").addEventListener("click", () => openNewDialog("dir"));
+        $("btnDeleteEntry").addEventListener("click", openDeleteDialog);
+        $("btnRefreshDir").addEventListener("click", () => loadDir(state.currentDir));
+        $("btnScopeWorkspace").addEventListener("click", () => setOsScope("workspace"));
+        $("btnScopeFull").addEventListener("click", () => setOsScope("full"));
+        $("btnDirUp").addEventListener("click", () => {
+          const p = parentDir(state.currentDir);
+          if (state.osScope === "workspace" && !isWithinWorkspace(p)) {
+            showToast("At workspace root. Switch Scope to Full OS to browse parent directories.", "err");
+            return;
+          }
+          loadDir(p);
+        });
+        $("btnDirGo").addEventListener("click", () => loadDir($("dirInput").value));
+        $("dirInput").addEventListener("keydown", (e) => {
+          if (e.key === "Enter") loadDir($("dirInput").value);
+        });
+
+        // Main Editor
+        const mainCode = $("mainCode");
+        mainCode.addEventListener("input", () => {
+          onMainCodeEdited();
+          openAutocomplete(false);
+        });
+        mainCode.addEventListener("keydown", (e) => handleCodeKeydown(e, true));
+        mainCode.addEventListener("scroll", syncMainScroll);
+        mainCode.addEventListener("mousemove", handleEditorMouseMove);
+        mainCode.addEventListener("mouseleave", hideDiagTooltip);
+        mainCode.addEventListener("blur", () => setTimeout(hideAutocomplete, 120));
+        mainCode.addEventListener("click", () => {
+          const pos = getCursorLineCol(mainCode);
+          $("sbPos").textContent = `Ln ${pos.line}, Col ${pos.col}`;
+        });
+        mainCode.addEventListener("keyup", () => {
+          const pos = getCursorLineCol(mainCode);
+          $("sbPos").textContent = `Ln ${pos.line}, Col ${pos.col}`;
+        });
+
+        // Defs Sub-File Editor
+        const defsCode = $("defsCode");
+        defsCode.addEventListener("input", onDefsCodeEdited);
+        defsCode.addEventListener("keydown", (e) => handleCodeKeydown(e, false));
+        defsCode.addEventListener("scroll", syncDefsScroll);
+        $("btnToggleDefs").addEventListener("click", () => {
+          const collapsed = $("defsPanel").classList.toggle("collapsed");
+          $("btnToggleDefs").setAttribute("aria-expanded", String(!collapsed));
+          $("btnToggleDefs").textContent = collapsed ? "▸" : "▾";
+        });
+        $("btnInsDefine").addEventListener("click", () => insertDefsSnippet("define const_name as 42"));
+        $("btnInsKeep").addEventListener("click", () => insertDefsSnippet('keep label_name as "value"'));
+        $("btnInsHelper").addEventListener("click", () => insertDefsSnippet("to helper_name with x:\n    give back x plus 1"));
+
+        // Dual sub-pane orientation + console buttons
+        $("btnDualStack").addEventListener("click", () => applyDualMode("stacked"));
+        $("btnDualSide").addEventListener("click", () => applyDualMode("side"));
+        $("btnClearOut").addEventListener("click", () => {
+          $("consoleBody").replaceChildren();
+          $("exitBadge").textContent = "exit —";
+          $("exitBadge").className = "badge";
+          $("compileMsBadge").textContent = "compile: —";
+          $("runMsBadge").textContent = "run: —";
+        });
+        $("btnCopyOut").addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText($("consoleBody").textContent || "");
+            showToast("Console output copied.", "ok");
+          } catch {
+            showToast("Clipboard unavailable.", "err");
+          }
+        });
+
+        // Local AI Bridge
+        $("btnToggleAi").addEventListener("click", () => {
+          const box = $("aiControls");
+          const hide = !box.hidden;
+          box.hidden = hide;
+          $("btnToggleAi").textContent = hide ? "Show" : "Hide";
+          $("btnToggleAi").setAttribute("aria-expanded", String(!hide));
+        });
+        $("btnAiScoped").addEventListener("click", () => setAiMode(false));
+        $("btnAiDirect").addEventListener("click", () => setAiMode(true));
+        $("btnAiAsk").addEventListener("click", () => askLocalAi());
+        $("aiPrompt").addEventListener("keydown", (e) => {
+          if (e.key === "Enter") askLocalAi();
+        });
+        document.querySelectorAll("[data-ai-quick]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const p = btn.getAttribute("data-ai-quick");
+            $("aiPrompt").value = p;
+            askLocalAi(p);
+          });
+        });
+        $("btnApplyPatch").addEventListener("click", () => {
+          if (typeof state.aiPendingPatch !== "string") return;
+          state.lastUndoContent = $("mainCode").value;
+          $("mainCode").value = state.aiPendingPatch;
+          hideDiffPreview();
+          onMainCodeEdited();
+          showToast("Patch applied to editor buffer (not yet saved). Press Ctrl+S to save.", "ok");
+        });
+        $("btnRejectPatch").addEventListener("click", () => {
+          hideDiffPreview();
+          showToast("Proposed patch rejected.");
+        });
+
+        // Preview Browser
+        $("btnPrevGo").addEventListener("click", () => navigatePreviewUrl($("previewUrl").value, true));
+        $("previewUrl").addEventListener("keydown", (e) => {
+          if (e.key === "Enter") navigatePreviewUrl($("previewUrl").value, true);
+        });
+        $("btnPrevBack").addEventListener("click", () => {
+          if (state.previewHistIdx > 0) {
+            state.previewHistIdx--;
+            navigatePreviewUrl(state.previewHistory[state.previewHistIdx], false);
+          }
+        });
+        $("btnPrevReload").addEventListener("click", () => {
+          if (state.lastPreviewUrl) navigatePreviewUrl(state.lastPreviewUrl, false);
+          else if (state.lastPreviewSrcdoc) setPreviewSrcdoc(state.lastPreviewSrcdoc, state.previewMode);
+        });
+        $("btnPrevExt").addEventListener("click", () => {
+          const url = state.lastPreviewUrl || $("previewUrl").value.trim();
+          if (isSafeExternalUrl(url)) {
+            window.open(url, "_blank", "noopener,noreferrer");
+          } else {
+            showToast("Load an http:// or https:// URL to open externally.", "err");
+          }
+        });
+
+        // Terminal Drawer
+        $("btnToggleTerminal").addEventListener("click", () => toggleTerminal());
+        $("chkEnableTerminal").addEventListener("change", (e) => {
+          state.terminalEnabled = e.target.checked;
+          $("termSafetyLabel").textContent = state.terminalEnabled ? "Enable Terminal (ON)" : "Enable Terminal (OFF)";
+          if (state.terminalEnabled) toggleTerminal(true);
+        });
+        $("btnTermClear").addEventListener("click", () => $("terminalOut").replaceChildren());
+        $("terminalForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const cmd = $("terminalInput").value;
+          $("terminalInput").value = "";
+          execTerminal(cmd);
+        });
+        $("terminalInput").addEventListener("keydown", (e) => {
+          if (e.key === "ArrowUp" && state.terminalHistory.length) {
+            e.preventDefault();
+            state.termHistIdx = Math.max(0, state.termHistIdx - 1);
+            $("terminalInput").value = state.terminalHistory[state.termHistIdx] || "";
+          } else if (e.key === "ArrowDown" && state.terminalHistory.length) {
+            e.preventDefault();
+            state.termHistIdx = Math.min(state.terminalHistory.length, state.termHistIdx + 1);
+            $("terminalInput").value = state.terminalHistory[state.termHistIdx] || "";
+          }
+        });
+        document.querySelectorAll("[data-term-cmd]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const tab = activeTab();
+            const f = tab ? tab.path : "demo.sutra";
+            const action = btn.getAttribute("data-term-cmd");
+            const map = {
+              check: `./sutractl check ${f}`,
+              run: `./sutractl run ${f}`,
+              "self-host": "./sutractl self-host",
+              test: "./sutractl test"
+            };
+            execTerminal(map[action] || "./sutractl help");
+          });
+        });
+
+        // Global shortcuts
+        window.addEventListener("keydown", (e) => {
+          const mod = e.ctrlKey || e.metaKey;
+          if (mod && e.key === "Enter") { e.preventDefault(); runCurrentFile(); }
+          else if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); saveActiveFile(); }
+          else if (mod && e.shiftKey && e.key.toLowerCase() === "c") { e.preventDefault(); runCheckNow(); }
+          else if (mod && e.key === "`") { e.preventDefault(); toggleTerminal(); }
+        });
+      }
+
+      /* ---- Bootstrap ---- */
+      async function init() {
+        try {
+          const savedTheme = localStorage.getItem("sutra_studio_theme");
+          if (savedTheme === "light" || savedTheme === "dark") applyTheme(savedTheme);
+        } catch {}
+        wireEvents();
+        initResizers();
+        setWelcomePreview();
+        appendTerminalLine("Integrated terminal ready. Safety gate is OFF by default — toggle 'Enable Terminal' above to run commands.", "term-entry-note");
+
+        await loadDir(".");
+        const firstSutra = state.entries.find((e) => e.type === "file" && e.name.endsWith(".sutra") && !e.name.endsWith(".defs.sutra"));
+        if (firstSutra) {
+          await openFile(joinPath(state.currentDir, firstSutra.name));
+        } else if (state.entries.some((e) => e.type === "dir" && e.name === "apps") && state.connected) {
+          await openFile(joinPath(state.currentDir, "apps/05_quantum_lab.sutra"));
+        } else if (!state.connected) {
+          await openFile("demo.sutra");
+        } else {
+          // Ensure an editable tab exists even in empty dir
+          state.tabs.push({
+            path: joinPath(state.currentDir, "scratch.sutra"),
+            content: '# Sutra v6 Scratchpad\nallow screen\nshow "Hello from Sutra Studio!"\n',
+            savedContent: "",
+            defsPath: joinPath(state.currentDir, "scratch.defs.sutra"),
+            defsContent: "# Paired custom definitions\n",
+            savedDefsContent: "",
+            diagnostics: [],
+            scrollTop: 0
+          });
+          activateTab(state.tabs[0].path);
+          runCheckNow();
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1772 @@
+# Sutra Studio v6 — Native Pure-Sutra Backend Server
+# Compiled to studio/sutra-studio (static x86-64 ELF64, binds 127.0.0.1:7420)
+# Endpoints:
+#   GET  /  (/index.html)
+#   GET  /api/files?dir=<path>[&scope=os]
+#   POST /api/file/read
+#   POST /api/file/save
+#   POST /api/file/new
+#   POST /api/file/delete
+#   POST /api/check
+#   POST /api/run
+#   POST /api/emit
+#   POST /api/exec
+#   POST /api/ai/ask
+
+allow screen
+allow os
+allow env
+allow port 7420
+allow program "/bin/sh"
+
+define STUDIO_PORT as 7420
+
+# ---- Core HTTP & workspace buffers
+shared text req size 262144
+shared text resp size 524288
+shared text body size 262144
+shared text mth size 32
+shared text raw_path size 4096
+shared text url_path size 2048
+shared text qs size 2048
+shared text ws_root size 1024
+shared text ui_path size 1024
+shared text sutra_bin size 1024
+shared text resp_ctype size 128
+shared resp_code
+shared resp_is_file
+
+# ---- Parsed request & file operation buffers
+shared text f_path size 1024
+shared text f_defs_path size 1024
+shared text f_parent size 1024
+shared text f_content size 262144
+shared text f_defs size 131072
+shared text f_target size 64
+shared text f_kind size 32
+shared text f_scope size 32
+shared text f_url size 512
+shared text f_model size 256
+shared text f_prompt size 65536
+shared text f_mirror size 262144
+shared text f_diags size 131072
+shared text f_cmd size 65536
+
+# ---- JSON parser scratch
+shared text j_str size 262144
+shared text j_key size 128
+shared text j_num_buf size 64
+shared j_found
+shared j_bool
+shared j_int
+shared j_pos
+shared j_val_start
+shared j_val_end
+shared j_has_defs
+shared j_has_content
+shared j_direct
+shared j_enabled
+shared j_bad_url
+
+# ---- Directory listing & temp workspace buffers
+shared text list_buf size 65536
+shared text entry_name size 512
+shared text full_entry size 1536
+shared text probe_buf size 64
+shared text td_buf size 512
+shared text main_file size 1024
+shared text defs_file size 1024
+shared text out_file size 1024
+shared text err_file size 1024
+shared text meta_file size 1024
+shared text prev_file size 1024
+shared text cmd_file size 1024
+shared text ai_req_file size 1024
+shared text ai_url_full size 640
+shared text defs_inc_name size 256
+shared text defs_use_line size 1024
+
+# ---- Compiler / exec / AI output buffers
+shared text c_out size 262144
+shared text c_err size 131072
+shared text c_prev size 262144
+shared text c_meta size 256
+shared text c_cwd size 1024
+shared text c_main_buf size 393216
+shared text c_main_rewritten size 393216
+shared text sh_out size 524288
+shared text b64_buf size 524288
+shared text ai_prompt_buf size 393216
+shared text ai_resp_buf size 131072
+shared text ai_reply_buf size 131072
+shared text ai_model_final size 256
+shared text tmp_a size 1024
+shared text tmp_b size 1024
+shared text tmp_line size 1024
+shared text arg_buf size 512
+shared text port_val size 64
+
+# ---- Response builder helpers (write into `resp`)
+to resp_str with text s:
+    add s to resp
+
+to resp_byte with b:
+    add letter b to resp
+
+to resp_int with n:
+    add n to resp
+
+to resp_hex_nibble with v:
+    if v is less than 10:
+        add letter (48 plus v) to resp
+    otherwise:
+        add letter (87 plus v) to resp
+
+to resp_json_byte with b:
+    if b is 34:
+        add letter 92 to resp
+        add letter 34 to resp
+    otherwise if b is 92:
+        add letter 92 to resp
+        add letter 92 to resp
+    otherwise if b is 10:
+        add letter 92 to resp
+        add letter 110 to resp
+    otherwise if b is 13:
+        add letter 92 to resp
+        add letter 114 to resp
+    otherwise if b is 9:
+        add letter 92 to resp
+        add letter 116 to resp
+    otherwise if b is 8:
+        add letter 92 to resp
+        add letter 98 to resp
+    otherwise if b is 12:
+        add letter 92 to resp
+        add letter 102 to resp
+    otherwise if b is less than 32:
+        add "\\u00" to resp
+        do resp_hex_nibble of (b divided by 16)
+        do resp_hex_nibble of (b remainder 16)
+    otherwise:
+        add letter b to resp
+
+to resp_json_str with text s:
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        do resp_json_byte of byte i of s
+        increase i by 1
+
+to resp_json_quoted with text s:
+    add letter 34 to resp
+    do resp_json_str of s
+    add letter 34 to resp
+
+to resp_kv_str with text k, text v:
+    do resp_json_quoted of k
+    add ":" to resp
+    do resp_json_quoted of v
+
+to resp_kv_int with text k, n:
+    do resp_json_quoted of k
+    add ":" to resp
+    add n to resp
+
+to set_json_ctype:
+    clear resp_ctype
+    add "application/json; charset=utf-8" to resp_ctype
+
+to send_json_error with code, text msg:
+    set resp_code to code
+    set resp_is_file to 0
+    do set_json_ctype
+    clear resp
+    add "{\"ok\":false,\"error\":" to resp
+    do resp_json_quoted of msg
+    add "}" to resp
+
+# ---- Basic byte & string utilities
+to hex_val with c:
+    if c is at least 48 and c is at most 57:
+        give back c minus 48
+    if c is at least 65 and c is at most 70:
+        give back (c minus 65) plus 10
+    if c is at least 97 and c is at most 102:
+        give back (c minus 97) plus 10
+    give back -1
+
+to is_ws with c:
+    if c is 32 or c is 9 or c is 10 or c is 13:
+        give back 1
+    give back 0
+
+to is_digit with c:
+    if c is at least 48 and c is at most 57:
+        give back 1
+    give back 0
+
+to str_starts with text s, text pref:
+    set sn to size of s
+    set pn to size of pref
+    if pn is more than sn:
+        give back 0
+    set i to 0
+    while i is less than pn:
+        if byte i of s is not byte i of pref:
+            give back 0
+        increase i by 1
+    give back 1
+
+to str_ends with text s, text suf:
+    set sn to size of s
+    set xn to size of suf
+    if xn is more than sn:
+        give back 0
+    set off to sn minus xn
+    set i to 0
+    while i is less than xn:
+        if byte (off plus i) of s is not byte i of suf:
+            give back 0
+        increase i by 1
+    give back 1
+
+to str_has with text hay, text needle:
+    set hn to size of hay
+    set nn to size of needle
+    if nn is 0 or nn is more than hn:
+        give back 0
+    set i to 0
+    while (i plus nn) is at most hn:
+        set j to 0
+        set ok to 1
+        while j is less than nn and ok is 1:
+            if byte (i plus j) of hay is not byte j of needle:
+                set ok to 0
+            increase j by 1
+        if ok is 1:
+            give back 1
+        increase i by 1
+    give back 0
+
+to str_has_non_ws with text s:
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        if (is_ws of byte i of s) is 0:
+            give back 1
+        increase i by 1
+    give back 0
+
+to trim_nl_td:
+    while size of td_buf is more than 0:
+        set last_c to byte ((size of td_buf) minus 1) of td_buf
+        if last_c is 10 or last_c is 13 or last_c is 32:
+            clear tmp_a
+            set lim to (size of td_buf) minus 1
+            set i to 0
+            while i is less than lim:
+                add letter byte i of td_buf to tmp_a
+                increase i by 1
+            clear td_buf
+            add tmp_a to td_buf
+        otherwise:
+            leave
+
+to trim_nl_port:
+    while size of port_val is more than 0:
+        set last_c to byte ((size of port_val) minus 1) of port_val
+        if last_c is 10 or last_c is 13 or last_c is 32:
+            clear tmp_a
+            set lim to (size of port_val) minus 1
+            set i to 0
+            while i is less than lim:
+                add letter byte i of port_val to tmp_a
+                increase i by 1
+            clear port_val
+            add tmp_a to port_val
+        otherwise:
+            leave
+
+to strip_slash_f_path:
+    while size of f_path is more than 1:
+        set last_c to byte ((size of f_path) minus 1) of f_path
+        if last_c is 47:
+            clear tmp_a
+            set lim to (size of f_path) minus 1
+            set i to 0
+            while i is less than lim:
+                add letter byte i of f_path to tmp_a
+                increase i by 1
+            clear f_path
+            add tmp_a to f_path
+        otherwise:
+            leave
+
+# ---- JSON escaping helper for ai_req_buf
+to ai_req_json_byte with b:
+    if b is 34:
+        add letter 92 to ai_prompt_buf
+        add letter 34 to ai_prompt_buf
+    otherwise if b is 92:
+        add letter 92 to ai_prompt_buf
+        add letter 92 to ai_prompt_buf
+    otherwise if b is 10:
+        add letter 92 to ai_prompt_buf
+        add letter 110 to ai_prompt_buf
+    otherwise if b is 13:
+        add letter 92 to ai_prompt_buf
+        add letter 114 to ai_prompt_buf
+    otherwise if b is 9:
+        add letter 92 to ai_prompt_buf
+        add letter 116 to ai_prompt_buf
+    otherwise if b is less than 32:
+        add letter 32 to ai_prompt_buf
+    otherwise:
+        add letter b to ai_prompt_buf
+
+to ai_req_add_escaped with text s:
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        do ai_req_json_byte of byte i of s
+        increase i by 1
+
+# ---- Pure-Sutra JSON parser (handles escapes, \uXXXX -> UTF-8, nested objs/arrays)
+to json_skip_ws with text s, i:
+    set n to size of s
+    while i is less than n and (is_ws of byte i of s) is 1:
+        increase i by 1
+    give back i
+
+to json_skip_string with text s, i:
+    set n to size of s
+    if i is at least n or byte i of s is not 34:
+        give back i
+    increase i by 1
+    while i is less than n:
+        set c to byte i of s
+        if c is 92:
+            increase i by 2
+        otherwise if c is 34:
+            give back i plus 1
+        otherwise:
+            increase i by 1
+    give back n
+
+to json_skip_value with text s, i:
+    set i to json_skip_ws of s, i
+    set n to size of s
+    if i is at least n:
+        give back n
+    set c to byte i of s
+    if c is 34:
+        give back json_skip_string of s, i
+    if c is 123 or c is 91:
+        set depth to 1
+        increase i by 1
+        while i is less than n and depth is more than 0:
+            set ch to byte i of s
+            if ch is 34:
+                set i to json_skip_string of s, i
+            otherwise if ch is 123 or ch is 91:
+                increase depth by 1
+                increase i by 1
+            otherwise if ch is 125 or ch is 93:
+                decrease depth by 1
+                increase i by 1
+            otherwise:
+                increase i by 1
+        give back i
+    while i is less than n:
+        set ch to byte i of s
+        if ch is 44 or ch is 125 or ch is 93 or (is_ws of ch) is 1:
+            give back i
+        increase i by 1
+    give back n
+
+to emit_utf8_to_jstr with cp:
+    if cp is less than 128:
+        if cp is more than 0:
+            add letter cp to j_str
+    otherwise if cp is less than 2048:
+        set b1 to 192 plus (cp divided by 64)
+        set b2 to 128 plus (cp remainder 64)
+        add letter b1 to j_str
+        add letter b2 to j_str
+    otherwise if cp is less than 65536:
+        set b1 to 224 plus (cp divided by 4096)
+        set rem1 to cp remainder 4096
+        set b2 to 128 plus (rem1 divided by 64)
+        set b3 to 128 plus (cp remainder 64)
+        add letter b1 to j_str
+        add letter b2 to j_str
+        add letter b3 to j_str
+
+to json_unescape_into_jstr with text s, start_i:
+    clear j_str
+    set n to size of s
+    set i to start_i
+    if i is at least n or byte i of s is not 34:
+        set j_pos to i
+        give back 0
+    increase i by 1
+    while i is less than n:
+        set c to byte i of s
+        if c is 34:
+            set j_pos to i plus 1
+            give back 1
+        if c is 92:
+            increase i by 1
+            if i is at least n:
+                set j_pos to n
+                give back 0
+            set e to byte i of s
+            if e is 34:
+                add letter 34 to j_str
+                increase i by 1
+            otherwise if e is 92:
+                add letter 92 to j_str
+                increase i by 1
+            otherwise if e is 47:
+                add letter 47 to j_str
+                increase i by 1
+            otherwise if e is 110:
+                add letter 10 to j_str
+                increase i by 1
+            otherwise if e is 114:
+                add letter 13 to j_str
+                increase i by 1
+            otherwise if e is 116:
+                add letter 9 to j_str
+                increase i by 1
+            otherwise if e is 98:
+                add letter 8 to j_str
+                increase i by 1
+            otherwise if e is 102:
+                add letter 12 to j_str
+                increase i by 1
+            otherwise if e is 117:
+                if (i plus 4) is less than n:
+                    set h1 to hex_val of byte (i plus 1) of s
+                    set h2 to hex_val of byte (i plus 2) of s
+                    set h3 to hex_val of byte (i plus 3) of s
+                    set h4 to hex_val of byte (i plus 4) of s
+                    if h1 is at least 0 and h2 is at least 0 and h3 is at least 0 and h4 is at least 0:
+                        set cp to (((h1 times 16) plus h2) times 256) plus ((h3 times 16) plus h4)
+                        do emit_utf8_to_jstr of cp
+                        increase i by 5
+                    otherwise:
+                        add letter 117 to j_str
+                        increase i by 1
+                otherwise:
+                    add letter 117 to j_str
+                    increase i by 1
+            otherwise:
+                add letter e to j_str
+                increase i by 1
+        otherwise:
+            add letter c to j_str
+            increase i by 1
+    set j_pos to n
+    give back 0
+
+# Finds top-level key in JSON object slice [obj_s, obj_e) inside `s`.
+# Sets j_found, j_val_start, j_val_end.
+to json_find_key_range with text s, obj_s, obj_e, text key:
+    set j_found to 0
+    set j_val_start to 0
+    set j_val_end to 0
+    set i to json_skip_ws of s, obj_s
+    if i is at least obj_e or byte i of s is not 123:
+        give back 0
+    increase i by 1
+    while i is less than obj_e:
+        set i to json_skip_ws of s, i
+        if i is at least obj_e or byte i of s is 125:
+            give back 0
+        if byte i of s is 44:
+            increase i by 1
+            set i to json_skip_ws of s, i
+        if i is at least obj_e or byte i of s is not 34:
+            give back 0
+        set ok_k to json_unescape_into_jstr of s, i
+        if ok_k is 0:
+            give back 0
+        set match_k to 0
+        if j_str is key:
+            set match_k to 1
+        set i to json_skip_ws of s, j_pos
+        if i is at least obj_e or byte i of s is not 58:
+            give back 0
+        increase i by 1
+        set i to json_skip_ws of s, i
+        set vs to i
+        set ve to json_skip_value of s, vs
+        if match_k is 1:
+            set j_found to 1
+            set j_val_start to vs
+            set j_val_end to ve
+            give back 1
+        set i to ve
+    give back 0
+
+to json_get_str_range with text s, obj_s, obj_e, text key:
+    set got to json_find_key_range of s, obj_s, obj_e, key
+    if got is 0:
+        clear j_str
+        give back 0
+    if j_val_start is at least size of s or byte j_val_start of s is not 34:
+        clear j_str
+        give back 0
+    give back json_unescape_into_jstr of s, j_val_start
+
+to json_get_int_range with text s, obj_s, obj_e, text key:
+    set j_int to 0
+    set got to json_find_key_range of s, obj_s, obj_e, key
+    if got is 0:
+        give back 0
+    set i to j_val_start
+    set neg to 0
+    if i is less than j_val_end and byte i of s is 45:
+        set neg to 1
+        increase i by 1
+    set v to 0
+    set any_d to 0
+    while i is less than j_val_end and (is_digit of byte i of s) is 1:
+        set v to (v times 10) plus (byte i of s minus 48)
+        set any_d to 1
+        increase i by 1
+    if neg is 1:
+        set v to 0 minus v
+    set j_int to v
+    give back any_d
+
+to json_get_bool_range with text s, obj_s, obj_e, text key:
+    set j_bool to 0
+    set got to json_find_key_range of s, obj_s, obj_e, key
+    if got is 0:
+        give back 0
+    if (j_val_end minus j_val_start) is 4:
+        if byte j_val_start of s is 116 and byte (j_val_start plus 1) of s is 114 and byte (j_val_start plus 2) of s is 117 and byte (j_val_start plus 3) of s is 101:
+            set j_bool to 1
+    give back 1
+
+# ---- URL & query-string parsing
+to split_raw_url:
+    clear url_path
+    clear qs
+    set n to size of raw_path
+    set i to 0
+    set found_q to 0
+    while i is less than n:
+        set c to byte i of raw_path
+        if found_q is 0 and c is 63:
+            set found_q to 1
+        otherwise if found_q is 0:
+            add letter c to url_path
+        otherwise:
+            add letter c to qs
+        increase i by 1
+
+to url_decode_slice_to_jstr with text s, st, en:
+    clear j_str
+    set j_bad_url to 0
+    set i to st
+    while i is less than en:
+        set c to byte i of s
+        if c is 37 and (i plus 2) is less than en:
+            set h1 to hex_val of byte (i plus 1) of s
+            set h2 to hex_val of byte (i plus 2) of s
+            if h1 is at least 0 and h2 is at least 0:
+                set b to (h1 times 16) plus h2
+                if b is 0:
+                    set j_bad_url to 1
+                otherwise:
+                    add letter b to j_str
+                increase i by 3
+            otherwise:
+                add letter c to j_str
+                increase i by 1
+        otherwise:
+            if c is 0:
+                set j_bad_url to 1
+            otherwise:
+                add letter c to j_str
+            increase i by 1
+
+to qs_get_into_jstr with text key:
+    clear j_str
+    set j_found to 0
+    set n to size of qs
+    set i to 0
+    while i is less than n:
+        set amp to i
+        while amp is less than n and byte amp of qs is not 38:
+            increase amp by 1
+        set eq to i
+        while eq is less than amp and byte eq of qs is not 61:
+            increase eq by 1
+        set klen to eq minus i
+        if klen is size of key:
+            set km to 1
+            set j to 0
+            while j is less than klen and km is 1:
+                if byte (i plus j) of qs is not byte j of key:
+                    set km to 0
+                increase j by 1
+            if km is 1:
+                set j_found to 1
+                if eq is less than amp:
+                    do url_decode_slice_to_jstr of qs, (eq plus 1), amp
+                otherwise:
+                    clear j_str
+                give back 1
+        set i to amp plus 1
+    give back 0
+
+# ---- Path normalization & security checks
+to has_dotdot_seg with text p:
+    set n to size of p
+    set i to 0
+    while i is less than n:
+        set s to i
+        while i is less than n and byte i of p is not 47:
+            increase i by 1
+        if (i minus s) is 2:
+            if byte s of p is 46 and byte (s plus 1) of p is 46:
+                give back 1
+        increase i by 1
+    give back 0
+
+to is_under_prefix with text p, text pref:
+    set pn to size of pref
+    if pn is 0:
+        give back 0
+    if pref is "/":
+        if size of p is more than 0 and byte 0 of p is 47:
+            give back 1
+        give back 0
+    if p is pref:
+        give back 1
+    if (size of p) is more than pn:
+        if (str_starts of p, pref) is 1 and byte pn of p is 47:
+            give back 1
+    give back 0
+
+to resolve_f_path_from_jstr:
+    clear f_path
+    if size of j_str is 0 or j_str is ".":
+        add ws_root to f_path
+    otherwise if byte 0 of j_str is 47:
+        add j_str to f_path
+    otherwise:
+        add ws_root to f_path
+        if size of ws_root is more than 1:
+            add "/" to f_path
+        add j_str to f_path
+    do strip_slash_f_path
+
+to check_f_path_allowed with allow_tmp, allow_os_scope:
+    if size of f_path is 0 or size of f_path is more than 480:
+        give back 0
+    set i to 0
+    while i is less than size of f_path:
+        if byte i of f_path is 0:
+            give back 0
+        increase i by 1
+    if (has_dotdot_seg of f_path) is 1:
+        if allow_os_scope is 0:
+            give back 0
+        give back 1
+    if allow_os_scope is 1:
+        give back 1
+    if (is_under_prefix of f_path, ws_root) is 1:
+        give back 1
+    if allow_tmp is 1 and (is_under_prefix of f_path, "/tmp") is 1:
+        give back 1
+    give back 0
+
+to compute_parent_of_f_path:
+    clear f_parent
+    set n to size of f_path
+    set last_sl to -1
+    set i to 0
+    while i is less than n:
+        if byte i of f_path is 47:
+            set last_sl to i
+        increase i by 1
+    if last_sl is less than 0:
+        add "." to f_parent
+    otherwise if last_sl is 0:
+        add "/" to f_parent
+    otherwise:
+        set i to 0
+        while i is less than last_sl:
+            add letter byte i of f_path to f_parent
+            increase i by 1
+
+to compute_defs_path_from_f_path:
+    clear f_defs_path
+    if (str_ends of f_path, ".defs.sutra") is 1:
+        give back 0
+    if (str_ends of f_path, ".sutra") is 1:
+        set lim to (size of f_path) minus 6
+        set i to 0
+        while i is less than lim:
+            add letter byte i of f_path to f_defs_path
+            increase i by 1
+        add ".defs.sutra" to f_defs_path
+    otherwise:
+        add f_path to f_defs_path
+        add ".defs.sutra" to f_defs_path
+    give back 0
+
+to is_dir_path with text p:
+    clear probe_buf
+    list files in p into probe_buf
+    if status is at least 0:
+        give back 1
+    give back 0
+
+to is_valid_target with text t:
+    if t is "html" or t is "wasm" or t is "sql" or t is "ir" or t is "qasm":
+        give back 1
+    if t is "verilog" or t is "arm64" or t is "cuda" or t is "wgsl" or t is "check":
+        give back 1
+    give back 0
+
+to is_localhost_url with text u:
+    set ok to 0
+    set off to 0
+    if (str_starts of u, "http://127.0.0.1") is 1:
+        set ok to 1
+        set off to 16
+    otherwise if (str_starts of u, "http://localhost") is 1:
+        set ok to 1
+        set off to 16
+    if ok is 0:
+        give back 0
+    if size of u is off:
+        give back 1
+    set next_c to byte off of u
+    if next_c is 58 or next_c is 47:
+        give back 1
+    give back 0
+
+# ---- Pure-Sutra Base64 encoder (RFC 4648) for WASM emit
+to b64_char with v:
+    if v is less than 26:
+        give back 65 plus v
+    if v is less than 52:
+        give back 97 plus (v minus 26)
+    if v is less than 62:
+        give back 48 plus (v minus 52)
+    if v is 62:
+        give back 43
+    give back 47
+
+to encode_base64_from_c_out:
+    clear b64_buf
+    set n to size of c_out
+    set i to 0
+    while i is less than n:
+        set b0 to byte i of c_out
+        set has1 to 0
+        set has2 to 0
+        set b1 to 0
+        set b2 to 0
+        if (i plus 1) is less than n:
+            set b1 to byte (i plus 1) of c_out
+            set has1 to 1
+        if (i plus 2) is less than n:
+            set b2 to byte (i plus 2) of c_out
+            set has2 to 1
+        set triple to (b0 times 65536) plus ((b1 times 256) plus b2)
+        add letter (b64_char of (triple divided by 262144)) to b64_buf
+        add letter (b64_char of ((triple divided by 4096) remainder 64)) to b64_buf
+        if has1 is 1:
+            add letter (b64_char of ((triple divided by 64) remainder 64)) to b64_buf
+        otherwise:
+            add letter 61 to b64_buf
+        if has2 is 1:
+            add letter (b64_char of (triple remainder 64)) to b64_buf
+        otherwise:
+            add letter 61 to b64_buf
+        increase i by 3
+
+# ---- Temp dir + safe source bundler
+to make_temp_dir with dummy:
+    clear td_buf
+    run "/bin/sh" with "-c", "mktemp -d /tmp/sutra_st_XXXXXX" into td_buf
+    do trim_nl_td
+    if (str_starts of td_buf, "/tmp/sutra_st_") is 0:
+        give back 0
+    clear main_file
+    add td_buf to main_file
+    add "/main.sutra" to main_file
+    clear defs_file
+    add td_buf to defs_file
+    add "/unit.defs.sutra" to defs_file
+    clear out_file
+    add td_buf to out_file
+    add "/out" to out_file
+    clear err_file
+    add td_buf to err_file
+    add "/err" to err_file
+    clear meta_file
+    add td_buf to meta_file
+    add "/meta" to meta_file
+    clear prev_file
+    add td_buf to prev_file
+    add "/prev" to prev_file
+    clear cmd_file
+    add td_buf to cmd_file
+    add "/cmd.sh" to cmd_file
+    clear ai_req_file
+    add td_buf to ai_req_file
+    add "/ai_req.json" to ai_req_file
+    give back 1
+
+to rm_temp_dir:
+    if (str_starts of td_buf, "/tmp/sutra_st_") is 1:
+        clear probe_buf
+        run "/bin/sh" with "-c", "rm -rf \"$1\"", "_", td_buf into probe_buf
+
+# Checks if `c_main_buf` has a line starting with `target <name>` (sets `f_target` if found)
+to detect_source_target with text src:
+    clear f_target
+    set n to size of src
+    set i to 0
+    while i is less than n:
+        set ls to i
+        while i is less than n and byte i of src is not 10:
+            increase i by 1
+        set le to i
+        set p to ls
+        while p is less than le and (byte p of src is 32 or byte p of src is 9):
+            increase p by 1
+        if (p plus 7) is less than le:
+            if byte p of src is 116 and byte (p plus 1) of src is 97 and byte (p plus 2) of src is 114 and byte (p plus 3) of src is 103 and byte (p plus 4) of src is 101 and byte (p plus 5) of src is 116:
+                set sep to byte (p plus 6) of src
+                if sep is 32 or sep is 9:
+                    set q to p plus 7
+                    while q is less than le and (byte q of src is 32 or byte q of src is 9):
+                        increase q by 1
+                    clear f_target
+                    while q is less than le and (is_ws of byte q of src) is 0:
+                        add letter byte q of src to f_target
+                        increase q by 1
+                    give back 1
+        increase i by 1
+    give back 0
+
+# Copies `f_content` into `c_main_buf`, optionally replacing/prepending `target <ov>`.
+# If `f_defs` has non-whitespace content: writes unit.defs.sutra and appends
+# `use defs "unit.defs.sutra"` at the END of main.sutra (zero line-number shift!).
+to write_source_bundle with use_override:
+    clear c_main_buf
+    if use_override is 1:
+        add "target " to c_main_buf
+        add f_target to c_main_buf
+        add letter 10 to c_main_buf
+        set n to size of f_content
+        set i to 0
+        while i is less than n:
+            set ls to i
+            while i is less than n and byte i of f_content is not 10:
+                increase i by 1
+            set le to i
+            set p to ls
+            while p is less than le and (byte p of f_content is 32 or byte p of f_content is 9):
+                increase p by 1
+            set is_tgt_line to 0
+            if (p plus 7) is less than le:
+                if byte p of f_content is 116 and byte (p plus 1) of f_content is 97 and byte (p plus 2) of f_content is 114 and byte (p plus 3) of f_content is 103 and byte (p plus 4) of f_content is 101 and byte (p plus 5) of f_content is 116:
+                    if byte (p plus 6) of f_content is 32 or byte (p plus 6) of f_content is 9:
+                        set is_tgt_line to 1
+            if is_tgt_line is 0:
+                set k to ls
+                while k is less than le:
+                    add letter byte k of f_content to c_main_buf
+                    increase k by 1
+            add letter 10 to c_main_buf
+            increase i by 1
+    otherwise:
+        add f_content to c_main_buf
+    set has_defs to str_has_non_ws of f_defs
+    if has_defs is 1:
+        write f_defs to file defs_file
+        if (str_has of f_content, "use defs") is 0:
+            add letter 10 to c_main_buf
+            add "use defs \"" to c_main_buf
+            add defs_file to c_main_buf
+            add letter 34 to c_main_buf
+            add letter 10 to c_main_buf
+        otherwise:
+            # Mirror defs into a simple basename referenced by `use defs "..."` and rewrite it to its absolute temp path
+            clear defs_inc_name
+            set match_pos to -1
+            set match_end to -1
+            set dn to size of c_main_buf
+            set di to 0
+            while (di plus 10) is less than dn:
+                if byte di of c_main_buf is 117 and byte (di plus 1) of c_main_buf is 115 and byte (di plus 2) of c_main_buf is 101 and byte (di plus 3) of c_main_buf is 32 and byte (di plus 4) of c_main_buf is 100 and byte (di plus 5) of c_main_buf is 101 and byte (di plus 6) of c_main_buf is 102 and byte (di plus 7) of c_main_buf is 115 and byte (di plus 8) of c_main_buf is 32 and byte (di plus 9) of c_main_buf is 34:
+                    set match_pos to di plus 10
+                    set qi to match_pos
+                    while qi is less than dn and byte qi of c_main_buf is not 34 and byte qi of c_main_buf is not 10:
+                        add letter byte qi of c_main_buf to defs_inc_name
+                        increase qi by 1
+                    set match_end to qi
+                    leave
+                increase di by 1
+            if match_pos is at least 0 and size of defs_inc_name is more than 0 and (has_dotdot_seg of defs_inc_name) is 0 and byte 0 of defs_inc_name is not 47 and (str_has of defs_inc_name, "/") is 0:
+                clear defs_use_line
+                add td_buf to defs_use_line
+                add "/" to defs_use_line
+                add defs_inc_name to defs_use_line
+                write f_defs to file defs_use_line
+                clear c_main_rewritten
+                set ri to 0
+                while ri is less than match_pos:
+                    add letter byte ri of c_main_buf to c_main_rewritten
+                    increase ri by 1
+                add defs_use_line to c_main_rewritten
+                set ri to match_end
+                while ri is less than dn:
+                    add letter byte ri of c_main_buf to c_main_rewritten
+                    increase ri by 1
+                clear c_main_buf
+                add c_main_rewritten to c_main_buf
+    write c_main_buf to file main_file
+
+# Picks safe working directory for `./sutra`: ws_root by default, or validated
+# parent directory of request `path` when source contains relative `"../` imports.
+to compute_compile_cwd:
+    clear c_cwd
+    add ws_root to c_cwd
+    set blen to size of body
+    set got_p to json_get_str_range of body, 0, blen, "path"
+    if got_p is 1 and size of j_str is more than 0:
+        if (str_has of f_content, "\"../") is 1:
+            do resolve_f_path_from_jstr
+            if (check_f_path_allowed of 1, 0) is 1:
+                do compute_parent_of_f_path
+                if (is_dir_path of f_parent) is 1:
+                    clear c_cwd
+                    add f_parent to c_cwd
+    give back 0
+
+# Reads line `target_idx` (0-based) from `c_meta` and parses as integer
+to meta_int_line with target_idx:
+    set n to size of c_meta
+    set cur to 0
+    set i to 0
+    while i is less than n:
+        if cur is target_idx:
+            set neg to 0
+            if byte i of c_meta is 45:
+                set neg to 1
+                increase i by 1
+            set v to 0
+            while i is less than n and (is_digit of byte i of c_meta) is 1:
+                set v to (v times 10) plus (byte i of c_meta minus 48)
+                increase i by 1
+            if neg is 1:
+                give back 0 minus v
+            give back v
+        if byte i of c_meta is 10:
+            increase cur by 1
+        increase i by 1
+    give back 0
+
+# ---- Endpoint Handlers ----
+
+# 2. GET /api/files?dir=<path>[&scope=os]
+to handle_files:
+    set os_scope to 0
+    set got_sc to qs_get_into_jstr of "scope"
+    if got_sc is 1 and j_str is "os":
+        set os_scope to 1
+    set got_dir to qs_get_into_jstr of "dir"
+    if got_dir is 1 and j_bad_url is 1:
+        do send_json_error of 400, "Invalid NUL byte in dir parameter"
+        give back 0
+    if got_dir is 0:
+        clear j_str
+    do resolve_f_path_from_jstr
+    if (check_f_path_allowed of 0, os_scope) is 0:
+        do send_json_error of 403, "Path traversal or directory outside workspace blocked (pass scope=os for Full OS)."
+        give back 0
+    clear list_buf
+    list files in f_path into list_buf
+    if status is less than 0:
+        do send_json_error of 404, "Directory not found or unreadable"
+        give back 0
+    clear resp
+    add "{\"ok\":true,\"dir\":" to resp
+    do resp_json_quoted of f_path
+    add ",\"entries\":[" to resp
+    set ln to size of list_buf
+    set i to 0
+    set emitted to 0
+    while i is less than ln:
+        clear entry_name
+        while i is less than ln and byte i of list_buf is not 10:
+            add letter byte i of list_buf to entry_name
+            increase i by 1
+        increase i by 1
+        if size of entry_name is more than 0:
+            clear full_entry
+            add f_path to full_entry
+            if f_path is not "/":
+                add "/" to full_entry
+            add entry_name to full_entry
+            set isd to is_dir_path of full_entry
+            set fsize to 0
+            if isd is 0 and emitted is less than 200:
+                clear sh_out
+                set got_sz to readfile full_entry into sh_out
+                if got_sz is at least 0:
+                    set fsize to got_sz
+            if emitted is more than 0:
+                add "," to resp
+            add "{\"name\":" to resp
+            do resp_json_quoted of entry_name
+            add ",\"type\":" to resp
+            if isd is 1:
+                add "\"dir\"" to resp
+            otherwise:
+                add "\"file\"" to resp
+            add ",\"size\":" to resp
+            add fsize to resp
+            add "}" to resp
+            increase emitted by 1
+    add "]}" to resp
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    give back 0
+
+# 3. POST /api/file/read  {path}
+to handle_file_read:
+    set blen to size of body
+    set os_scope to 0
+    set got_sc to json_get_str_range of body, 0, blen, "scope"
+    if got_sc is 1 and j_str is "os":
+        set os_scope to 1
+    set got_p to json_get_str_range of body, 0, blen, "path"
+    if got_p is 0 or size of j_str is 0:
+        do send_json_error of 400, "Missing 'path' field"
+        give back 0
+    do resolve_f_path_from_jstr
+    if (check_f_path_allowed of 1, os_scope) is 0:
+        do send_json_error of 403, "Path denied"
+        give back 0
+    if (file exists f_path) is 0:
+        do send_json_error of 404, "File not found"
+        give back 0
+    if (is_dir_path of f_path) is 1:
+        do send_json_error of 400, "Path is a directory"
+        give back 0
+    clear f_content
+    set got_b to readfile f_path into f_content
+    if got_b is less than 0:
+        do send_json_error of 404, "Could not read file"
+        give back 0
+    do compute_defs_path_from_f_path
+    clear f_defs
+    if size of f_defs_path is more than 0:
+        if (file exists f_defs_path) is 1 and (is_dir_path of f_defs_path) is 0:
+            set got_d to readfile f_defs_path into f_defs
+            if got_d is less than 0:
+                clear f_defs
+    clear resp
+    add "{\"ok\":true,\"path\":" to resp
+    do resp_json_quoted of f_path
+    add ",\"content\":" to resp
+    do resp_json_quoted of f_content
+    add ",\"defs_path\":" to resp
+    do resp_json_quoted of f_defs_path
+    add ",\"defs_content\":" to resp
+    do resp_json_quoted of f_defs
+    add "}" to resp
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    give back 0
+
+# 4. POST /api/file/save  {path, content, defs_content}
+to handle_file_save:
+    set blen to size of body
+    set os_scope to 0
+    set got_sc to json_get_str_range of body, 0, blen, "scope"
+    if got_sc is 1 and j_str is "os":
+        set os_scope to 1
+    set got_p to json_get_str_range of body, 0, blen, "path"
+    if got_p is 0 or size of j_str is 0:
+        do send_json_error of 400, "Missing 'path' field"
+        give back 0
+    do resolve_f_path_from_jstr
+    if (check_f_path_allowed of 1, os_scope) is 0:
+        do send_json_error of 403, "Path denied"
+        give back 0
+    if (is_dir_path of f_path) is 1:
+        do send_json_error of 400, "Cannot overwrite a directory"
+        give back 0
+    do compute_parent_of_f_path
+    if (is_dir_path of f_parent) is 0:
+        do send_json_error of 404, "Parent directory does not exist"
+        give back 0
+    clear f_content
+    set j_has_content to json_get_str_range of body, 0, blen, "content"
+    if j_has_content is 1:
+        add j_str to f_content
+    clear f_defs
+    set j_has_defs to json_get_str_range of body, 0, blen, "defs_content"
+    if j_has_defs is 1:
+        add j_str to f_defs
+    write f_content to file f_path
+    do compute_defs_path_from_f_path
+    if size of f_defs_path is more than 0 and j_has_defs is 1:
+        set has_d_txt to str_has_non_ws of f_defs
+        if has_d_txt is 1 or (file exists f_defs_path) is 1:
+            if (is_dir_path of f_defs_path) is 0:
+                write f_defs to file f_defs_path
+    clear resp
+    add "{\"ok\":true,\"path\":" to resp
+    do resp_json_quoted of f_path
+    add ",\"defs_path\":" to resp
+    do resp_json_quoted of f_defs_path
+    add "}" to resp
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    give back 0
+
+# 5. POST /api/file/new  {path, kind:"file"|"dir"}
+to handle_file_new:
+    set blen to size of body
+    set os_scope to 0
+    set got_sc to json_get_str_range of body, 0, blen, "scope"
+    if got_sc is 1 and j_str is "os":
+        set os_scope to 1
+    set got_p to json_get_str_range of body, 0, blen, "path"
+    if got_p is 0 or size of j_str is 0:
+        do send_json_error of 400, "Missing 'path' field"
+        give back 0
+    do resolve_f_path_from_jstr
+    if (check_f_path_allowed of 1, os_scope) is 0:
+        do send_json_error of 403, "Path denied"
+        give back 0
+    clear f_kind
+    set got_k to json_get_str_range of body, 0, blen, "kind"
+    if got_k is 1:
+        add j_str to f_kind
+    otherwise:
+        add "file" to f_kind
+    if f_kind is not "file" and f_kind is not "dir":
+        do send_json_error of 400, "Invalid kind (expected 'file' or 'dir')"
+        give back 0
+    if (file exists f_path) is 1:
+        do send_json_error of 400, "File or folder already exists"
+        give back 0
+    do compute_parent_of_f_path
+    if (is_dir_path of f_parent) is 0:
+        do send_json_error of 404, "Parent directory does not exist"
+        give back 0
+    if f_kind is "dir":
+        make folder f_path
+        if status is less than 0:
+            do send_json_error of 500, "Failed to create folder"
+            give back 0
+    otherwise:
+        write "" to file f_path
+        if (file exists f_path) is 0:
+            do send_json_error of 500, "Failed to create file"
+            give back 0
+    clear resp
+    add "{\"ok\":true,\"path\":" to resp
+    do resp_json_quoted of f_path
+    add ",\"kind\":" to resp
+    do resp_json_quoted of f_kind
+    add "}" to resp
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    give back 0
+
+# 6. POST /api/file/delete  {path}
+to handle_file_delete:
+    set blen to size of body
+    set os_scope to 0
+    set got_sc to json_get_str_range of body, 0, blen, "scope"
+    if got_sc is 1 and j_str is "os":
+        set os_scope to 1
+    set got_p to json_get_str_range of body, 0, blen, "path"
+    if got_p is 0 or size of j_str is 0:
+        do send_json_error of 400, "Missing 'path' field"
+        give back 0
+    do resolve_f_path_from_jstr
+    if (check_f_path_allowed of 1, os_scope) is 0:
+        do send_json_error of 403, "Path denied"
+        give back 0
+    if f_path is "/" or f_path is "." or f_path is ws_root or f_path is "/tmp":
+        do send_json_error of 403, "Refusing to delete root or workspace directory"
+        give back 0
+    if (file exists f_path) is 0:
+        do send_json_error of 404, "File or folder not found"
+        give back 0
+    delete file f_path
+    if status is less than 0:
+        do send_json_error of 500, "Delete failed (folder may be non-empty or permission denied)"
+        give back 0
+    clear resp
+    add "{\"ok\":true,\"path\":" to resp
+    do resp_json_quoted of f_path
+    add "}" to resp
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    give back 0
+
+# 7. POST /api/check  {path, content, defs_content}
+to handle_check:
+    set blen to size of body
+    clear f_content
+    set got_c to json_get_str_range of body, 0, blen, "content"
+    if got_c is 1:
+        add j_str to f_content
+    clear f_defs
+    set got_d to json_get_str_range of body, 0, blen, "defs_content"
+    if got_d is 1:
+        add j_str to f_defs
+    set ok_td to make_temp_dir of 0
+    if ok_td is 0:
+        do send_json_error of 500, "Failed to create temp directory"
+        give back 0
+    do write_source_bundle of 0
+    do compute_compile_cwd
+    clear sh_out
+    run "/bin/sh" with "-c", "cd \"$3\" && \"$2\" --check-json \"$1/main.sutra\" 2>/dev/null", "_", td_buf, sutra_bin, c_cwd into sh_out
+    do rm_temp_dir
+    if size of sh_out is 0 or byte 0 of sh_out is not 123:
+        do send_json_error of 500, "Compiler check produced invalid output"
+        give back 0
+    clear resp
+    add sh_out to resp
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    give back 0
+
+# 8. POST /api/run  {path, content, defs_content}
+to handle_run:
+    set blen to size of body
+    clear f_content
+    set got_c to json_get_str_range of body, 0, blen, "content"
+    if got_c is 1:
+        add j_str to f_content
+    clear f_defs
+    set got_d to json_get_str_range of body, 0, blen, "defs_content"
+    if got_d is 1:
+        add j_str to f_defs
+    set ok_td to make_temp_dir of 0
+    if ok_td is 0:
+        do send_json_error of 500, "Failed to create temp directory"
+        give back 0
+    do write_source_bundle of 0
+    do compute_compile_cwd
+    clear f_kind
+    add "elf" to f_kind
+    set has_t to detect_source_target of f_content
+    if has_t is 1:
+        if f_target is "html":
+            clear f_kind
+            add "html" to f_kind
+        otherwise if f_target is "wasm":
+            clear f_kind
+            add "wasm" to f_kind
+        otherwise if f_target is "sql" or f_target is "ir" or f_target is "qasm" or f_target is "verilog" or f_target is "arm64" or f_target is "cuda" or f_target is "wgsl" or f_target is "check":
+            clear f_kind
+            add "text" to f_kind
+    clear sh_out
+    run "/bin/sh" with "-c", "TD=\"$1\"; SUTRA=\"$2\"; MODE=\"$3\"; WS=\"$4\"; CCWD=\"$5\"; cd \"$CCWD\" 2>/dev/null || cd \"$TD\" || exit 1; : > \"$TD/out\"; : > \"$TD/err\"; : > \"$TD/prev\"; t0=$(date +%s%3N); if [ \"$MODE\" != \"text\" ]; then \"$SUTRA\" --check \"$TD/main.sutra\" >/dev/null 2> \"$TD/err\"; if [ $? -ne 0 ]; then t1=$(date +%s%3N); printf '1\\n%s\\n0\\n0\\n' \"$((t1 - t0))\" > \"$TD/meta\"; exit 0; fi; fi; if [ \"$MODE\" = \"html\" ]; then \"$SUTRA\" < \"$TD/main.sutra\" > \"$TD/prev\" 2> \"$TD/err\"; RC=$?; t1=$(date +%s%3N); if [ \"$RC\" -eq 0 ]; then printf '[target html compiled — preview updated]\\n' > \"$TD/out\"; printf '0\\n%s\\n0\\n1\\n' \"$((t1 - t0))\" > \"$TD/meta\"; else printf '%s\\n%s\\n0\\n0\\n' \"$RC\" \"$((t1 - t0))\" > \"$TD/meta\"; fi; exit 0; fi; if [ \"$MODE\" = \"wasm\" ]; then \"$SUTRA\" < \"$TD/main.sutra\" > \"$TD/prev\" 2> \"$TD/err\"; RC=$?; t1=$(date +%s%3N); if [ \"$RC\" -eq 0 ]; then SZ=$(wc -c < \"$TD/prev\" | tr -d ' '); printf '[target wasm compiled: %s bytes — use Emit WASM for interactive runner]\\n' \"$SZ\" > \"$TD/out\"; fi; printf '%s\\n%s\\n0\\n0\\n' \"$RC\" \"$((t1 - t0))\" > \"$TD/meta\"; exit 0; fi; if [ \"$MODE\" = \"text\" ]; then \"$SUTRA\" < \"$TD/main.sutra\" > \"$TD/out\" 2> \"$TD/err\"; RC=$?; t1=$(date +%s%3N); printf '%s\\n%s\\n0\\n0\\n' \"$RC\" \"$((t1 - t0))\" > \"$TD/meta\"; exit 0; fi; \"$SUTRA\" < \"$TD/main.sutra\" > \"$TD/bin\" 2> \"$TD/err\"; RC=$?; t1=$(date +%s%3N); CMS=$((t1 - t0)); if [ \"$RC\" -ne 0 ]; then printf '%s\\n%s\\n0\\n0\\n' \"$RC\" \"$CMS\" > \"$TD/meta\"; exit 0; fi; chmod +x \"$TD/bin\"; cd \"$WS\" 2>/dev/null || cd \"$TD\"; r0=$(date +%s%3N); timeout 5 \"$TD/bin\" > \"$TD/out\" 2> \"$TD/err\" < /dev/null; ERC=$?; r1=$(date +%s%3N); RMS=$((r1 - r0)); printf '%s\\n%s\\n%s\\n0\\n' \"$ERC\" \"$CMS\" \"$RMS\" > \"$TD/meta\"", "_", td_buf, sutra_bin, f_kind, ws_root, c_cwd into sh_out
+    clear c_out
+    clear c_err
+    clear c_prev
+    clear c_meta
+    if (file exists out_file) is 1:
+        set g1 to readfile out_file into c_out
+        if g1 is less than 0:
+            clear c_out
+    if (file exists err_file) is 1:
+        set g2 to readfile err_file into c_err
+        if g2 is less than 0:
+            clear c_err
+    if (file exists prev_file) is 1:
+        set g3 to readfile prev_file into c_prev
+        if g3 is less than 0:
+            clear c_prev
+    if (file exists meta_file) is 1:
+        set g4 to readfile meta_file into c_meta
+        if g4 is less than 0:
+            clear c_meta
+    do rm_temp_dir
+    set rc_val to meta_int_line of 0
+    set cms_val to meta_int_line of 1
+    set rms_val to meta_int_line of 2
+    set is_html_val to meta_int_line of 3
+    clear resp
+    if rc_val is 0:
+        add "{\"ok\":true" to resp
+    otherwise:
+        add "{\"ok\":false" to resp
+    add ",\"stdout\":" to resp
+    do resp_json_quoted of c_out
+    add ",\"stderr\":" to resp
+    do resp_json_quoted of c_err
+    add ",\"exit_code\":" to resp
+    add rc_val to resp
+    add ",\"compile_ms\":" to resp
+    add cms_val to resp
+    add ",\"run_ms\":" to resp
+    add rms_val to resp
+    if is_html_val is 1:
+        add ",\"preview_html\":" to resp
+        do resp_json_quoted of c_prev
+    add "}" to resp
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    give back 0
+
+# 9. POST /api/emit  {path, content, defs_content, target}
+to handle_emit:
+    set blen to size of body
+    clear f_target
+    set got_t to json_get_str_range of body, 0, blen, "target"
+    if got_t is 0 or size of j_str is 0:
+        do send_json_error of 400, "Missing 'target' field"
+        give back 0
+    add j_str to f_target
+    if (is_valid_target of f_target) is 0:
+        do send_json_error of 400, "Unsupported emit target"
+        give back 0
+    clear f_content
+    set got_c to json_get_str_range of body, 0, blen, "content"
+    if got_c is 1:
+        add j_str to f_content
+    clear f_defs
+    set got_d to json_get_str_range of body, 0, blen, "defs_content"
+    if got_d is 1:
+        add j_str to f_defs
+    set ok_td to make_temp_dir of 0
+    if ok_td is 0:
+        do send_json_error of 500, "Failed to create temp directory"
+        give back 0
+    do write_source_bundle of 1
+    do compute_compile_cwd
+    clear sh_out
+    run "/bin/sh" with "-c", "TD=\"$1\"; SUTRA=\"$2\"; CCWD=\"$3\"; cd \"$CCWD\" 2>/dev/null || cd \"$TD\" || exit 1; \"$SUTRA\" < \"$TD/main.sutra\" > \"$TD/out\" 2> \"$TD/err\"; RC=$?; printf '%s\\n' \"$RC\" > \"$TD/meta\"", "_", td_buf, sutra_bin, c_cwd into sh_out
+    clear c_out
+    clear c_err
+    clear c_meta
+    if (file exists out_file) is 1:
+        set g1 to readfile out_file into c_out
+        if g1 is less than 0:
+            clear c_out
+    if (file exists err_file) is 1:
+        set g2 to readfile err_file into c_err
+        if g2 is less than 0:
+            clear c_err
+    if (file exists meta_file) is 1:
+        set g3 to readfile meta_file into c_meta
+        if g3 is less than 0:
+            clear c_meta
+    do rm_temp_dir
+    set rc_val to meta_int_line of 0
+    if rc_val is not 0:
+        clear resp
+        add "{\"ok\":false,\"target\":" to resp
+        do resp_json_quoted of f_target
+        add ",\"error\":" to resp
+        if size of c_err is more than 0:
+            do resp_json_quoted of c_err
+        otherwise:
+            do resp_json_quoted of c_out
+        add ",\"output\":" to resp
+        do resp_json_quoted of c_out
+        add "}" to resp
+        set resp_code to 200
+        set resp_is_file to 0
+        do set_json_ctype
+        give back 0
+    if f_target is "wasm":
+        do encode_base64_from_c_out
+        clear resp
+        add "{\"ok\":true,\"target\":\"wasm\",\"output\":\"WASM module emitted (" to resp
+        add size of c_out to resp
+        add " bytes)\",\"b64\":" to resp
+        do resp_json_quoted of b64_buf
+        add "}" to resp
+    otherwise:
+        clear resp
+        add "{\"ok\":true,\"target\":" to resp
+        do resp_json_quoted of f_target
+        add ",\"output\":" to resp
+        do resp_json_quoted of c_out
+        add "}" to resp
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    give back 0
+
+# 10. POST /api/exec  {command, enabled}
+to handle_exec:
+    set blen to size of body
+    set j_enabled to 0
+    set got_en to json_get_bool_range of body, 0, blen, "enabled"
+    if got_en is 1:
+        set j_enabled to j_bool
+    if j_enabled is not 1:
+        set resp_code to 403
+        set resp_is_file to 0
+        do set_json_ctype
+        clear resp
+        add "{\"ok\":false,\"stdout\":\"\",\"stderr\":\"Terminal execution is disabled. Toggle 'Enable Terminal' first.\",\"exit_code\":1}" to resp
+        give back 0
+    clear f_cmd
+    set got_cmd to json_get_str_range of body, 0, blen, "command"
+    if got_cmd is 0 or size of j_str is 0:
+        do send_json_error of 400, "Missing 'command' field"
+        give back 0
+    add j_str to f_cmd
+    set ok_td to make_temp_dir of 0
+    if ok_td is 0:
+        do send_json_error of 500, "Failed to create temp directory"
+        give back 0
+    write f_cmd to file cmd_file
+    clear sh_out
+    run "/bin/sh" with "-c", "TD=\"$1\"; WS=\"$2\"; cd \"$WS\" 2>/dev/null || cd \"$TD\"; timeout 10 /bin/sh \"$TD/cmd.sh\" > \"$TD/out\" 2> \"$TD/err\" < /dev/null; RC=$?; printf '%s\\n' \"$RC\" > \"$TD/meta\"", "_", td_buf, ws_root into sh_out
+    clear c_out
+    clear c_err
+    clear c_meta
+    if (file exists out_file) is 1:
+        set g1 to readfile out_file into c_out
+        if g1 is less than 0:
+            clear c_out
+    if (file exists err_file) is 1:
+        set g2 to readfile err_file into c_err
+        if g2 is less than 0:
+            clear c_err
+    if (file exists meta_file) is 1:
+        set g3 to readfile meta_file into c_meta
+        if g3 is less than 0:
+            clear c_meta
+    do rm_temp_dir
+    set rc_val to meta_int_line of 0
+    clear resp
+    if rc_val is 0:
+        add "{\"ok\":true" to resp
+    otherwise:
+        add "{\"ok\":false" to resp
+    add ",\"stdout\":" to resp
+    do resp_json_quoted of c_out
+    add ",\"stderr\":" to resp
+    do resp_json_quoted of c_err
+    add ",\"exit_code\":" to resp
+    add rc_val to resp
+    add "}" to resp
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    give back 0
+
+# ---- Built-in offline AI diagnostic hints builder (writes into `ai_reply_buf`)
+to append_rule_hint with text code_s:
+    if code_s is "E001":
+        add "  Rule: Close strings with '\"' and use only supported escapes (\\\", \\\\, \\n).\n" to ai_reply_buf
+    otherwise if code_s is "E002":
+        add "  Rule: Use consistent 4-space indentation under ':' headers.\n" to ai_reply_buf
+    otherwise if code_s is "E003":
+        add "  Rule: Check Sutra v6 keyword spelling and required prepositions (of, to, into, with, from).\n" to ai_reply_buf
+    otherwise if code_s is "E004":
+        add "  Rule: Declare variables with 'set'/'make' (or constants in .defs.sutra via 'define'/'keep') before use.\n" to ai_reply_buf
+    otherwise if code_s is "E005":
+        add "  Rule: 'define' and 'keep' bindings are read-only; check types and avoid duplicate names.\n" to ai_reply_buf
+    otherwise if code_s is "E006":
+        add "  Rule: Add explicit parentheses '(' ... ')' when mixing plus/minus with times/divided.\n" to ai_reply_buf
+    otherwise if code_s is "E007":
+        add "  Rule: Add the needed capability ('allow screen', 'allow os', 'allow env', 'allow port', 'allow folder') and check any 'deny' override.\n" to ai_reply_buf
+    otherwise if code_s is "E008":
+        add "  Rule: Ensure 'give back'/'leave'/'reply' match their enclosing block.\n" to ai_reply_buf
+    otherwise if code_s is "E009":
+        add "  Rule: Verify imported file paths exist relative to the working directory.\n" to ai_reply_buf
+
+to build_builtin_ai_hints:
+    clear ai_reply_buf
+    set dn to size of f_diags
+    set i to json_skip_ws of f_diags, 0
+    if i is at least dn or byte i of f_diags is not 91:
+        add "No local AI server reached at " to ai_reply_buf
+        add f_url to ai_reply_buf
+        add ".\nBuilt-in Sutra analyzer: 0 diagnostics reported for the current mirror.\nTip: Move reusable 'define'/'keep' constants and 'to' actions into the paired .defs.sutra side-file.\nStart Ollama locally (e.g., `ollama serve` with `qwen2.5-coder:7b`) for live model responses." to ai_reply_buf
+        give back 0
+    increase i by 1
+    set dcount to 0
+    while i is less than dn:
+        set i to json_skip_ws of f_diags, i
+        if i is at least dn or byte i of f_diags is 93:
+            leave
+        if byte i of f_diags is 44:
+            increase i by 1
+            set i to json_skip_ws of f_diags, i
+        if byte i of f_diags is 123:
+            set obj_s to i
+            set obj_e to json_skip_value of f_diags, obj_s
+            if dcount is 0:
+                add "No local AI server reached at " to ai_reply_buf
+                add f_url to ai_reply_buf
+                add " — built-in Sutra diagnostic hints:\n" to ai_reply_buf
+            set gl to json_get_int_range of f_diags, obj_s, obj_e, "line"
+            set dline to j_int
+            set gc to json_get_int_range of f_diags, obj_s, obj_e, "col"
+            set dcol to j_int
+            if dcol is 0:
+                set dcol to 1
+            clear f_kind
+            set gcode to json_get_str_range of f_diags, obj_s, obj_e, "code"
+            if gcode is 1:
+                add j_str to f_kind
+            otherwise:
+                add "ERR" to f_kind
+            add "- Line " to ai_reply_buf
+            add dline to ai_reply_buf
+            add ":" to ai_reply_buf
+            add dcol to ai_reply_buf
+            add " [" to ai_reply_buf
+            add f_kind to ai_reply_buf
+            add "] " to ai_reply_buf
+            set gmsg to json_get_str_range of f_diags, obj_s, obj_e, "message"
+            if gmsg is 1:
+                add j_str to ai_reply_buf
+            add letter 10 to ai_reply_buf
+            set ghint to json_get_str_range of f_diags, obj_s, obj_e, "hint"
+            if ghint is 1 and size of j_str is more than 0:
+                add "  Hint: " to ai_reply_buf
+                add j_str to ai_reply_buf
+                add letter 10 to ai_reply_buf
+            do append_rule_hint of f_kind
+            increase dcount by 1
+            set i to obj_e
+        otherwise:
+            increase i by 1
+    if dcount is 0:
+        add "No local AI server reached at " to ai_reply_buf
+        add f_url to ai_reply_buf
+        add ".\nBuilt-in Sutra analyzer: 0 diagnostics reported for the current mirror.\nTip: Move reusable 'define'/'keep' constants and 'to' actions into the paired .defs.sutra side-file.\nStart Ollama locally (e.g., `ollama serve` with `qwen2.5-coder:7b`) for live model responses." to ai_reply_buf
+    give back 0
+
+# 11. POST /api/ai/ask  {url, model, prompt, mirror_code, diagnostics, direct_access, file_path}
+to handle_ai_ask:
+    set blen to size of body
+    clear f_url
+    set got_u to json_get_str_range of body, 0, blen, "url"
+    if got_u is 1 and size of j_str is more than 0:
+        add j_str to f_url
+    otherwise:
+        add "http://127.0.0.1:11434" to f_url
+    if (is_localhost_url of f_url) is 0:
+        do send_json_error of 403, "Only http://127.0.0.1 or http://localhost AI endpoints are allowed."
+        give back 0
+    clear ai_model_final
+    set got_m to json_get_str_range of body, 0, blen, "model"
+    if got_m is 1 and size of j_str is more than 0:
+        add j_str to ai_model_final
+    otherwise:
+        add "qwen2.5-coder:7b" to ai_model_final
+    clear f_prompt
+    set got_pr to json_get_str_range of body, 0, blen, "prompt"
+    if got_pr is 1:
+        add j_str to f_prompt
+    clear f_mirror
+    set got_mc to json_get_str_range of body, 0, blen, "mirror_code"
+    if got_mc is 1:
+        add j_str to f_mirror
+    clear f_diags
+    set got_dg to json_find_key_range of body, 0, blen, "diagnostics"
+    if got_dg is 1:
+        set di to j_val_start
+        while di is less than j_val_end:
+            add letter byte di of body to f_diags
+            increase di by 1
+    set j_direct to 0
+    set got_da to json_get_bool_range of body, 0, blen, "direct_access"
+    if got_da is 1:
+        set j_direct to j_bool
+    clear c_out
+    if j_direct is 1:
+        set got_fp to json_get_str_range of body, 0, blen, "file_path"
+        if got_fp is 1 and size of j_str is more than 0:
+            do resolve_f_path_from_jstr
+            if (check_f_path_allowed of 1, 0) is 1:
+                if (file exists f_path) is 1 and (is_dir_path of f_path) is 0:
+                    set gr to readfile f_path into c_out
+                    if gr is less than 0:
+                        clear c_out
+    # Build Ollama /api/generate request payload safely
+    clear ai_url_full
+    add f_url to ai_url_full
+    if size of ai_url_full is more than 0:
+        if byte ((size of ai_url_full) minus 1) of ai_url_full is not 47:
+            add "/" to ai_url_full
+    add "api/generate" to ai_url_full
+    clear ai_prompt_buf
+    add "{\"model\":\"" to ai_prompt_buf
+    do ai_req_add_escaped of ai_model_final
+    add "\",\"stream\":false,\"prompt\":\"" to ai_prompt_buf
+    add "You are a Sutra v6 coding assistant. Respond concisely.\\nUser request: " to ai_prompt_buf
+    do ai_req_add_escaped of f_prompt
+    add "\\nMirror code:\\n" to ai_prompt_buf
+    do ai_req_add_escaped of f_mirror
+    add "\\nDiagnostics JSON: " to ai_prompt_buf
+    do ai_req_add_escaped of f_diags
+    if j_direct is 1 and size of c_out is more than 0:
+        add "\\nFile on disk (" to ai_prompt_buf
+        do ai_req_add_escaped of f_path
+        add "):\\n" to ai_prompt_buf
+        do ai_req_add_escaped of c_out
+    add "\"}" to ai_prompt_buf
+    set ok_td to make_temp_dir of 0
+    clear ai_resp_buf
+    if ok_td is 1:
+        write ai_prompt_buf to file ai_req_file
+        run "/bin/sh" with "-c", "command -v curl >/dev/null 2>&1 && curl -sS --fail --max-time 3 -H 'Content-Type: application/json' --data-binary @\"$1\" \"$2\" 2>/dev/null || true", "_", ai_req_file, ai_url_full into ai_resp_buf
+        do rm_temp_dir
+    clear ai_reply_buf
+    set got_ok_ai to 0
+    if size of ai_resp_buf is more than 0 and byte 0 of ai_resp_buf is 123:
+        set got_r to json_get_str_range of ai_resp_buf, 0, (size of ai_resp_buf), "response"
+        if got_r is 1 and size of j_str is more than 0:
+            add j_str to ai_reply_buf
+            set got_ok_ai to 1
+    if got_ok_ai is 1:
+        clear resp
+        add "{\"ok\":true,\"source\":" to resp
+        do resp_json_quoted of ai_model_final
+        add ",\"reply\":" to resp
+        do resp_json_quoted of ai_reply_buf
+        add "}" to resp
+    otherwise:
+        do build_builtin_ai_hints
+        clear resp
+        add "{\"ok\":true,\"source\":\"builtin_hints\",\"reply\":" to resp
+        do resp_json_quoted of ai_reply_buf
+        add "}" to resp
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    give back 0
+
+# ---- Startup initialization ----
+current folder into ws_root
+clear tmp_a
+add ws_root to tmp_a
+add "/sutra" to tmp_a
+clear sutra_bin
+if (file exists tmp_a) is 1:
+    add tmp_a to sutra_bin
+otherwise:
+    clear tmp_b
+    add ws_root to tmp_b
+    add "/../sutra" to tmp_b
+    if (file exists tmp_b) is 1:
+        add tmp_b to sutra_bin
+    otherwise:
+        add "sutra" to sutra_bin
+
+clear ui_path
+if (file exists "studio/ui/index.html") is 1:
+    add "studio/ui/index.html" to ui_path
+otherwise if (file exists "ui/index.html") is 1:
+    add "ui/index.html" to ui_path
+otherwise:
+    add "studio/ui/index.html" to ui_path
+
+# Validate optional SUTRA_STUDIO_PORT / --port flag (native binary binds 127.0.0.1:7420)
+clear port_val
+env "SUTRA_STUDIO_PORT" into port_val
+do trim_nl_port
+if size of port_val is more than 0 and port_val is not "7420":
+    complain "Sutra Studio native binary is compiled for 127.0.0.1:7420 (got SUTRA_STUDIO_PORT="
+    complain port_val
+    complain "). Rebuild with define STUDIO_PORT as <port>."
+    complain "\n"
+    stop
+
+set ac to args count
+set ai to 1
+while ai is less than ac:
+    clear arg_buf
+    arg ai into arg_buf
+    if arg_buf is "--port":
+        if (ai plus 1) is less than ac:
+            clear port_val
+            arg (ai plus 1) into port_val
+            if port_val is not "7420":
+                complain "Sutra Studio native binary is compiled for 127.0.0.1:7420 (got --port "
+                complain port_val
+                complain "). Rebuild with define STUDIO_PORT as <port>."
+                complain "\n"
+                stop
+            increase ai by 1
+    increase ai by 1
+
+say "Sutra Studio v6 listening on http://127.0.0.1:7420"
+
+# ---- HTTP Server Loop (forked per connection, strictly bound to 127.0.0.1:7420) ----
+serve parallel on port STUDIO_PORT into req:
+    http method from req into mth
+    http path from req into raw_path
+    http body from req into body
+    do split_raw_url
+    set resp_code to 404
+    set resp_is_file to 0
+    do set_json_ctype
+    clear resp
+    add "{\"ok\":false,\"error\":\"Not found\"}" to resp
+
+    when mth is "GET" and (url_path is "/" or url_path is "/index.html"):
+        set resp_is_file to 1
+    otherwise when mth is "GET" and url_path is "/favicon.ico":
+        set resp_code to 200
+        clear resp_ctype
+        add "image/svg+xml" to resp_ctype
+        clear resp
+        add "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='#0c121e'/><path d='M9 21L16 7l7 14-7 4-7-4z' fill='none' stroke='#f59e0b' stroke-width='2.4' stroke-linejoin='round'/><circle cx='16' cy='16' r='2.5' fill='#38bdf8'/></svg>" to resp
+    otherwise when mth is "GET" and url_path is "/api/files":
+        do handle_files
+    otherwise when mth is "POST" and url_path is "/api/file/read":
+        do handle_file_read
+    otherwise when mth is "POST" and url_path is "/api/file/save":
+        do handle_file_save
+    otherwise when mth is "POST" and url_path is "/api/file/new":
+        do handle_file_new
+    otherwise when mth is "POST" and url_path is "/api/file/delete":
+        do handle_file_delete
+    otherwise when mth is "POST" and url_path is "/api/check":
+        do handle_check
+    otherwise when mth is "POST" and url_path is "/api/run":
+        do handle_run
+    otherwise when mth is "POST" and url_path is "/api/emit":
+        do handle_emit
+    otherwise when mth is "POST" and url_path is "/api/exec":
+        do handle_exec
+    otherwise when mth is "POST" and url_path is "/api/ai/ask":
+        do handle_ai_ask
+
+    when resp_is_file is 1:
+        reply file ui_path text "text/html; charset=utf-8"
+    otherwise:
+        reply status resp_code text resp_ctype with resp
