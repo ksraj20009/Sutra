@@ -1,0 +1,150 @@
+{
+  "ok": true,
+  "version": "7.0.0",
+  "libraries": [
+    {
+      "name": "math",
+      "file": "math.sutra",
+      "category": "Math",
+      "description": "Integer math, number theory (gcd, lcm, is_prime, factorial, fib), and 7-term Taylor sin/cos.",
+      "capabilities": [],
+      "exports": ["abs_of", "min_of", "max_of", "clamp_val", "sign_of", "power_of", "gcd_of", "lcm_of", "is_prime", "factorial_of", "fib_of", "sin_of", "cos_of"],
+      "example": "use \"stdlib/math.sutra\"\nshow gcd_of of 24, 36"
+    },
+    {
+      "name": "text",
+      "file": "text.sutra",
+      "category": "Core",
+      "description": "Byte counting, substring search, uppercase/lowercase, trim, and case-insensitive equality.",
+      "capabilities": [],
+      "exports": ["count_byte", "contains_text", "uppercase_into", "lowercase_into", "trim_into", "equals_ic"],
+      "example": "use \"stdlib/text.sutra\"\ndo trim_into of \"  hi  \"\nshow txt_out"
+    },
+    {
+      "name": "json",
+      "file": "json.sutra",
+      "category": "Web",
+      "description": "Minimal flat JSON field extractor writing string, number, or boolean values into json_val.",
+      "capabilities": [],
+      "exports": ["json_get"],
+      "example": "use \"stdlib/json.sutra\"\nset ok to json_get of \"{\\\"k\\\":\\\"v\\\"}\", \"k\"\nshow json_val"
+    },
+    {
+      "name": "os",
+      "file": "os.sutra",
+      "category": "OS",
+      "description": "Pure-Sutra wrappers over zero-libc Linux syscalls for files, folders, cwd, env, and CLI args.",
+      "capabilities": ["allow os", "allow env"],
+      "exports": ["os_arg_count", "os_get_arg", "os_get_env", "os_cwd", "os_chdir", "os_list_dir", "os_has_file", "os_ensure_folder", "os_write_file", "os_rename", "os_delete", "os_join_path", "os_entry_count"],
+      "example": "allow os\nuse \"stdlib/os.sutra\"\nset n to os_cwd\nshow os_out"
+    },
+    {
+      "name": "so_loader",
+      "file": "so_loader.sutra",
+      "category": "FFI",
+      "description": "Pure-Sutra ELF64 shared library (.so) loader mapping PT_LOAD segments and resolving symbols.",
+      "capabilities": ["allow file", "allow ffi"],
+      "exports": ["so_load", "so_sym"],
+      "example": "allow ffi \"./libdemo.so\"\nuse \"stdlib/so_loader.sutra\"\nset addr to so_sym of \"add_nums\""
+    },
+    {
+      "name": "defs_starter",
+      "file": "defs_starter.defs.sutra",
+      "category": "Core",
+      "description": "Starter companion .defs.sutra template demonstrating define constants, keep bindings, and helpers.",
+      "capabilities": [],
+      "exports": ["APP_LABEL", "DEFAULT_LIMIT", "TAX_RATE_PCT", "BUILD_MODE", "abs_val", "clamp_int", "pct_of", "is_even", "tag_label"],
+      "example": "use defs \"stdlib/defs_starter.defs.sutra\"\nshow pct_of of 200, TAX_RATE_PCT"
+    },
+    {
+      "name": "stats",
+      "file": "stats.sutra",
+      "category": "Math",
+      "description": "Descriptive statistics over decimal lists: sum, mean, population variance, min, max, and range.",
+      "capabilities": [],
+      "exports": ["arr_sum", "arr_mean", "arr_var", "arr_min", "arr_max", "arr_range"],
+      "example": "use \"stdlib/stats.sutra\"\nshow arr_mean of vals, 4"
+    },
+    {
+      "name": "data_structures",
+      "file": "data_structures.sutra",
+      "category": "Data",
+      "description": "Fixed-capacity stack and ring-buffer queue (1024 ints), linear/binary search, and insertion sort.",
+      "capabilities": [],
+      "exports": ["stk_init", "stk_push", "stk_pop", "stk_size", "q_init", "q_push", "q_pop", "q_size", "lin_search", "bin_search", "sort_ints"],
+      "example": "use \"stdlib/data_structures.sutra\"\ndo stk_init\ndo stk_push of 42\nshow stk_pop"
+    },
+    {
+      "name": "test",
+      "file": "test.sutra",
+      "category": "Test",
+      "description": "Lightweight unit test runner with integer, boolean, and decimal-tolerance assertions.",
+      "capabilities": ["allow screen"],
+      "exports": ["test_begin", "assert_eq", "assert_true", "assert_near", "test_report"],
+      "example": "allow screen\nuse \"stdlib/test.sutra\"\ndo test_begin\ndo assert_eq of 4, 4, \"2+2\"\ndo test_report"
+    },
+    {
+      "name": "hash",
+      "file": "hash.sutra",
+      "category": "Data",
+      "description": "Overflow-safe non-cryptographic hashes and checksums (FNV-1a-style, DJB2, additive byte sum).",
+      "capabilities": [],
+      "exports": ["fnv1a_64", "djb2_hash", "checksum_sum"],
+      "example": "use \"stdlib/hash.sutra\"\nshow fnv1a_64 of \"sutra\""
+    },
+    {
+      "name": "time",
+      "file": "time.sutra",
+      "category": "OS",
+      "description": "Wall-clock millisecond timestamp and elapsed timer helpers backed by Linux `date +%s%3N`.",
+      "capabilities": ["allow program \"date\""],
+      "exports": ["time_parse_ms", "time_now_ms", "timer_start", "timer_elapsed_ms"],
+      "example": "allow program \"date\"\nuse \"stdlib/time.sutra\"\ndo timer_start\nshow timer_elapsed_ms"
+    },
+    {
+      "name": "ai",
+      "file": "ai.sutra",
+      "category": "AI",
+      "description": "Loss, distance, clipping, linear step, and SSE2 dot/cosine/relu/sigmoid wrappers.",
+      "capabilities": ["allow ai"],
+      "exports": ["clip_dec", "mse_loss", "l2_dist_sq", "linear_step", "ai_dot", "ai_cosine", "ai_relu", "ai_sigmoid"],
+      "example": "allow ai\nuse \"stdlib/ai.sutra\"\nshow ai_relu of -2.5"
+    },
+    {
+      "name": "quantum",
+      "file": "quantum.sutra",
+      "category": "Quantum",
+      "description": "Probability tolerance, Bell-state validation, and normalization checks for quantum circuits.",
+      "capabilities": ["allow quantum"],
+      "exports": ["q_is_close", "q_bell_valid", "q_norm_ok"],
+      "example": "allow quantum\nuse \"stdlib/quantum.sutra\"\nshow q_bell_valid of 0.5, 0.0, 0.0, 0.5, 0.001"
+    },
+    {
+      "name": "hardware",
+      "file": "hardware.sutra",
+      "category": "Hardware",
+      "description": "Robotics and control helpers: PID step, slew limiter, deadband, PWM clamp, and bit tester.",
+      "capabilities": ["allow hw"],
+      "exports": ["pid_step", "slew_limit", "deadband", "pwm_clamp", "bit_is_set"],
+      "example": "use \"stdlib/hardware.sutra\"\nshow pwm_clamp of 1.4, -1.0, 1.0"
+    },
+    {
+      "name": "db",
+      "file": "db.sutra",
+      "category": "DB",
+      "description": "RFC-4180 CSV escaping and row formatting helpers into csv_buf.",
+      "capabilities": [],
+      "exports": ["csv_escape_into", "csv_row_int_str_int"],
+      "example": "use \"stdlib/db.sutra\"\ndo csv_row_int_str_int of 1, \"a,b\", 9\nshow csv_buf"
+    },
+    {
+      "name": "web",
+      "file": "web.sutra",
+      "category": "Web",
+      "description": "HTML-escaped tag builder, JSON key-value formatters, and percent URL encoder into web_buf.",
+      "capabilities": [],
+      "exports": ["html_tag_into", "json_pair_str", "json_pair_int", "url_encode_into"],
+      "example": "use \"stdlib/web.sutra\"\ndo html_tag_into of \"p\", \"a < b\"\nshow web_buf"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+# Sutra v7 Standard Library — Wall-Clock Millisecond Timer (pure Sutra)
+#
+# Required capabilities in the importing program:
+#   - `allow program "date"` (calls Linux `date +%s%3N` because `clock_gettime`
+#     is currently only exposed inside `realtime every ... ms for ... cycles:`
+#     blocks in Sutra v7).
+#
+# Note: This module intentionally omits top-level `allow` so callers keep full
+# control over their sandbox policy.
+#
+# Exports:
+#   time_parse_ms(text raw) -> integer parsed from ASCII digits
+#   time_now_ms             -> current epoch time in milliseconds
+#   timer_start             -> records start ms and returns it
+#   timer_elapsed_ms        -> elapsed ms since last `timer_start`
+
+shared text tm_buf size 64
+shared tm_start_ms
+
+to time_parse_ms with text raw:
+    set acc to 0
+    set n to size of raw
+    set i to 0
+    while i is less than n:
+        set ch to byte i of raw
+        if ch is at least 48 and ch is at most 57:
+            set acc to (acc times 10) plus (ch minus 48)
+        increase i by 1
+    give back acc
+
+to time_now_ms:
+    clear tm_buf
+    run "date" with "+%s%3N" into tm_buf
+    give back time_parse_ms of tm_buf
+
+to timer_start:
+    set tm_start_ms to time_now_ms
+    give back tm_start_ms
+
+to timer_elapsed_ms:
+    set cur to time_now_ms
+    give back cur minus tm_start_ms

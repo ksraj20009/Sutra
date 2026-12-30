@@ -1,0 +1,52 @@
+# Sutra v7 Standard Library — AI / ML Helpers (pure Sutra + SSE2 wrappers)
+#
+# Required capabilities in the importing program:
+#   - `allow ai` (required by `ai_dot`, `ai_cosine`, `ai_relu`, `ai_sigmoid`)
+#
+# Note: This module intentionally omits top-level `allow ai` so the importing
+# program retains explicit capability control.
+#
+# Exports:
+#   clip_dec(decimal x, decimal lo, decimal hi) -> decimal
+#   mse_loss(decimal pred, decimal target_y)    -> decimal (pred - target_y)^2
+#   l2_dist_sq(decimals a, decimals b, n)       -> decimal sum((a[i]-b[i])^2)
+#   linear_step(decimal w, decimal x, decimal b) -> decimal (w * x) + b
+#   ai_dot(decimals a, decimals b)              -> decimal (SSE2 dot product)
+#   ai_cosine(decimals a, decimals b)           -> decimal (SSE2 cosine sim)
+#   ai_relu(decimal x)                          -> decimal (SSE2 ReLU)
+#   ai_sigmoid(decimal x)                       -> decimal (SSE2 sigmoid)
+
+to decimal clip_dec with decimal x, decimal lo, decimal hi:
+    if x is less than lo:
+        give back lo
+    if x is more than hi:
+        give back hi
+    give back x
+
+to decimal mse_loss with decimal pred, decimal target_y:
+    set err_val to pred minus target_y
+    give back err_val times err_val
+
+to decimal l2_dist_sq with decimals a, decimals b, n:
+    set acc to 0.0
+    set i to 0
+    while i is less than n:
+        set diff to (item i of a) minus (item i of b)
+        set acc to acc plus (diff times diff)
+        increase i by 1
+    give back acc
+
+to decimal linear_step with decimal w, decimal x, decimal b:
+    give back (w times x) plus b
+
+to decimal ai_dot with decimals a, decimals b:
+    give back dot of a, b
+
+to decimal ai_cosine with decimals a, decimals b:
+    give back cosine of a, b
+
+to decimal ai_relu with decimal x:
+    give back relu of x
+
+to decimal ai_sigmoid with decimal x:
+    give back sigmoid of x

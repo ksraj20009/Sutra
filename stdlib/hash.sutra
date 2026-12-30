@@ -1,0 +1,65 @@
+# Sutra v7 Standard Library — Non-Cryptographic Hashes & Checksums (pure Sutra)
+# No special capabilities required.
+#
+# WARNING: These functions are NON-CRYPTOGRAPHIC checksums/hash helpers
+# suitable only for hash tables, deduplication, and integrity sanity checks.
+# Do NOT use them for passwords, authentication, or cryptographic signatures.
+#
+# Note on overflow safety: Sutra traps signed 64-bit integer overflow at
+# runtime, so `fnv1a_64` and `djb2_hash` reduce each step with a safe modulus
+# (`4294967291` / `1000000007`) to stay well within checked 64-bit bounds.
+#
+# Exports:
+#   fnv1a_64(text s)     -> deterministic FNV-1a-style hash (non-crypto)
+#   djb2_hash(text s)    -> classic DJB2 hash mod 1000000007 (non-crypto)
+#   checksum_sum(text s) -> simple additive byte checksum
+
+to xor_byte_low with a, b:
+    set x to a
+    set y to b
+    set res to 0
+    set bit to 1
+    set k to 0
+    while k is less than 8:
+        set ba to x remainder 2
+        set bb to y remainder 2
+        if ba is not bb:
+            set res to res plus bit
+        set x to x divided by 2
+        set y to y divided by 2
+        set bit to bit times 2
+        increase k by 1
+    give back res
+
+to fnv1a_64 with text s:
+    # FNV-1a XOR-then-multiply with overflow-safe modular reduction
+    set h to 2166136261
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        set ch to byte i of s
+        set low to h remainder 256
+        set xlow to xor_byte_low of low, ch
+        set h to (h minus low) plus xlow
+        set h to (h times 16777619) remainder 4294967291
+        increase i by 1
+    give back h
+
+to djb2_hash with text s:
+    set h to 5381
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        set ch to byte i of s
+        set h to ((h times 33) plus ch) remainder 1000000007
+        increase i by 1
+    give back h
+
+to checksum_sum with text s:
+    set acc to 0
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        set acc to acc plus (byte i of s)
+        increase i by 1
+    give back acc

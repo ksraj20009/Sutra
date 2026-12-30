@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Sutra Studio v6</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='20' height='20' fill='%23ffffff' stroke='%23111111' stroke-width='2'/%3E%3Cpath d='M9 7L6 12L9 17M15 7L18 12L15 17' fill='none' stroke='%230033b3' stroke-width='2'/%3E%3C/svg%3E">
+  <title>Sutra Studio v7</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' fill='%23ffffff' stroke='%23111111' stroke-width='1.5'/%3E%3Cpath d='M7.5 6L3 12l4.5 6M16.5 6L21 12l-4.5 6M8.5 12c1.2-3.2 2.8-3.2 3.5 0s2.3 3.2 3.5 0' fill='none' stroke='%23111111' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <style>
     :root {
       --font-sans: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
@@ -207,6 +207,12 @@
       white-space: nowrap;
       padding-inline-end: 4px;
       color: var(--text);
+    }
+    .brand-mark {
+      display: block;
+      inline-size: 18px;
+      block-size: 18px;
+      flex: none;
     }
 
     .version-badge {
@@ -659,6 +665,129 @@
       color: var(--text-dim);
       border-block-start: 1px solid var(--border);
       background: var(--bg-pane-hdr);
+    }
+
+    /* Sidebar Files | Libs tabs */
+    .sidebar-tabs {
+      display: flex;
+      background: var(--bg-pane-hdr);
+      border-block-end: 1px solid var(--border);
+      flex: none;
+    }
+    .sidebar-tab {
+      position: relative;
+      flex: 1 1 0;
+      border: 0;
+      border-inline-end: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      padding: 4px 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .sidebar-tab:last-child { border-inline-end: 0; }
+    .sidebar-tab:hover { background: var(--bg-hover); color: var(--text); }
+    .sidebar-tab[aria-selected="true"] {
+      background: var(--bg-pane);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .sidebar-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 2px solid var(--accent);
+    }
+    .sidebar-view {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-block-size: 0;
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+    .sidebar-view[hidden] { display: none; }
+
+    /* Libraries Panel */
+    .libs-filters {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 5px 6px;
+      background: var(--bg-pane-hdr);
+      border-block-end: 1px solid var(--border);
+      flex: none;
+    }
+    .libs-filter-row {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+    }
+    .libs-filter-row select {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+    }
+    .libs-list {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-gutter: stable;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      background: var(--bg-pane);
+    }
+    .lib-card {
+      padding: 7px 8px;
+      border-block-end: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .lib-card:hover { background: var(--bg-hover); }
+    .lib-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .lib-name {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--tok-kw);
+    }
+    .lib-cat {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      padding: 0 3px;
+      background: var(--bg-pane-hdr);
+      flex: none;
+    }
+    .lib-desc {
+      font-size: 11.5px;
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .lib-cap {
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      color: var(--tok-cap);
+    }
+    .lib-exports {
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .lib-actions {
+      display: flex;
+      gap: 4px;
+      margin-block-start: 2px;
     }
 
     /* Editor Stack */
@@ -1132,7 +1261,13 @@
       font-family: var(--font-mono);
       font-size: 11.5px;
       line-height: 1.5;
-      padding: 6px 0;
+      padding: 4px 0;
+    }
+
+    .mirror-inner {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: max-content;
     }
 
     .mirror-row {
@@ -1141,6 +1276,7 @@
       padding: 1px 8px;
       border-inline-start: 2px solid transparent;
       cursor: pointer;
+      min-inline-size: 100%;
     }
     .mirror-row:hover { background: var(--bg-hover); }
     .mirror-row.m-err { border-inline-start-color: var(--err); background: var(--line-err-bg); }
@@ -1151,7 +1287,6 @@
       align-items: baseline;
       gap: 8px;
       white-space: pre;
-      overflow-x: auto;
     }
     .mirror-ln {
       inline-size: 26px;
@@ -1160,7 +1295,7 @@
       flex: none;
       user-select: none;
     }
-    .mirror-code { flex: 1 1 auto; min-inline-size: 0; color: var(--text); }
+    .mirror-code { flex: 1 1 auto; color: var(--text); }
     .mirror-diag {
       display: flex;
       flex-wrap: wrap;
@@ -1170,6 +1305,8 @@
       font-family: var(--font-mono);
       font-size: 11px;
       color: var(--text);
+      white-space: normal;
+      max-inline-size: 460px;
     }
     .mirror-diag-hint { color: var(--text-muted); }
 
@@ -1254,15 +1391,15 @@
     }
 
     .ai-reply {
-      padding: 5px 7px;
+      padding: 6px 8px;
       background: var(--bg-editor);
       border: 1px solid var(--border);
       border-radius: 0;
       font-size: 11.5px;
       line-height: 1.45;
       white-space: pre-wrap;
-      min-block-size: 46px;
-      max-block-size: 150px;
+      min-block-size: 54px;
+      max-block-size: 165px;
       overflow-y: auto;
       font-family: var(--font-mono);
       color: var(--text);
@@ -1567,8 +1704,11 @@
     <!-- Top Toolbar -->
     <header class="toolbar" aria-label="Sutra Studio toolbar">
       <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7.5 6L3 12l4.5 6M16.5 6L21 12l-4.5 6M8.5 12c1.2-3.2 2.8-3.2 3.5 0s2.3 3.2 3.5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
         <span>Sutra Studio</span>
-        <span class="version-badge">v6</span>
+        <span class="version-badge">v7</span>
       </div>
 
       <span class="tb-sep" aria-hidden="true"></span>
@@ -1629,31 +1769,70 @@
 
     <!-- Main Multi-Pane Workspace -->
     <main class="workspace" id="workspace" data-layout="spyder" data-mobile-pane="editor">
-      <!-- Left Sidebar: File Explorer -->
-      <aside class="pane explorer-pane" aria-label="File explorer">
-        <div class="pane-hdr">
-          <span>Explorer</span>
-          <div class="pane-hdr-actions">
-            <button type="button" class="btn btn-sm btn-icon" id="btnNewFile" title="New File">+F</button>
-            <button type="button" class="btn btn-sm btn-icon" id="btnNewDir" title="New Folder">+D</button>
-            <button type="button" class="btn btn-sm btn-icon" id="btnDeleteEntry" title="Delete selected">Del</button>
-            <button type="button" class="btn btn-sm btn-icon" id="btnRefreshDir" title="Refresh directory">&#8635;</button>
+      <!-- Left Sidebar: Files | Libraries -->
+      <aside class="pane explorer-pane" aria-label="File explorer and standard libraries">
+        <div class="sidebar-tabs" role="tablist" aria-label="Sidebar views">
+          <button type="button" role="tab" class="sidebar-tab" id="tabSideFiles" aria-selected="true">Files</button>
+          <button type="button" role="tab" class="sidebar-tab" id="tabSideLibs" aria-selected="false">Libs</button>
+        </div>
+
+        <div class="sidebar-view" id="sideFilesView" role="tabpanel" aria-labelledby="tabSideFiles">
+          <div class="pane-hdr">
+            <span>Explorer</span>
+            <div class="pane-hdr-actions">
+              <button type="button" class="btn btn-sm btn-icon" id="btnNewFile" title="New File">+F</button>
+              <button type="button" class="btn btn-sm btn-icon" id="btnNewDir" title="New Folder">+D</button>
+              <button type="button" class="btn btn-sm btn-icon" id="btnDeleteEntry" title="Delete selected">Del</button>
+              <button type="button" class="btn btn-sm btn-icon" id="btnRefreshDir" title="Refresh directory">&#8635;</button>
+            </div>
           </div>
-        </div>
-        <div class="scope-bar">
-          <span>Scope:</span>
-          <div class="seg" role="group" aria-label="OS access scope">
-            <button type="button" id="btnScopeWorkspace" aria-pressed="true">Workspace</button>
-            <button type="button" id="btnScopeFull" class="warn-active" aria-pressed="false">Full OS</button>
+          <div class="scope-bar">
+            <span>Scope:</span>
+            <div class="seg" role="group" aria-label="OS access scope">
+              <button type="button" id="btnScopeWorkspace" aria-pressed="true">Workspace</button>
+              <button type="button" id="btnScopeFull" class="warn-active" aria-pressed="false">Full OS</button>
+            </div>
           </div>
+          <div class="dir-bar">
+            <button type="button" class="btn btn-sm btn-icon" id="btnDirUp" title="Parent folder">&uarr;</button>
+            <input type="text" class="ctrl" id="dirInput" aria-label="Current directory path" title="Current directory path (press Enter to navigate)" value=".">
+            <button type="button" class="btn btn-sm" id="btnDirGo">Go</button>
+          </div>
+          <ul class="file-list scroller" id="fileList" role="listbox" aria-label="Files and folders"></ul>
+          <div class="explorer-note" id="explorerNote">Scoped to workspace root.</div>
         </div>
-        <div class="dir-bar">
-          <button type="button" class="btn btn-sm btn-icon" id="btnDirUp" title="Parent folder">&uarr;</button>
-          <input type="text" class="ctrl" id="dirInput" aria-label="Current directory path" value=".">
-          <button type="button" class="btn btn-sm" id="btnDirGo">Go</button>
+
+        <div class="sidebar-view" id="sideLibsView" role="tabpanel" aria-labelledby="tabSideLibs" hidden>
+          <div class="pane-hdr">
+            <span>Libraries</span>
+            <div class="pane-hdr-actions">
+              <button type="button" class="btn btn-sm btn-icon" id="btnRefreshLibs" title="Reload library catalog">&#8635;</button>
+            </div>
+          </div>
+          <div class="libs-filters">
+            <div class="libs-filter-row">
+              <input type="search" class="ctrl" id="libSearch" placeholder="Filter libs..." aria-label="Filter libraries" title="Filter libraries by name, description, or export" style="flex:1 1 auto">
+            </div>
+            <div class="libs-filter-row">
+              <select class="ctrl" id="libCategory" aria-label="Library category" title="Filter libraries by category">
+                <option value="All">All categories</option>
+                <option value="Core">Core</option>
+                <option value="Math">Math</option>
+                <option value="Data">Data</option>
+                <option value="AI">AI</option>
+                <option value="Quantum">Quantum</option>
+                <option value="Hardware">Hardware</option>
+                <option value="DB">DB</option>
+                <option value="Web">Web</option>
+                <option value="OS">OS</option>
+                <option value="FFI">FFI</option>
+                <option value="Test">Test</option>
+              </select>
+            </div>
+          </div>
+          <ul class="libs-list scroller" id="libsList" aria-label="Standard libraries"></ul>
+          <div class="explorer-note" id="libsNote">16 standard libraries</div>
         </div>
-        <ul class="file-list scroller" id="fileList" role="listbox" aria-label="Files and folders"></ul>
-        <div class="explorer-note" id="explorerNote">Scoped to workspace root.</div>
       </aside>
 
       <div class="resizer resizer-1" id="rs1" role="separator" aria-orientation="vertical" aria-label="Resize file explorer"></div>
@@ -1678,7 +1857,7 @@
             <div class="pane-hdr defs-hdr">
               <button type="button" class="btn btn-sm btn-icon" id="btnToggleDefs" aria-expanded="true" title="Collapse/expand definitions sub-file">&#9662;</button>
               <span class="defs-title">DEFS</span>
-              <span class="defs-badge" id="defsPathLabel">demo.defs.sutra</span>
+              <span class="defs-badge" id="defsPathLabel" title="demo.defs.sutra">demo.defs.sutra</span>
               <div class="pane-hdr-actions">
                 <button type="button" class="btn btn-sm" id="btnInsDefine" title="Insert define constant">+ def</button>
                 <button type="button" class="btn btn-sm" id="btnInsKeep" title="Insert read-only keep">+ keep</button>
@@ -1768,7 +1947,7 @@
                   </div>
                 </div>
                 <div class="ai-row">
-                  <input type="text" class="ctrl" id="aiPrompt" placeholder="Ask about errors..." aria-label="AI prompt">
+                  <input type="text" class="ctrl" id="aiPrompt" placeholder="Ask about errors..." aria-label="AI prompt" title="Ask the local AI model or built-in hint engine">
                   <button type="button" class="btn btn-sm btn-primary" id="btnAiAsk">Ask AI</button>
                 </div>
                 <div class="ai-row">
@@ -1849,7 +2028,7 @@
     <!-- Status Bar -->
     <footer class="statusbar" aria-label="Editor status">
       <span id="sbPos">Ln 1, Col 1</span>
-      <span id="sbMode">Sutra v6</span>
+      <span id="sbMode">Sutra v7</span>
       <span id="sbDefs">Defs: 0 symbols</span>
       <span class="sb-right">
         <span id="sbScope">Scope: Workspace</span>
@@ -1987,6 +2166,26 @@
       };
       const DEMO_WASM_B64 = "AGFzbQEAAAABEANgAX4BfmABfgF+YAF+AX4DBAMAAQIHHgMDZmliAAAEZmFjdAABDXF1YWRfcGx1c19vbmUAAgpBAxwAIABCAVcEfiAABSAAQgF9EAAgAEICfRAAfAsLFwAgAEIBVwR+QgEFIAAgAEIBfRABfgsLCgAgAEIEfkIBfAs=";
 
+      /* ---- Offline Fallback Catalog (all 16 Sutra v7 stdlib modules) ---- */
+      const OFFLINE_LIBRARIES = [
+        { name: "math", file: "math.sutra", category: "Math", description: "Integer and Taylor-series math helpers.", capabilities: [], exports: ["abs_of","min_of","max_of","clamp_val","sign_of","power_of","gcd_of","lcm_of","is_prime","factorial_of","fib_of","sin_of","cos_of"] },
+        { name: "text", file: "text.sutra", category: "Core", description: "String inspection, casing, and trimming helpers.", capabilities: [], exports: ["count_byte","contains_text","uppercase_into","lowercase_into","trim_into","equals_ic"] },
+        { name: "json", file: "json.sutra", category: "Data", description: "Flat JSON string field extractor.", capabilities: [], exports: ["json_get"] },
+        { name: "os", file: "os.sutra", category: "OS", description: "Zero-libc OS filesystem, cwd, env, and CLI arg wrappers.", capabilities: ["os","env"], exports: ["os_arg_count","os_get_arg","os_get_env","os_cwd","os_chdir","os_list_dir","os_has_file","os_ensure_folder","os_write_file","os_rename","os_delete","os_join_path","os_entry_count"] },
+        { name: "so_loader", file: "so_loader.sutra", category: "FFI", description: "Pure-Sutra ELF64 shared library (.so) loader.", capabilities: ["ffi"], exports: ["so_load","so_sym"] },
+        { name: "defs_starter", file: "defs_starter.defs.sutra", category: "Core", description: "Companion starter side-file with define/keep and helpers.", capabilities: [], exports: ["APP_LABEL","DEFAULT_LIMIT","TAX_RATE_PCT","abs_val","clamp_int","pct_of","is_even","tag_label"] },
+        { name: "stats", file: "stats.sutra", category: "Math", description: "Decimal summary statistics for numeric arrays.", capabilities: [], exports: ["arr_sum","arr_mean","arr_var","arr_min","arr_max","arr_range"] },
+        { name: "data_structures", file: "data_structures.sutra", category: "Data", description: "Integer stack, queue, search, and sorting helpers.", capabilities: [], exports: ["stk_init","stk_push","stk_pop","stk_size","q_init","q_push","q_pop","q_size","lin_search","bin_search","sort_ints"] },
+        { name: "test", file: "test.sutra", category: "Test", description: "Unit assertion and summary test runner helpers.", capabilities: [], exports: ["test_begin","assert_eq","assert_true","assert_near","test_report"] },
+        { name: "hash", file: "hash.sutra", category: "Data", description: "Non-cryptographic hashes and checksums (FNV-1a, djb2).", capabilities: [], exports: ["fnv1a_64","djb2_hash","checksum_sum"] },
+        { name: "time", file: "time.sutra", category: "Core", description: "Monotonic millisecond clock and elapsed timer helpers.", capabilities: [], exports: ["time_now_ms","timer_start","timer_elapsed_ms"] },
+        { name: "ai", file: "ai.sutra", category: "AI", description: "Loss, distance, linear step, and SSE2 tensor wrappers.", capabilities: ["ai"], exports: ["mse_loss","l2_dist_sq","linear_step","clip_dec"] },
+        { name: "quantum", file: "quantum.sutra", category: "Quantum", description: "Quantum probability tolerance and state verification helpers.", capabilities: ["quantum"], exports: ["q_is_close","q_bell_valid","q_norm_ok"] },
+        { name: "hardware", file: "hardware.sutra", category: "Hardware", description: "PID step, slew-rate, deadband, PWM clamp, and bit helpers.", capabilities: ["hw"], exports: ["pid_step","slew_limit","deadband","pwm_clamp","bit_is_set"] },
+        { name: "db", file: "db.sutra", category: "DB", description: "CSV escaping and row formatting helpers for exports.", capabilities: ["db"], exports: ["csv_escape_into","csv_row_int_str_int"] },
+        { name: "web", file: "web.sutra", category: "Web", description: "HTML tag, JSON pair, and URL-encoding helpers.", capabilities: ["port"], exports: ["html_tag_into","json_pair_str","json_pair_int","url_encode_into"] }
+      ];
+
       /* ---- Application State ---- */
       const state = {
         connected: false,
@@ -2021,7 +2220,10 @@
         checkSeq: 0,
         lastUndoContent: null,
         toastTimer: null,
-        demoFiles: { ...DEMO_FILES }
+        demoFiles: { ...DEMO_FILES },
+        sidebarTab: "files",
+        libraries: [...OFFLINE_LIBRARIES],
+        libsLoadedLive: false
       };
 
       /* ---- DOM Helpers (XSS-safe) ---- */
@@ -2225,6 +2427,150 @@
         $("sbScope").textContent = `Scope: ${isFull ? "Full OS" : "Workspace"}`;
       }
 
+      /* ---- Standard Libraries Browser (GET /api/libraries) ---- */
+      function setSidebarTab(tab) {
+        state.sidebarTab = tab === "libs" ? "libs" : "files";
+        const isLibs = state.sidebarTab === "libs";
+        $("tabSideFiles").setAttribute("aria-selected", String(!isLibs));
+        $("tabSideLibs").setAttribute("aria-selected", String(isLibs));
+        $("sideFilesView").hidden = isLibs;
+        $("sideLibsView").hidden = !isLibs;
+        if (isLibs && !state.libsLoadedLive) loadLibraries();
+      }
+
+      function normalizeLibEntry(raw) {
+        if (typeof raw === "string") {
+          const file = baseName(raw);
+          const name = file.replace(/\.defs\.sutra$/, "").replace(/\.sutra$/, "");
+          const match = OFFLINE_LIBRARIES.find((x) => x.file === file || x.name === name);
+          return match || { name, file, category: "Core", description: "Standard library module.", capabilities: [], exports: [] };
+        }
+        const file = String(raw.file || (raw.name ? raw.name + ".sutra" : ""));
+        const name = String(raw.name || file.replace(/\.defs\.sutra$/, "").replace(/\.sutra$/, ""));
+        return {
+          name,
+          file,
+          category: String(raw.category || "Core"),
+          description: String(raw.description || ""),
+          capabilities: Array.isArray(raw.capabilities) ? raw.capabilities.map(String) : [],
+          exports: Array.isArray(raw.exports) ? raw.exports.map(String) : []
+        };
+      }
+
+      async function loadLibraries() {
+        let data = null;
+        try {
+          data = await apiCall("GET", "/api/libraries");
+        } catch {
+          data = null;
+        }
+        const rawList = Array.isArray(data)
+          ? data
+          : (data && Array.isArray(data.libraries) ? data.libraries : null);
+        if (rawList && rawList.length) {
+          state.libraries = rawList.map(normalizeLibEntry);
+          state.libsLoadedLive = true;
+        } else {
+          state.libraries = [...OFFLINE_LIBRARIES];
+          state.libsLoadedLive = false;
+        }
+        renderLibraries();
+      }
+
+      function insertUseForLibrary(lib) {
+        const tab = activeTab();
+        if (!tab) {
+          showToast("Open a .sutra file first.", "err");
+          return;
+        }
+        const ta = $("mainCode");
+        const useStmt = `use "stdlib/${lib.file}"`;
+        const lines = ta.value.split("\n");
+        if (lines.some((ln) => ln.trim() === useStmt || ln.trim() === `use defs "stdlib/${lib.file}"`)) {
+          showToast(`${lib.name} is already imported in ${baseName(tab.path)}.`);
+          return;
+        }
+        // Insert right after leading target / allow / deny / use lines (skip blank header comments if desired)
+        let insertAt = 0;
+        for (let i = 0; i < lines.length; i++) {
+          const t = lines[i].trim();
+          if (t === "" || t.startsWith("#") || /^(target|allow|deny|use)\b/.test(t)) {
+            if (/^(target|allow|deny|use)\b/.test(t)) insertAt = i + 1;
+            continue;
+          }
+          break;
+        }
+        lines.splice(insertAt, 0, useStmt);
+        ta.value = lines.join("\n");
+        onMainCodeEdited();
+        if (window.innerWidth <= 900) {
+          $("workspace").setAttribute("data-mobile-pane", "editor");
+          document.querySelectorAll("[data-mpane]").forEach((b) => {
+            b.setAttribute("aria-pressed", String(b.getAttribute("data-mpane") === "editor"));
+          });
+        }
+        clearTimeout(state.checkTimer);
+        runCheckNow();
+        showToast(`Inserted ${useStmt}`, "ok");
+      }
+
+      function renderLibraries() {
+        const list = $("libsList");
+        const q = String($("libSearch").value || "").trim().toLowerCase();
+        const cat = String($("libCategory").value || "All");
+        const filtered = state.libraries.filter((lib) => {
+          if (cat !== "All" && lib.category !== cat) return false;
+          if (!q) return true;
+          const hay = [lib.name, lib.file, lib.category, lib.description, ...lib.capabilities, ...lib.exports].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+        list.replaceChildren();
+        if (!filtered.length) {
+          list.appendChild(el("li", { class: "explorer-note", text: "No matching libraries." }));
+        }
+        for (const lib of filtered) {
+          const libPath = `stdlib/${lib.file}`;
+          const capText = lib.capabilities.length
+            ? `requires: ${lib.capabilities.map((c) => (String(c).startsWith("allow ") ? c : "allow " + c)).join(", ")}`
+            : "";
+          const exportsText = lib.exports.length ? lib.exports.join(", ") : "";
+          const card = el(
+            "li",
+            { class: "lib-card" },
+            el(
+              "div",
+              { class: "lib-head" },
+              el("span", { class: "lib-name", text: lib.name, title: libPath }),
+              el("span", { class: "lib-cat", text: lib.category })
+            ),
+            lib.description ? el("div", { class: "lib-desc", text: lib.description }) : null,
+            capText ? el("div", { class: "lib-cap", text: capText }) : null,
+            exportsText ? el("div", { class: "lib-exports", text: exportsText, title: exportsText }) : null,
+            el(
+              "div",
+              { class: "lib-actions" },
+              el("button", {
+                type: "button",
+                class: "btn btn-sm",
+                text: "Insert use",
+                title: `Insert use "stdlib/${lib.file}" into the active editor`,
+                onclick: () => insertUseForLibrary(lib)
+              }),
+              el("button", {
+                type: "button",
+                class: "btn btn-sm",
+                text: "Open",
+                title: `Open ${libPath}`,
+                onclick: () => openFile(libPath)
+              })
+            )
+          );
+          list.appendChild(card);
+        }
+        const srcTag = state.libsLoadedLive ? "catalog" : "offline list";
+        $("libsNote").textContent = `${filtered.length} of ${state.libraries.length} libraries (${srcTag})`;
+      }
+
       /* ---- File Explorer ---- */
       function demoListDir(dir) {
         const d = normalizePath(dir);
@@ -2268,6 +2614,7 @@
         }
         state.currentDir = normalizePath(data.dir || target);
         $("dirInput").value = state.currentDir;
+        $("dirInput").title = state.currentDir;
         state.entries = Array.isArray(data.entries) ? data.entries : [];
         state.selectedEntry = null;
         renderFileList();
@@ -2387,6 +2734,7 @@
           $("mainCode").value = tab.content;
           $("defsCode").value = tab.defsContent;
           $("defsPathLabel").textContent = baseName(tab.defsPath);
+          $("defsPathLabel").title = tab.defsPath;
           $("mainCode").scrollTop = tab.scrollTop || 0;
           extractDefsSymbols();
           syncAllEditorViews();
@@ -3040,7 +3388,8 @@
       /* ---- Parallel Code Mirror ---- */
       function renderMirror(text, diagsByLine) {
         const list = $("mirrorList");
-        const frag = document.createDocumentFragment();
+        const inner = document.createElement("div");
+        inner.className = "mirror-inner";
         const lines = text.split("\n");
         for (let i = 0; i < lines.length; i++) {
           const ln = i + 1;
@@ -3073,9 +3422,9 @@
               );
             }
           }
-          frag.appendChild(row);
+          inner.appendChild(row);
         }
-        list.replaceChildren(frag);
+        list.replaceChildren(inner);
       }
 
       /* ---- Console Rendering with Clickable Line References ---- */
@@ -3734,6 +4083,13 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
           showToast(state.connected ? "Connected to Sutra Studio backend." : "Still offline — running in Demo mode.", state.connected ? "ok" : "err");
         });
 
+        // Sidebar Files | Libs tabs & Libraries filters
+        $("tabSideFiles").addEventListener("click", () => setSidebarTab("files"));
+        $("tabSideLibs").addEventListener("click", () => setSidebarTab("libs"));
+        $("btnRefreshLibs").addEventListener("click", () => loadLibraries());
+        $("libSearch").addEventListener("input", () => renderLibraries());
+        $("libCategory").addEventListener("change", () => renderLibraries());
+
         // Explorer
         $("btnNewFile").addEventListener("click", () => openNewDialog("file"));
         $("btnNewDir").addEventListener("click", () => openNewDialog("dir"));
@@ -3938,6 +4294,7 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
         appendTerminalLine("Integrated terminal ready. Safety gate is OFF by default — toggle 'Enable Terminal' above to run commands.", "term-entry-note");
 
         await loadDir(".");
+        loadLibraries();
         const firstSutra = state.entries.find((e) => e.type === "file" && e.name.endsWith(".sutra") && !e.name.endsWith(".defs.sutra"));
         if (firstSutra) {
           await openFile(joinPath(state.currentDir, firstSutra.name));

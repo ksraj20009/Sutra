@@ -1,8 +1,10 @@
-# Sutra Studio v6 — Native Pure-Sutra Backend Server
+# Sutra Studio v7 — Native Pure-Sutra Backend Server
 # Compiled to studio/sutra-studio (static x86-64 ELF64, binds 127.0.0.1:7420)
 # Endpoints:
 #   GET  /  (/index.html)
+#   GET  /favicon.ico
 #   GET  /api/files?dir=<path>[&scope=os]
+#   GET  /api/libraries
 #   POST /api/file/read
 #   POST /api/file/save
 #   POST /api/file/new
@@ -1669,6 +1671,88 @@ to handle_ai_ask:
     do set_json_ctype
     give back 0
 
+# 12. GET /api/libraries  (serves stdlib/catalog.json, or scans stdlib/*.sutra as fallback)
+to handle_libraries:
+    clear tmp_a
+    add ws_root to tmp_a
+    if size of ws_root is more than 1:
+        add "/" to tmp_a
+    add "stdlib" to tmp_a
+    if (is_dir_path of tmp_a) is 0:
+        clear tmp_a
+        add ws_root to tmp_a
+        if size of ws_root is more than 1:
+            add "/" to tmp_a
+        add "../stdlib" to tmp_a
+    clear tmp_b
+    add tmp_a to tmp_b
+    add "/catalog.json" to tmp_b
+    set resp_code to 200
+    set resp_is_file to 0
+    do set_json_ctype
+    if (file exists tmp_b) is 1 and (is_dir_path of tmp_b) is 0:
+        clear c_out
+        set got_cat to readfile tmp_b into c_out
+        if got_cat is more than 0:
+            set cn to size of c_out
+            set fi to json_skip_ws of c_out, 0
+            if fi is less than cn:
+                clear resp
+                if byte fi of c_out is 123:
+                    set has_ok to json_find_key_range of c_out, fi, cn, "ok"
+                    if has_ok is 1:
+                        add c_out to resp
+                    otherwise:
+                        add "{\"ok\":true," to resp
+                        set ci to fi plus 1
+                        while ci is less than cn:
+                            add letter byte ci of c_out to resp
+                            increase ci by 1
+                    give back 0
+                otherwise if byte fi of c_out is 91:
+                    add "{\"ok\":true,\"libraries\":" to resp
+                    add c_out to resp
+                    add "}" to resp
+                    give back 0
+    # Fallback: scan stdlib directory directly with pure-Sutra getdents64 syscall
+    clear resp
+    add "{\"ok\":true,\"source\":\"scan\",\"libraries\":[" to resp
+    clear list_buf
+    list files in tmp_a into list_buf
+    if status is at least 0:
+        set ln to size of list_buf
+        set i to 0
+        set emitted to 0
+        while i is less than ln:
+            clear entry_name
+            while i is less than ln and byte i of list_buf is not 10:
+                add letter byte i of list_buf to entry_name
+                increase i by 1
+            increase i by 1
+            if (str_ends of entry_name, ".sutra") is 1:
+                clear f_kind
+                set stem_len to (size of entry_name) minus 6
+                set si to 0
+                while si is less than stem_len:
+                    add letter byte si of entry_name to f_kind
+                    increase si by 1
+                if emitted is more than 0:
+                    add "," to resp
+                add "{\"name\":" to resp
+                do resp_json_quoted of f_kind
+                add ",\"file\":" to resp
+                do resp_json_quoted of entry_name
+                add ",\"category\":\"Core\",\"description\":\"Sutra standard library module\",\"capabilities\":[],\"exports\":[],\"example\":" to resp
+                clear full_entry
+                add "use \"stdlib/" to full_entry
+                add entry_name to full_entry
+                add letter 34 to full_entry
+                do resp_json_quoted of full_entry
+                add "}" to resp
+                increase emitted by 1
+    add "]}" to resp
+    give back 0
+
 # ---- Startup initialization ----
 current folder into ws_root
 clear tmp_a
@@ -1723,7 +1807,7 @@ while ai is less than ac:
             increase ai by 1
     increase ai by 1
 
-say "Sutra Studio v6 listening on http://127.0.0.1:7420"
+say "Sutra Studio v7 listening on http://127.0.0.1:7420"
 
 # ---- HTTP Server Loop (forked per connection, strictly bound to 127.0.0.1:7420) ----
 serve parallel on port STUDIO_PORT into req:
@@ -1744,9 +1828,11 @@ serve parallel on port STUDIO_PORT into req:
         clear resp_ctype
         add "image/svg+xml" to resp_ctype
         clear resp
-        add "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='#0c121e'/><path d='M9 21L16 7l7 14-7 4-7-4z' fill='none' stroke='#f59e0b' stroke-width='2.4' stroke-linejoin='round'/><circle cx='16' cy='16' r='2.5' fill='#38bdf8'/></svg>" to resp
+        add "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='2' fill='#111111'/><path d='M10 9l-5 7 5 7M22 9l5 7-5 7M13 13c2 2 4 4 6 6M19 13c-2 2-4 4-6 6' fill='none' stroke='#ffffff' stroke-width='2.2' stroke-linecap='square' stroke-linejoin='miter'/></svg>" to resp
     otherwise when mth is "GET" and url_path is "/api/files":
         do handle_files
+    otherwise when mth is "GET" and url_path is "/api/libraries":
+        do handle_libraries
     otherwise when mth is "POST" and url_path is "/api/file/read":
         do handle_file_read
     otherwise when mth is "POST" and url_path is "/api/file/save":

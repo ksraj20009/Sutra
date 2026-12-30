@@ -1,6 +1,6 @@
-# Sutra v6 Unified Kāraka-IR (K-IR)
+# Sutra v7 Unified Kāraka-IR (K-IR)
 
-Every Sutra program passes through the single 5-stage Pāṇinian pipeline inside [`src/sutra.sutra`](../src/sutra.sutra):
+Every Sutra program passes through the single 5-stage Pāṇinian pipeline inside [`src/sutra.sutra`](../src/sutra.sutra) (`Sutra v7.0.0`, **345,042 bytes** static Linux x86-64 ELF64, `needs_library == 0`):
 
 1. **Padaccheda (Split)** — Tokenizes plain-English source into exact words, numbers, decimals, strings, layout indents, and line/column spans (`col` tracked alongside `line_no`, `begin`, `span`); loads `use` and `use defs` imports via `sys_openat`/`sys_read` with cycle protection.
 2. **Anvaya (Understand)** — Parses declarations, conversational aliases (`make`/`when`/`repeat`/`ask user`), `define`/`keep` bindings, expressions (rejecting unbracketed mixed precedence with `E006`), and domain blocks into the unified **Kāraka Frame** table (`kir_*`).
@@ -8,7 +8,7 @@ Every Sutra program passes through the single 5-stage Pāṇinian pipeline insid
 4. **Anuvāda (Translate)** — Emits the selected target (`out_target = 0..10`) from the same compiler pipeline:
    - **Verified Core:**
      - `target elf` (`0`, default): standalone static Linux x86-64 ELF64 binary (zero libc, zero section headers).
-     - `target ir` (`1`): human-readable Kāraka-IR frame dump.
+     - `target ir` (`1`): human-readable Kāraka-IR frame dump (`# Sutra v7 Unified Karaka-IR (K-IR) Dump`).
      - `target qasm` (`3`): OpenQASM 3.0 quantum circuit.
      - `target html` (`4`): single-file offline reactive HTML/CSS/JS application.
      - `target sql` (`5`): standard SQL DDL/DML (`CREATE TABLE`, `INSERT INTO`, `DELETE FROM`, `SELECT ... WHERE ...`).
@@ -19,7 +19,7 @@ Every Sutra program passes through the single 5-stage Pāṇinian pipeline insid
      - `target arm64` (`7`): standalone static Linux AArch64 ELF64 (`EM_AARCH64=183`, `svc #0` syscalls `64`/`93`; literal output only).
      - `target cuda` (`8`): CUDA C++ GPU kernels (`sutra_relu`, `sutra_sigmoid`, `sutra_matmul`).
      - `target wgsl` (`9`): WebGPU WGSL compute shaders (`sutra_relu`, `sutra_sigmoid`).
-5. **Prayoga (Execute)** — Runs natively on Linux x86-64 with zero external runtime dependencies: direct Linux syscalls (`getdents64`, `mkdirat`, `unlinkat`, `renameat`, `faccessat`, `getcwd`, `chdir`), prologue `argc`/`argv`/`envp` capture, `sys_mmap` dynamic heap & hash map, SSE2 floats/tensors/quantum state-vector simulation with projective collapse, `clock_nanosleep` monotonic real-time loops, persistent `.sdb` tables, concurrent forking HTTP sockets with `Content-Length`-looping `rt_http_read`, raw TCP `fetch`, and System V AMD64 `.bin`/ELF64 `.so` FFI.
+5. **Prayoga (Execute)** — Runs natively on Linux x86-64 with zero external runtime dependencies: direct Linux syscalls (`getdents64` incl. built-in `--libs` under least-privilege `allow folder "stdlib"`, `mkdirat`, `unlinkat`, `renameat`, `faccessat`, `getcwd`, `chdir`), prologue `argc`/`argv`/`envp` capture, `sys_mmap` dynamic heap & hash map, SSE2 floats/tensors/quantum state-vector simulation with projective collapse, `clock_nanosleep` monotonic real-time loops, persistent `.sdb` tables, concurrent forking HTTP sockets with `Content-Length`-looping `rt_http_read`, raw TCP `fetch`, and System V AMD64 `.bin`/ELF64 `.so` FFI.
 
 ## Kāraka Frame Schema
 
@@ -61,10 +61,11 @@ General grants (`allow file "x"`, `allow folder "d"`, `allow env`, `allow os`, `
 
 - Dynamic (non-literal) OS/file paths require `allow os` (with no `deny os`).
 - Literal paths check `deny file` / `deny folder` first, reject `..` directory escapes, then match exact/prefix grants or `allow os`.
+- The compiler itself declares least-privilege `allow folder "stdlib"` to power `--libs`.
 - Any privileged operation without a matching grant (or blocked by `deny`) fails statically with `E007` (`BLOCKED:`).
 
 Inside `realtime every N ms for M cycles:`, non-deterministic operations (`while`, `run`, `ask`, `write`, `save`, `load`, `serve`, `fetch`, `insert`, `ffi`, `call_addr`, `map_exec`) are statically rejected with `BLOCKED: non-deterministic operation forbidden inside realtime loop`.
 
 ## Multi-Error Diagnostics & Compiler Buffers
 
-See [`grammar_ebnf.md`](./grammar_ebnf.md#11-diagnostic-error-codes-e001e009) for the complete `E001`–`E009` table and JSON output format. Key v6 static buffer capacities in `src/sutra.sutra`: `source` 800 KB, `code` 1.2 MB, `outbuf` 500 KB, `use_scratch` 200 KB, token arrays (`kind`/`begin`/`span`/`value`/`col`/`after_point`) 120k entries, `lines` 20k, `labels`/`fixes` 60k, `strs` 10k, `g`/`f`/`v` 1.2k, `p` 4k, `def` 400, diagnostics 64.
+See [`grammar_ebnf.md`](./grammar_ebnf.md#11-diagnostic-error-codes-e001e009) for the complete `E001`–`E009` table and JSON output format. Static buffer capacities in `src/sutra.sutra`: `source` 800 KB, `code` 1.2 MB, `outbuf` 500 KB, `use_scratch` 200 KB, token arrays (`kind`/`begin`/`span`/`value`/`col`/`after_point`) 120k entries, `lines` 20k, `labels`/`fixes` 60k, `strs` 10k, `g`/`f`/`v` 1.2k, `p` 4k, `def` 400, diagnostics 64.

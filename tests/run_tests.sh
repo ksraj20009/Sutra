@@ -732,7 +732,7 @@ KV_OUT="$(cd "$ROOT/apps" && "$SUTRA" < 09_json_kv_cli.sutra > "$TMP/a09" && chm
 echo ""
 echo "=== 20. Sutra v6 Core, Diagnostics, Defs, Aliases, OS Syscalls & CLI ==="
 VER_OUT="$("$SUTRA" --version 2>&1 || true)"
-[ "$VER_OUT" = "Sutra v6.0.0" ] && pass "v6 --version prints Sutra v6.0.0" || { echo "  got: [$VER_OUT]"; fail "v6 --version prints Sutra v6.0.0"; }
+[ "$VER_OUT" = "Sutra v7.0.0" ] && pass "v7 --version prints Sutra v7.0.0" || { echo "  got: [$VER_OUT]"; fail "v7 --version prints Sutra v7.0.0"; }
 HELP_RC=0
 HELP_OUT="$("$SUTRA" --help 2>&1)" || HELP_RC=$?
 [ "$HELP_RC" -eq 0 ] && [[ "$HELP_OUT" == *"Usage:"* && "$HELP_OUT" == *"--check-json"* ]] && pass "v6 --help prints usage and flags" || { echo "  rc=$HELP_RC out=$HELP_OUT"; fail "v6 --help prints usage and flags"; }
@@ -1224,6 +1224,37 @@ record(
 st_404, _, _ = req("GET", "/api/does-not-exist")
 record("studio unknown route returns 404", st_404 == 404, f"st={st_404}")
 
+# Section 22 live Studio v7 checks (written to file to report under Section 22)
+s22 = []
+st_libs, libs_hdrs, libs_body = req("GET", "/api/libraries")
+libs_j = json.loads(libs_body) if libs_body.startswith("{") else {}
+lib_names = {x.get("name") for x in libs_j.get("libraries", []) if isinstance(x, dict)}
+s22.append((
+    "v7 studio GET /api/libraries returns ok:true with 16 libs",
+    st_libs == 200 and libs_j.get("ok") is True and len(libs_j.get("libraries", [])) == 16 and {"stats", "web", "ai", "quantum"}.issubset(lib_names),
+    f"st={st_libs} ok={libs_j.get('ok')} count={len(libs_j.get('libraries', []))}",
+))
+st_rd_lib, _, rd_lib_body = req("POST", "/api/file/read", {"path": "stdlib/stats.sutra"})
+rd_lib_j = json.loads(rd_lib_body) if rd_lib_body.startswith("{") else {}
+s22.append((
+    "v7 studio POST /api/file/read opens stdlib/stats.sutra",
+    st_rd_lib == 200 and rd_lib_j.get("ok") is True and "to decimal arr_mean" in rd_lib_j.get("content", ""),
+    f"st={st_rd_lib} ok={rd_lib_j.get('ok')}",
+))
+st_fav, fav_hdrs, fav_body = req("GET", "/favicon.ico")
+fav_ct = fav_hdrs.get("Content-Type", fav_hdrs.get("content-type", ""))
+s22.append((
+    "v7 studio GET /favicon.ico returns 200 image/svg+xml",
+    st_fav == 200 and "image/svg+xml" in fav_ct and "<svg" in fav_body,
+    f"st={st_fav} ct={fav_ct}",
+))
+with open(os.path.join(tmp, "s22_studio.txt"), "w", encoding="utf-8") as sf:
+    for name, ok, detail in s22:
+        if ok:
+            sf.write(f"PASS: {name}\n")
+        else:
+            sf.write(f"  detail: {detail}\nFAIL: {name}\n")
+
 for name, ok, detail in results:
     if ok:
         print(f"PASS: {name}")
@@ -1249,6 +1280,259 @@ PY
     wait "$STUDIO_PID" 2>/dev/null || true
     STUDIO_PID=""
 fi
+
+echo ""
+echo "=== 22. Sutra v7 (--libs, 16 Stdlib Libraries, catalog.json, /api/libraries, Site & Branding Assets) ==="
+# ./sutra --libs (from repo root) matches all 16 stdlib/*.sutra files
+LIBS_RC=0
+LIBS_OUT="$(cd "$ROOT" && "$SUTRA" --libs 2>&1)" || LIBS_RC=$?
+python3 - "$ROOT" "$LIBS_RC" "$LIBS_OUT" << 'PY' && pass "v7 ./sutra --libs lists all 16 sorted stdlib/*.sutra files" || { echo "  rc=$LIBS_RC out=$LIBS_OUT"; fail "v7 ./sutra --libs lists all 16 sorted stdlib/*.sutra files"; }
+import os, sys
+root, rc, out = sys.argv[1], int(sys.argv[2]), sys.argv[3].strip().splitlines()
+expected = sorted(f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra"))
+assert rc == 0, rc
+assert len(expected) == 16, expected
+assert out == expected, (out, expected)
+PY
+
+# ./sutra --libs from /tmp (no stdlib/) fails cleanly with exit 1 and stderr
+LIBS_MISS_RC=0
+LIBS_MISS_ERR="$(cd /tmp && "$SUTRA" --libs 2>&1 >/dev/null)" || LIBS_MISS_RC=$?
+[ "$LIBS_MISS_RC" -eq 1 ] && [ -n "$LIBS_MISS_ERR" ] && pass "v7 ./sutra --libs exits 1 with stderr outside repo" || { echo "  rc=$LIBS_MISS_RC err=[$LIBS_MISS_ERR]"; fail "v7 ./sutra --libs exits 1 with stderr outside repo"; }
+
+# ./sutractl libs returns 16 libs
+SLIBS_RC=0
+SLIBS_OUT="$(cd "$ROOT" && "$ROOT/sutractl" libs 2>&1)" || SLIBS_RC=$?
+python3 - "$ROOT" "$SLIBS_RC" "$SLIBS_OUT" << 'PY' && pass "v7 ./sutractl libs returns 16 stdlib files" || { echo "  rc=$SLIBS_RC out=$SLIBS_OUT"; fail "v7 ./sutractl libs returns 16 stdlib files"; }
+import os, sys
+root, rc, out = sys.argv[1], int(sys.argv[2]), sys.argv[3].strip().splitlines()
+expected = sorted(f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra"))
+assert rc == 0, rc
+assert len(out) == 16 and sorted(out) == expected, (out, expected)
+PY
+
+# stdlib/catalog.json validates and matches all 16 stdlib/*.sutra files
+python3 - "$ROOT" << 'PY' && pass "v7 stdlib/catalog.json valid with 16 entries matching stdlib/*.sutra" || fail "v7 stdlib/catalog.json valid with 16 entries matching stdlib/*.sutra"
+import json, os, sys
+root = sys.argv[1]
+cat = json.load(open(os.path.join(root, "stdlib", "catalog.json"), "r", encoding="utf-8"))
+assert cat.get("ok") is True and cat.get("version") == "7.0.0", cat
+libs = cat.get("libraries", [])
+assert len(libs) == 16, len(libs)
+disk = {f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra")}
+cat_files = {e["file"] for e in libs}
+assert cat_files == disk, (cat_files ^ disk)
+for e in libs:
+    for k in ("name", "file", "category", "description", "example"):
+        assert isinstance(e.get(k), str) and len(e[k]) > 0, (e, k)
+    assert isinstance(e.get("capabilities"), list), e
+    assert isinstance(e.get("exports"), list) and len(e["exports"]) > 0, e
+PY
+
+# Combined harness exercising all 10 new v7 stdlib libraries
+cat > "$TMP/v7_all_10_libs.sutra" << EOF
+allow screen
+allow ai
+allow quantum
+allow hw
+allow program "date"
+use "$ROOT/stdlib/stats.sutra"
+use "$ROOT/stdlib/data_structures.sutra"
+use "$ROOT/stdlib/test.sutra"
+use "$ROOT/stdlib/hash.sutra"
+use "$ROOT/stdlib/time.sutra"
+use "$ROOT/stdlib/ai.sutra"
+use "$ROOT/stdlib/quantum.sutra"
+use "$ROOT/stdlib/hardware.sutra"
+use "$ROOT/stdlib/db.sutra"
+use "$ROOT/stdlib/web.sutra"
+
+do test_begin
+
+# 1. stats.sutra
+shared decimals t_xs size 4
+set item 0 of t_xs to 10.0
+set item 1 of t_xs to 20.0
+set item 2 of t_xs to 30.0
+set item 3 of t_xs to 40.0
+do assert_near of (arr_sum of t_xs, 4), 100.0, 0.001, "stats sum"
+do assert_near of (arr_mean of t_xs, 4), 25.0, 0.001, "stats mean"
+do assert_near of (arr_var of t_xs, 4), 125.0, 0.001, "stats var"
+do assert_near of (arr_min of t_xs, 4), 10.0, 0.001, "stats min"
+do assert_near of (arr_max of t_xs, 4), 40.0, 0.001, "stats max"
+do assert_near of (arr_range of t_xs, 4), 30.0, 0.001, "stats range"
+
+# 2. data_structures.sutra
+do stk_init
+do stk_push of 10
+do stk_push of 20
+set sv to stk_size
+do assert_eq of sv, 2, "stk size 2"
+set sv to stk_pop
+do assert_eq of sv, 20, "stk pop 20"
+set sv to stk_pop
+do assert_eq of sv, 10, "stk pop 10"
+set sv to stk_size
+do assert_eq of sv, 0, "stk size 0"
+do q_init
+do q_push of 5
+do q_push of 9
+set qv to q_size
+do assert_eq of qv, 2, "q size 2"
+set qv to q_pop
+do assert_eq of qv, 5, "q pop 5"
+set qv to q_pop
+do assert_eq of qv, 9, "q pop 9"
+set qv to q_size
+do assert_eq of qv, 0, "q size 0"
+shared list t_arr size 4
+set item 0 of t_arr to 30
+set item 1 of t_arr to 10
+set item 2 of t_arr to 40
+set item 3 of t_arr to 20
+do sort_ints of t_arr, 4
+do assert_eq of (item 0 of t_arr), 10, "sort first"
+do assert_eq of (item 3 of t_arr), 40, "sort last"
+do assert_eq of (lin_search of t_arr, 4, 30), 2, "lin search"
+do assert_eq of (bin_search of t_arr, 4, 30), 2, "bin search"
+
+# 3. hash.sutra (non-cryptographic)
+do assert_eq of (checksum_sum of "ABC"), 198, "checksum ABC"
+set h1 to fnv1a_64 of "sutra"
+set h2 to fnv1a_64 of "sutra"
+set h3 to fnv1a_64 of "Sutra"
+do assert_eq of h1, h2, "fnv1a deterministic"
+set hdiff to 0
+if h1 is not h3:
+    set hdiff to 1
+do assert_true of hdiff, "fnv1a sensitive"
+set d1 to djb2_hash of "sutra"
+set d2 to djb2_hash of "sutra"
+set d3 to djb2_hash of "Sutra"
+do assert_eq of d1, d2, "djb2 deterministic"
+set ddiff to 0
+if d1 is not d3:
+    set ddiff to 1
+do assert_true of ddiff, "djb2 sensitive"
+
+# 4. time.sutra
+do assert_eq of (time_parse_ms of "12345"), 12345, "time parse"
+set tnow to time_now_ms
+set t_ok to 0
+if tnow is more than 1000000000000:
+    set t_ok to 1
+do assert_true of t_ok, "time_now_ms epoch"
+do timer_start
+set tel to timer_elapsed_ms
+set tel_ok to 0
+if tel is at least 0:
+    set tel_ok to 1
+do assert_true of tel_ok, "timer_elapsed_ms >= 0"
+
+# 5. ai.sutra
+shared decimals t_va size 2
+shared decimals t_vb size 2
+set item 0 of t_va to 1.0
+set item 1 of t_va to 2.0
+set item 0 of t_vb to 4.0
+set item 1 of t_vb to 6.0
+do assert_near of (clip_dec of 1.5, 0.0, 1.0), 1.0, 0.001, "ai clip_dec"
+do assert_near of (mse_loss of 3.0, 1.0), 4.0, 0.001, "ai mse_loss"
+do assert_near of (l2_dist_sq of t_va, t_vb, 2), 25.0, 0.001, "ai l2_dist_sq"
+do assert_near of (linear_step of 2.0, 3.0, 1.0), 7.0, 0.001, "ai linear_step"
+do assert_near of (ai_dot of t_va, t_vb), 16.0, 0.001, "ai dot"
+do assert_near of (ai_cosine of t_va, t_va), 1.0, 0.001, "ai cosine"
+do assert_near of (ai_relu of -2.5), 0.0, 0.001, "ai relu"
+do assert_near of (ai_sigmoid of 0.0), 0.5, 0.001, "ai sigmoid"
+
+# 6. quantum.sutra
+shared decimals t_qp size 4
+set item 0 of t_qp to 0.5
+set item 1 of t_qp to 0.0
+set item 2 of t_qp to 0.0
+set item 3 of t_qp to 0.5
+do assert_eq of (q_is_close of 0.5, 0.5001, 0.001), 1, "q_is_close"
+do assert_eq of (q_bell_valid of 0.5, 0.0, 0.0, 0.5, 0.001), 1, "q_bell_valid true"
+do assert_eq of (q_bell_valid of 1.0, 0.0, 0.0, 0.0, 0.001), 0, "q_bell_valid false"
+do assert_eq of (q_norm_ok of t_qp, 4, 0.001), 1, "q_norm_ok"
+
+# 7. hardware.sutra
+do assert_near of (pid_step of 10.0, 8.0, 2.0, 1.0, 0.5, 2.0), 15.0, 0.001, "hw pid_step"
+do assert_near of (slew_limit of 0.0, 10.0, 3.0), 3.0, 0.001, "hw slew_limit"
+do assert_near of (deadband of 0.05, 0.1), 0.0, 0.001, "hw deadband"
+do assert_near of (pwm_clamp of 1.4, -1.0, 1.0), 1.0, 0.001, "hw pwm_clamp"
+do assert_eq of (bit_is_set of 10, 3), 1, "hw bit set"
+do assert_eq of (bit_is_set of 10, 2), 0, "hw bit clear"
+
+# 8. db.sutra
+do csv_escape_into of "a,\"b\""
+show "csv_esc={csv_buf}"
+do csv_row_int_str_int of 7, "hello, world", 99
+show "csv_row={csv_buf}"
+
+# 9. web.sutra
+do html_tag_into of "p", "a < b & \"c\""
+show "html_tag={web_buf}"
+do json_pair_str of "msg", "hi \"sutra\""
+show "json_str={web_buf}"
+do json_pair_int of "code", 200
+show "json_int={web_buf}"
+do url_encode_into of "hello world/a=1&b~2"
+show "url_enc={web_buf}"
+
+set fails to test_report
+show "FAILS={fails}"
+EOF
+V7_LIB_JSON="$("$SUTRA" --check-json "$TMP/v7_all_10_libs.sutra" 2>/dev/null || true)"
+python3 - "$V7_LIB_JSON" << 'PY' && pass "v7 all 10 new stdlib libs --check-json ok:true" || { echo "  json: $V7_LIB_JSON"; fail "v7 all 10 new stdlib libs --check-json ok:true"; }
+import json, sys
+obj = json.loads(sys.argv[1])
+assert obj == {"ok": True, "errors": []}, obj
+PY
+(cd "$TMP" && "$SUTRA" < v7_all_10_libs.sutra > v7_all_10_libs && chmod +x v7_all_10_libs && V7_LIB_OUT="$(./v7_all_10_libs)" && [[ "$V7_LIB_OUT" == *'csv_esc="a,""b"""'* && "$V7_LIB_OUT" == *'csv_row=7,"hello, world",99'* && "$V7_LIB_OUT" == *'html_tag=<p>a &lt; b &amp; &quot;c&quot;</p>'* && "$V7_LIB_OUT" == *'json_str="msg":"hi \"sutra\""'* && "$V7_LIB_OUT" == *'json_int="code":200'* && "$V7_LIB_OUT" == *'url_enc=hello%20world%2Fa%3D1%26b~2'* && "$V7_LIB_OUT" == *"0 failed"* && "$V7_LIB_OUT" == *"FAILS=0"* ]]) && pass "v7 all 10 new stdlib libs native execution (stats/ds/test/hash/time/ai/q/hw/db/web)" || { echo "  got: ${V7_LIB_OUT:-<error>}"; fail "v7 all 10 new stdlib libs native execution"; }
+
+# Emit Section 22 live Studio checks (collected while sutra-studio was running)
+if [ -s "$TMP/s22_studio.txt" ]; then
+    while IFS= read -r line; do
+        echo "$line"
+        case "$line" in
+            "PASS: "*) PASS=$((PASS + 1)) ;;
+            "FAIL: "*) FAIL=$((FAIL + 1)) ;;
+        esac
+    done < "$TMP/s22_studio.txt"
+else
+    fail "v7 studio GET /api/libraries returns ok:true with 16 libs"
+    fail "v7 studio POST /api/file/read opens stdlib/stats.sutra"
+    fail "v7 studio GET /favicon.ico returns 200 image/svg+xml"
+fi
+
+# site/index.html JS syntax validation via Node.js
+python3 - "$ROOT/site/index.html" "$TMP/site_ui.js" << 'PY' && node -e 'const fs=require("fs"); new Function(fs.readFileSync(process.argv[1],"utf8"));' "$TMP/site_ui.js" && pass "v7 site/index.html JS syntax validated via Node.js" || fail "v7 site/index.html JS syntax validated via Node.js"
+import re, sys
+html = open(sys.argv[1], "r", encoding="utf-8").read()
+blocks = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+assert len(blocks) == 1, f"expected 1 script block, got {len(blocks)}"
+open(sys.argv[2], "w", encoding="utf-8").write(blocks[0])
+PY
+
+# Official branding assets exist and are non-empty
+[ -s "$ROOT/site/sutra_logo.png" ] && [ -s "$ROOT/site/sutra_icon.png" ] && [ -s "$ROOT/assets/sutra_logo.png" ] && [ -s "$ROOT/assets/sutra_icon.png" ] && pass "v7 branding PNG assets present and non-empty (site/ & assets/)" || fail "v7 branding PNG assets present and non-empty (site/ & assets/)"
+
+# Zero external CDN resource URLs in site/index.html and studio/ui/index.html
+python3 - "$ROOT/site/index.html" "$ROOT/studio/ui/index.html" << 'PY' && pass "v7 zero external CDN URLs in site/index.html and studio/ui/index.html" || fail "v7 zero external CDN URLs in site/index.html and studio/ui/index.html"
+import re, sys
+pats = (
+    r"<script[^>]+src=[\"']([^\"']+)",
+    r"<link[^>]+href=[\"']([^\"']+)",
+    r"<img[^>]+src=[\"']([^\"']+)",
+    r"@import\s+url\(([^)]+)\)",
+)
+for path in sys.argv[1:]:
+    txt = open(path, "r", encoding="utf-8").read()
+    for pat in pats:
+        for m in re.findall(pat, txt, re.I):
+            assert not m.strip().strip("'\"").startswith(("http://", "https://", "//")), (path, m)
+PY
 
 echo ""
 echo "======================================"

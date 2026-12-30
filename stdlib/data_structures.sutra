@@ -1,0 +1,104 @@
+# Sutra v7 Standard Library — Data Structures, Search & Sort (pure Sutra)
+# No special capabilities required.
+#
+# Fixed-capacity integer stack (1024) and ring-buffer queue (1024),
+# plus linear search, binary search, and in-place insertion sort.
+#
+# Exports:
+#   stk_init, stk_push(v), stk_pop, stk_size
+#   q_init, q_push(v), q_pop, q_size
+#   lin_search(list arr, n, target_v) -> index or -1
+#   bin_search(list arr, n, target_v) -> index or -1 (requires sorted arr)
+#   sort_ints(list arr, n)            -> sorts in-place ascending, returns n
+
+shared list stk_data size 1024
+shared stk_top
+
+shared list q_data size 1024
+shared q_head
+shared q_tail
+shared q_len
+
+to stk_init:
+    set stk_top to 0
+    give back 0
+
+to stk_push with v:
+    if stk_top is at least 1024:
+        give back -1
+    set item stk_top of stk_data to v
+    increase stk_top by 1
+    give back stk_top
+
+to stk_pop:
+    if stk_top is at most 0:
+        give back 0
+    decrease stk_top by 1
+    give back item stk_top of stk_data
+
+to stk_size:
+    give back stk_top
+
+to q_init:
+    set q_head to 0
+    set q_tail to 0
+    set q_len to 0
+    give back 0
+
+to q_push with v:
+    if q_len is at least 1024:
+        give back -1
+    set item q_tail of q_data to v
+    set q_tail to (q_tail plus 1) remainder 1024
+    increase q_len by 1
+    give back q_len
+
+to q_pop:
+    if q_len is at most 0:
+        give back 0
+    set v to item q_head of q_data
+    set q_head to (q_head plus 1) remainder 1024
+    decrease q_len by 1
+    give back v
+
+to q_size:
+    give back q_len
+
+to lin_search with list arr, n, target_v:
+    set i to 0
+    while i is less than n:
+        if (item i of arr) is target_v:
+            give back i
+        increase i by 1
+    give back -1
+
+to bin_search with list arr, n, target_v:
+    set lo to 0
+    set hi to n minus 1
+    while lo is at most hi:
+        set mid to lo plus ((hi minus lo) divided by 2)
+        set mv to item mid of arr
+        if mv is target_v:
+            give back mid
+        if mv is less than target_v:
+            set lo to mid plus 1
+        otherwise:
+            set hi to mid minus 1
+    give back -1
+
+to sort_ints with list arr, n:
+    set i to 1
+    while i is less than n:
+        set cur to item i of arr
+        set j to i minus 1
+        set scanning to 1
+        while j is at least 0 and scanning is 1:
+            set prev_v to item j of arr
+            if prev_v is more than cur:
+                set item (j plus 1) of arr to prev_v
+                decrease j by 1
+            otherwise:
+                set scanning to 0
+        set item (j plus 1) of arr to cur
+        increase i by 1
+    give back n

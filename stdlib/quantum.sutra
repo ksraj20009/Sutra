@@ -1,0 +1,43 @@
+# Sutra v7 Standard Library — Quantum Verification Helpers (pure Sutra)
+#
+# Recommended pairing capability in the importing program:
+#   - `allow quantum` (required when used alongside static `quantum` blocks,
+#     `qprob`, `qprob1`, and `qmeas`).
+#
+# Note: This module intentionally omits top-level `allow quantum` so the caller
+# controls sandbox permissions explicitly.
+#
+# Exports:
+#   q_is_close(decimal a, decimal b, decimal tol) -> 1 if |a - b| <= tol else 0
+#   q_bell_valid(p00, p01, p10, p11, tol)         -> 1 if Bell state probs valid
+#   q_norm_ok(decimals probs, n, decimal tol)     -> 1 if sum(probs) ~= 1.0
+
+to q_is_close with decimal a, decimal b, decimal tol:
+    set diff to a minus b
+    if diff is less than 0.0:
+        set diff to 0.0 minus diff
+    if diff is at most tol:
+        give back 1
+    give back 0
+
+to q_bell_valid with decimal p00, decimal p01, decimal p10, decimal p11, decimal tol:
+    set ok00 to q_is_close of p00, 0.5, tol
+    set ok01 to q_is_close of p01, 0.0, tol
+    set ok10 to q_is_close of p10, 0.0, tol
+    set ok11 to q_is_close of p11, 0.5, tol
+    set total to ((p00 plus p01) plus p10) plus p11
+    set oknorm to q_is_close of total, 1.0, tol
+    if ok00 is 1 and ok01 is 1 and ok10 is 1 and ok11 is 1 and oknorm is 1:
+        give back 1
+    give back 0
+
+to q_norm_ok with decimals probs, n, decimal tol:
+    set total to 0.0
+    set i to 0
+    while i is less than n:
+        set pv to item i of probs
+        if pv is less than (0.0 minus tol):
+            give back 0
+        set total to total plus pv
+        increase i by 1
+    give back q_is_close of total, 1.0, tol

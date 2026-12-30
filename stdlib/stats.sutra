@@ -1,0 +1,69 @@
+# Sutra v7 Standard Library — Descriptive Statistics (pure Sutra, SSE2 decimals)
+# No special capabilities required.
+#
+# Exports:
+#   arr_sum(decimals xs, n)   -> decimal sum
+#   arr_mean(decimals xs, n)  -> decimal mean (0.0 when n <= 0)
+#   arr_var(decimals xs, n)   -> decimal population variance (0.0 when n <= 0)
+#   arr_min(decimals xs, n)   -> decimal minimum (0.0 when n <= 0)
+#   arr_max(decimals xs, n)   -> decimal maximum (0.0 when n <= 0)
+#   arr_range(decimals xs, n) -> decimal max - min (0.0 when n <= 0)
+
+to decimal arr_sum with decimals xs, n:
+    set acc to 0.0
+    set i to 0
+    while i is less than n:
+        set acc to acc plus (item i of xs)
+        increase i by 1
+    give back acc
+
+to decimal arr_mean with decimals xs, n:
+    if n is at most 0:
+        give back 0.0
+    set total to arr_sum of xs, n
+    set cnt to n plus 0.0
+    give back total divided by cnt
+
+to decimal arr_var with decimals xs, n:
+    if n is at most 0:
+        give back 0.0
+    set mu to arr_mean of xs, n
+    set acc to 0.0
+    set i to 0
+    while i is less than n:
+        set diff to (item i of xs) minus mu
+        set acc to acc plus (diff times diff)
+        increase i by 1
+    set cnt to n plus 0.0
+    give back acc divided by cnt
+
+to decimal arr_min with decimals xs, n:
+    if n is at most 0:
+        give back 0.0
+    set best to item 0 of xs
+    set i to 1
+    while i is less than n:
+        set v to item i of xs
+        if v is less than best:
+            set best to v
+        increase i by 1
+    give back best
+
+to decimal arr_max with decimals xs, n:
+    if n is at most 0:
+        give back 0.0
+    set best to item 0 of xs
+    set i to 1
+    while i is less than n:
+        set v to item i of xs
+        if v is more than best:
+            set best to v
+        increase i by 1
+    give back best
+
+to decimal arr_range with decimals xs, n:
+    if n is at most 0:
+        give back 0.0
+    set lo to arr_min of xs, n
+    set hi to arr_max of xs, n
+    give back hi minus lo

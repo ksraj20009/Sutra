@@ -1,4 +1,4 @@
-VERSION ?= v6.0.0
+VERSION ?= v7.0.0
 DIST_NAME := sutra-$(VERSION)-linux-x86_64
 STAGE_DIR := dist/$(DIST_NAME)
 
@@ -22,7 +22,7 @@ dist:
 	cp sutra sutractl README.md LICENSE $(STAGE_DIR)/
 	cp studio/sutra-studio studio/desktop_launcher.py $(STAGE_DIR)/studio/
 	cp studio/ui/index.html $(STAGE_DIR)/studio/ui/
-	cp -R stdlib examples apps experimental docs install $(STAGE_DIR)/
+	cp -R stdlib examples apps experimental docs install assets $(STAGE_DIR)/
 	find $(STAGE_DIR) \( -name '__pycache__' -o -name '*.pyc' \) -exec rm -rf {} +
 	chmod +x $(STAGE_DIR)/sutra $(STAGE_DIR)/sutractl $(STAGE_DIR)/studio/sutra-studio $(STAGE_DIR)/studio/desktop_launcher.py
 	chmod +x $(STAGE_DIR)/install/linux/install.sh $(STAGE_DIR)/install/macos/install_macos.sh

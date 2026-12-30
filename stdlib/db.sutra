@@ -1,0 +1,72 @@
+# Sutra v7 Standard Library — CSV Formatting Helpers (pure Sutra)
+# No special capabilities required (add `allow db` / `allow file` / `allow os`
+# when persisting CSV output or working with `.sdb` tables).
+#
+# Shared output buffer:
+#   `csv_buf` : populated by `csv_escape_into` and `csv_row_int_str_int`
+#
+# Exports:
+#   csv_escape_into(text s)           -> RFC-4180 escaped field in `csv_buf`
+#   csv_row_int_str_int(a, text s, b) -> "a,<escaped>,b" in `csv_buf`
+
+shared text csv_buf size 1024
+shared text csv_field_tmp size 512
+
+to csv_append_int with v:
+    if v is 0:
+        add letter 48 to csv_buf
+        give back 0
+    set x to v
+    if x is less than 0:
+        add letter 45 to csv_buf
+        set x to 0 minus x
+    set div_v to 1
+    while (x divided by div_v) is at least 10:
+        set div_v to div_v times 10
+    while div_v is more than 0:
+        set dig to (x divided by div_v) remainder 10
+        add letter (dig plus 48) to csv_buf
+        set div_v to div_v divided by 10
+    give back 0
+
+to csv_escape_into with text s:
+    clear csv_buf
+    set n to size of s
+    set need_q to 0
+    set i to 0
+    while i is less than n:
+        set ch to byte i of s
+        if ch is 44 or ch is 34 or ch is 10 or ch is 13:
+            set need_q to 1
+        increase i by 1
+    if need_q is 1:
+        add letter 34 to csv_buf
+    set j to 0
+    while j is less than n:
+        set ch to byte j of s
+        if ch is 34:
+            add letter 34 to csv_buf
+        add letter ch to csv_buf
+        increase j by 1
+    if need_q is 1:
+        add letter 34 to csv_buf
+    give back size of csv_buf
+
+to csv_row_int_str_int with a, text label, b:
+    # Escape label into csv_field_tmp first via csv_escape_into
+    set flen to csv_escape_into of label
+    clear csv_field_tmp
+    set k to 0
+    while k is less than flen:
+        add letter (byte k of csv_buf) to csv_field_tmp
+        increase k by 1
+    clear csv_buf
+    do csv_append_int of a
+    add letter 44 to csv_buf
+    set m to 0
+    while m is less than flen:
+        add letter (byte m of csv_field_tmp) to csv_buf
+        increase m by 1
+    add letter 44 to csv_buf
+    do csv_append_int of b
+    give back size of csv_buf

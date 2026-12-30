@@ -4,6 +4,7 @@
 #   4 anuvada: translate    5 prayoga: the machine runs the result
 allow input
 allow screen
+allow folder "stdlib"
 
 # ---- the source and its words
 shared bytes source size 800000
@@ -4285,7 +4286,7 @@ to karana_name with kr:
 
 to emit_kir_dump:
     set outlen to 0
-    do ob_str of "# Sutra v6 Unified Karaka-IR (K-IR) Dump"
+    do ob_str of "# Sutra v7 Unified Karaka-IR (K-IR) Dump"
     do ob_nl
     set i to 0
     while i is less than kircount:
@@ -7933,16 +7934,111 @@ to scan_target_check:
             increase i by 1
         increase i by 1
 
+# ================= v7: native --libs helper =================
+shared text libs_raw size 16384
+shared list lib_off size 256
+shared list lib_len size 256
+shared lib_cnt
+shared text lib_line size 256
+
+to is_sutra_ext with off, n:
+    if n is less than 6:
+        give back 0
+    set e to (off plus n) minus 6
+    if byte e of libs_raw is not 46:
+        give back 0
+    if byte (e plus 1) of libs_raw is not 115:
+        give back 0
+    if byte (e plus 2) of libs_raw is not 117:
+        give back 0
+    if byte (e plus 3) of libs_raw is not 116:
+        give back 0
+    if byte (e plus 4) of libs_raw is not 114:
+        give back 0
+    if byte (e plus 5) of libs_raw is not 97:
+        give back 0
+    give back 1
+
+to lib_gt with a, b:
+    set ao to item a of lib_off
+    set an to item a of lib_len
+    set bo to item b of lib_off
+    set bn to item b of lib_len
+    set k to 0
+    while k is less than an and k is less than bn:
+        set ca to byte (ao plus k) of libs_raw
+        set cb to byte (bo plus k) of libs_raw
+        if ca is more than cb:
+            give back 1
+        if ca is less than cb:
+            give back 0
+        increase k by 1
+    if an is more than bn:
+        give back 1
+    give back 0
+
+to show_stdlib_libs:
+    list files in "stdlib" into libs_raw
+    if status is less than 0:
+        complain "could not open stdlib directory\n"
+        stop
+    set lib_cnt to 0
+    set ln to size of libs_raw
+    set p to 0
+    set start_at to 0
+    while p is at most ln:
+        set at_end to 0
+        if p is ln:
+            set at_end to 1
+        otherwise if byte p of libs_raw is 10:
+            set at_end to 1
+        if at_end is 1:
+            set seg_n to p minus start_at
+            if (is_sutra_ext of start_at, seg_n) is 1 and lib_cnt is less than 256:
+                set item lib_cnt of lib_off to start_at
+                set item lib_cnt of lib_len to seg_n
+                increase lib_cnt by 1
+            set start_at to p plus 1
+        increase p by 1
+    set i to 0
+    while i is less than lib_cnt:
+        set j to i plus 1
+        while j is less than lib_cnt:
+            if (lib_gt of i, j) is 1:
+                set tmp_o to item i of lib_off
+                set tmp_n to item i of lib_len
+                set item i of lib_off to item j of lib_off
+                set item i of lib_len to item j of lib_len
+                set item j of lib_off to tmp_o
+                set item j of lib_len to tmp_n
+            increase j by 1
+        increase i by 1
+    set i to 0
+    while i is less than lib_cnt:
+        clear lib_line
+        set off to item i of lib_off
+        set seg_n to item i of lib_len
+        set k to 0
+        while k is less than seg_n:
+            add letter byte (off plus k) of libs_raw to lib_line
+            increase k by 1
+        say lib_line
+        increase i by 1
+
 # ================= start =================
 set cli_done to 0
 set argc_n to args count
 if argc_n is more than 1:
     arg 1 into cli_arg
     if cli_arg is "--version":
-        say "Sutra v6.0.0"
+        say "Sutra v7.0.0"
+        set cli_done to 1
+    otherwise if cli_arg is "--libs":
+        do show_stdlib_libs
         set cli_done to 1
     otherwise if cli_arg is "--help" or cli_arg is "-h":
-        say "Usage: sutra [--version | --help | --check [--json] [file] | --check-json [file]]"
+        say "Sutra v7 - self-hosted native compiler"
+        say "Usage: sutra [--version | --help | --libs | --check [--json] [file] | --check-json [file]]"
         say "With no arguments, reads Sutra source from stdin and writes output to stdout."
         set cli_done to 1
     otherwise if cli_arg is "--check-json":

@@ -1,0 +1,51 @@
+# Sutra v7 Standard Library — Robotics & Hardware Control Helpers (pure Sutra)
+# No special capabilities required for math/bit helpers; add `allow hw` when
+# pairing with `realtime every ... ms for ... cycles:` loops or `chip` blocks.
+#
+# Exports:
+#   pid_step(err_val, prev_err, integ, kp, ki, kd) -> decimal control output
+#   slew_limit(prev_val, target_val, max_delta)    -> decimal rate-limited value
+#   deadband(val, thresh)                          -> decimal (0.0 if |val| < thresh)
+#   pwm_clamp(val, lo, hi)                         -> decimal clamped to [lo, hi]
+#   bit_is_set(mask, bit_idx)                      -> 1 if bit is 1, else 0
+
+to decimal pid_step with decimal err_val, decimal prev_err, decimal integ, decimal kp, decimal ki, decimal kd:
+    set deriv to err_val minus prev_err
+    set p_term to kp times err_val
+    set i_term to ki times integ
+    set d_term to kd times deriv
+    give back (p_term plus i_term) plus d_term
+
+to decimal slew_limit with decimal prev_val, decimal target_val, decimal max_delta:
+    set delta to target_val minus prev_val
+    if delta is more than max_delta:
+        give back prev_val plus max_delta
+    set neg_max to 0.0 minus max_delta
+    if delta is less than neg_max:
+        give back prev_val plus neg_max
+    give back target_val
+
+to decimal deadband with decimal val, decimal thresh:
+    set mag to val
+    if mag is less than 0.0:
+        set mag to 0.0 minus mag
+    if mag is less than thresh:
+        give back 0.0
+    give back val
+
+to decimal pwm_clamp with decimal val, decimal lo, decimal hi:
+    if val is less than lo:
+        give back lo
+    if val is more than hi:
+        give back hi
+    give back val
+
+to bit_is_set with mask, bit_idx:
+    if bit_idx is less than 0 or mask is less than 0:
+        give back 0
+    set cur to mask
+    set i to 0
+    while i is less than bit_idx:
+        set cur to cur divided by 2
+        increase i by 1
+    give back cur remainder 2

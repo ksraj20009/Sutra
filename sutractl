@@ -449,7 +449,7 @@ run_watch_cmd() {
             fi
             local ts
             ts="$(date '+%Y-%m-%d %H:%M:%S')"
-            echo "=== Sutra v6 Watch [$ts] ==="
+            echo "=== Sutra v7 Watch [$ts] ==="
             if [ -n "$defs_path" ]; then
                 echo "File: $src (+ $defs_path)"
             else
@@ -511,7 +511,7 @@ is_defs_line() {
 
 print_repl_help() {
     cat << 'REPL_HELP'
-Sutra v6 REPL Commands:
+Sutra v7 REPL Commands:
   :help                Show this help message
   :defs                Show current session definitions (.defs.sutra)
   :defs <line>         Validate and append a definition/helper to session defs
@@ -621,7 +621,7 @@ run_repl_cmd() {
     local is_tty=0
     [ -t 0 ] && is_tty=1
 
-    echo "Sutra v6 Interactive Shell"
+    echo "Sutra v7 Interactive Shell"
     echo "Type :help for commands, :quit to exit."
 
     while true; do
@@ -905,6 +905,20 @@ case "$cmd" in
         shift
         run_studio_cmd "$@"
         ;;
+    libs)
+        tmp_libs="$(mktemp)"
+        if [ -x "$SUTRA" ] && "$SUTRA" --libs </dev/null > "$tmp_libs" 2>/dev/null \
+            && [ -s "$tmp_libs" ] \
+            && ! LC_ALL=C grep -qaP '\x00' "$tmp_libs" 2>/dev/null \
+            && ! LC_ALL=C head -c 4 "$tmp_libs" | grep -q $'^\x7fELF'; then
+            cat "$tmp_libs"
+            rm -f "$tmp_libs"
+        else
+            rm -f "$tmp_libs"
+            [ -d "$ROOT/stdlib" ] || die "stdlib directory not found: $ROOT/stdlib"
+            (cd "$ROOT/stdlib" && find . -maxdepth 1 -type f -name '*.sutra' -printf '%f\n' | sort)
+        fi
+        ;;
     self-host)
         ensure_sutra
         mkdir -p "$ROOT/build"
@@ -921,13 +935,14 @@ case "$cmd" in
         ;;
     *)
         cat << 'USAGE'
-Sutra v6 — One-Command Runner & Developer CLI
+Sutra v7 — One-Command Runner & Developer CLI
   ./sutractl run <file.sutra> [args...]        Compile to native x86-64 and run
   ./sutractl build <file.sutra> <out>          Compile to standalone ELF64 binary
   ./sutractl emit <file.sutra> <out>           Emit IR / Verilog / QASM / HTML / SQL / WASM
   ./sutractl check [--json] <file.sutra>       Check syntax/types/capabilities (auto-loads .defs.sutra)
   ./sutractl watch <file.sutra>                Watch file + .defs.sutra, live-check, build & run
   ./sutractl repl                              Interactive Sutra shell (with session .defs.sutra)
+  ./sutractl libs                              List available standard library modules
   ./sutractl studio [--port 7420] [--desktop]  Launch Sutra Studio IDE (web or desktop wrapper)
   ./sutractl self-host                         Verify bit-for-bit Stage 2/3 self-hosting
   ./sutractl test                              Run full automated test suite

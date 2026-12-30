@@ -10,7 +10,7 @@ FORCE_DOWNLOAD=0
 
 usage() {
     cat << 'USAGE'
-Sutra v6 Installer (Linux x86-64)
+Sutra v7 Installer (Linux x86-64)
 Usage:
   ./install/linux/install.sh [options]
 
@@ -69,7 +69,7 @@ done
 OS_NAME="$(uname -s)"
 ARCH_NAME="$(uname -m)"
 if [ "$OS_NAME" != "Linux" ] || [ "$ARCH_NAME" != "x86_64" ]; then
-    echo "Error: Native Sutra v6 binaries are built for Linux x86_64 (detected: ${OS_NAME} ${ARCH_NAME})." >&2
+    echo "Error: Native Sutra v7 binaries are built for Linux x86_64 (detected: ${OS_NAME} ${ARCH_NAME})." >&2
     echo "Alternatives:" >&2
     echo "  - Windows: use install/windows/sutra-windows.ps1 (WSL2) or sutra-studio-offline.html" >&2
     echo "  - macOS:   use install/macos/install_macos.sh (Docker/Colima/OrbStack) or sutra-studio-offline.html" >&2
@@ -143,7 +143,7 @@ fi
     exit 1
 }
 
-echo "Installing Sutra v6 to ${INSTALL_DIR} ..."
+echo "Installing Sutra v7 to ${INSTALL_DIR} ..."
 rm -rf "$INSTALL_DIR"
 mkdir -p "$INSTALL_DIR" "$BIN_DIR"
 
@@ -151,7 +151,7 @@ cp "$SRC_DIR/sutra" "$SRC_DIR/sutractl" "$INSTALL_DIR/"
 [ -f "$SRC_DIR/README.md" ] && cp "$SRC_DIR/README.md" "$INSTALL_DIR/"
 [ -f "$SRC_DIR/LICENSE" ] && cp "$SRC_DIR/LICENSE" "$INSTALL_DIR/"
 
-for d in studio stdlib examples apps experimental docs install; do
+for d in studio stdlib examples apps experimental docs install assets; do
     if [ -d "$SRC_DIR/$d" ]; then
         cp -R "$SRC_DIR/$d" "$INSTALL_DIR/"
     fi

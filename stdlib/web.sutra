@@ -1,0 +1,148 @@
+# Sutra v7 Standard Library — Web, HTML, JSON & URL Encoding Helpers (pure Sutra)
+# No special capabilities required (add `allow port` for `serve` or `allow net`
+# for `fetch` when building servers/clients).
+#
+# Shared output buffer:
+#   `web_buf` : populated by every formatting helper below
+#
+# Exports:
+#   html_tag_into(text tag, text body) -> "<tag>escaped_body</tag>" in `web_buf`
+#   json_pair_str(text k, text v)      -> "\"k\":\"escaped_v\"" in `web_buf`
+#   json_pair_int(text k, n)           -> "\"k\":n" in `web_buf`
+#   url_encode_into(text s)            -> percent-encoded text in `web_buf`
+
+shared text web_buf size 2048
+
+to web_hex_digit with d:
+    if d is less than 10:
+        add letter (d plus 48) to web_buf
+    otherwise:
+        add letter (d plus 55) to web_buf
+    give back 0
+
+to web_append_int with v:
+    if v is 0:
+        add letter 48 to web_buf
+        give back 0
+    set x to v
+    if x is less than 0:
+        add letter 45 to web_buf
+        set x to 0 minus x
+    set div_v to 1
+    while (x divided by div_v) is at least 10:
+        set div_v to div_v times 10
+    while div_v is more than 0:
+        set dig to (x divided by div_v) remainder 10
+        add letter (dig plus 48) to web_buf
+        set div_v to div_v divided by 10
+    give back 0
+
+to web_append_html_esc with text s:
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        set ch to byte i of s
+        if ch is 60:
+            add "&lt;" to web_buf
+        otherwise if ch is 62:
+            add "&gt;" to web_buf
+        otherwise if ch is 38:
+            add "&amp;" to web_buf
+        otherwise if ch is 34:
+            add "&quot;" to web_buf
+        otherwise if ch is 39:
+            add "&#39;" to web_buf
+        otherwise:
+            add letter ch to web_buf
+        increase i by 1
+    give back 0
+
+to web_append_json_esc with text s:
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        set ch to byte i of s
+        if ch is 34:
+            add letter 92 to web_buf
+            add letter 34 to web_buf
+        otherwise if ch is 92:
+            add letter 92 to web_buf
+            add letter 92 to web_buf
+        otherwise if ch is 10:
+            add letter 92 to web_buf
+            add letter 110 to web_buf
+        otherwise if ch is 13:
+            add letter 92 to web_buf
+            add letter 114 to web_buf
+        otherwise if ch is 9:
+            add letter 92 to web_buf
+            add letter 116 to web_buf
+        otherwise if ch is less than 32:
+            add letter 92 to web_buf
+            add letter 117 to web_buf
+            add letter 48 to web_buf
+            add letter 48 to web_buf
+            do web_hex_digit of (ch divided by 16)
+            do web_hex_digit of (ch remainder 16)
+        otherwise:
+            add letter ch to web_buf
+        increase i by 1
+    give back 0
+
+to html_tag_into with text tag, text body:
+    clear web_buf
+    add letter 60 to web_buf
+    add tag to web_buf
+    add letter 62 to web_buf
+    do web_append_html_esc of body
+    add letter 60 to web_buf
+    add letter 47 to web_buf
+    add tag to web_buf
+    add letter 62 to web_buf
+    give back size of web_buf
+
+to json_pair_str with text k, text v:
+    clear web_buf
+    add letter 34 to web_buf
+    do web_append_json_esc of k
+    add letter 34 to web_buf
+    add letter 58 to web_buf
+    add letter 34 to web_buf
+    do web_append_json_esc of v
+    add letter 34 to web_buf
+    give back size of web_buf
+
+to json_pair_int with text k, n:
+    clear web_buf
+    add letter 34 to web_buf
+    do web_append_json_esc of k
+    add letter 34 to web_buf
+    add letter 58 to web_buf
+    do web_append_int of n
+    give back size of web_buf
+
+to web_is_unreserved with ch:
+    if ch is at least 65 and ch is at most 90:
+        give back 1
+    if ch is at least 97 and ch is at most 122:
+        give back 1
+    if ch is at least 48 and ch is at most 57:
+        give back 1
+    if ch is 45 or ch is 95 or ch is 46 or ch is 126:
+        give back 1
+    give back 0
+
+to url_encode_into with text s:
+    clear web_buf
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        set ch to byte i of s
+        if (web_is_unreserved of ch) is 1:
+            add letter ch to web_buf
+        otherwise:
+            add letter 37 to web_buf
+            do web_hex_digit of (ch divided by 16)
+            do web_hex_digit of (ch remainder 16)
+        increase i by 1
+    give back size of web_buf

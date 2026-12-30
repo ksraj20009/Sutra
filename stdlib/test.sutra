@@ -1,0 +1,57 @@
+# Sutra v7 Standard Library — Minimal Unit Test Runner (pure Sutra)
+# Required capabilities in the importing program:
+#   - `allow screen` (assertions print [PASS]/[FAIL] and summary report)
+#
+# Exports:
+#   test_begin
+#   assert_eq(actual, expected, text label)
+#   assert_true(cond, text label)
+#   assert_near(decimal actual, decimal expected, decimal eps, text label)
+#   test_report -> returns failure count (0 = all passed)
+
+shared t_pass
+shared t_fail
+shared t_total
+
+to test_begin:
+    set t_pass to 0
+    set t_fail to 0
+    set t_total to 0
+    give back 0
+
+to assert_eq with actual, expected, text label:
+    increase t_total by 1
+    if actual is expected:
+        increase t_pass by 1
+        show "[PASS] {label}"
+        give back 1
+    increase t_fail by 1
+    show "[FAIL] {label}: got {actual}, expected {expected}"
+    give back 0
+
+to assert_true with cond, text label:
+    increase t_total by 1
+    if cond is not 0:
+        increase t_pass by 1
+        show "[PASS] {label}"
+        give back 1
+    increase t_fail by 1
+    show "[FAIL] {label}: condition was false"
+    give back 0
+
+to assert_near with decimal actual, decimal expected, decimal eps, text label:
+    increase t_total by 1
+    set diff to actual minus expected
+    if diff is less than 0.0:
+        set diff to 0.0 minus diff
+    if diff is at most eps:
+        increase t_pass by 1
+        show "[PASS] {label}"
+        give back 1
+    increase t_fail by 1
+    show "[FAIL] {label}: got {actual}, expected {expected}"
+    give back 0
+
+to test_report:
+    show "Tests: {t_pass} passed, {t_fail} failed ({t_total} total)"
+    give back t_fail
