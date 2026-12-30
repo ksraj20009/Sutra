@@ -1,0 +1,19 @@
+allow screen
+allow port 8080
+
+shared text request size 4000
+shared text page size 2000
+shared visits
+
+serve on port 8080 into request:
+    increase visits by 1
+    clear page
+    add "<h1>" to page
+    if request starts with "GET /about ":
+        add "About" to page
+    otherwise:
+        add "Home" to page
+    add "</h1><p>visit " to page
+    add visits to page
+    add "</p>" to page
+    reply page

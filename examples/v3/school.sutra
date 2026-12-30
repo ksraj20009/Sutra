@@ -1,0 +1,41 @@
+# A school register: things, loops, saving and a web page.
+allow screen
+allow file "school.db"
+allow file "school.html"
+
+thing student:
+    marks
+    text name size 30
+
+shared student register size 3
+shared text page size 4000
+
+to enrol with student s, text who, score:
+    set name of s to who
+    set marks of s to score
+
+to grade with student s:
+    if marks of s is at least 80:
+        say "star"
+    otherwise:
+        say "keep going"
+
+do enrol of item 0 of register, "Asha", 92
+do enrol of item 1 of register, "Ravi", 74
+do enrol of item 2 of register, "Meena", 85
+save register to file "school.db"
+
+set total to 0
+add "<h1>School</h1><ul>" to page
+for each s in register:
+    say name of s
+    do grade of s
+    increase total by marks of s
+    add "<li>" to page
+    add name of s to page
+    add " " to page
+    add marks of s to page
+add "</ul>" to page
+say "average:"
+say total divided by 3
+write page to file "school.html"

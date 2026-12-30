@@ -1,0 +1,19 @@
+# Talking to other apps on the same computer.
+allow program "date"
+allow program "uname"
+allow program "curl"
+
+shared text answer size 20000
+
+run "date" into answer
+say "The date app says:"
+say answer
+run "uname" with "-sm" into answer
+say "The system says:"
+say answer
+run "curl" with "-s", "-m", "5", "http://example.com" into answer
+if status is 0:
+    say "The web page says:"
+    say answer
+otherwise:
+    say "I could not reach that web page."

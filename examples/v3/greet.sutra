@@ -1,0 +1,12 @@
+# Plain questions and answers.
+shared text line size 300
+
+ask "What is your name?" into name
+ask number "How old are you?" into age
+add 1 to age
+
+add "Hello " to line
+add name to line
+add ", next year you will be " to line
+add age to line
+say line

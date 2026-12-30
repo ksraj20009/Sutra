@@ -1,0 +1,21 @@
+allow screen
+allow file "note.txt"
+
+shared list squares size 10
+
+to fib with n:
+    if n is less than 2:
+        give back n
+    give back (fib of (n minus 1)) plus (fib of (n minus 2))
+
+to fill with list m:
+    set i to 0
+    while i is less than size of m:
+        set item i of m to i times i
+        increase i by 1
+
+say "namaste"
+say fib of 20
+do fill of squares
+say item 9 of squares
+write "written by Sutra" to file "note.txt"

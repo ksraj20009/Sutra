@@ -1,0 +1,26 @@
+# One artificial neuron learns the rule  y = 2x + 1  from five examples.
+shared decimals inputs size 5
+shared decimals answers size 5
+
+for i from 0 to 4:
+    set item i of inputs to i
+    set item i of answers to (2 times i) plus 1
+
+set weight to 0.0
+set bias to 0.0
+set rate to 0.05
+
+repeat 500 times:
+    for i from 0 to 4:
+        set guess to (weight times item i of inputs) plus bias
+        set miss to guess minus item i of answers
+        set step to rate times miss
+        subtract step times item i of inputs from weight
+        subtract step from bias
+
+say "learned weight:"
+say weight
+say "learned bias:"
+say bias
+say "guess for 10:"
+say (weight times 10) plus bias
