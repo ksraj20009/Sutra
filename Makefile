@@ -1,4 +1,4 @@
-VERSION ?= v7.1.0
+VERSION ?= v7.2.0
 DIST_NAME := sutra-$(VERSION)-linux-x86_64
 STAGE_DIR := dist/$(DIST_NAME)
 

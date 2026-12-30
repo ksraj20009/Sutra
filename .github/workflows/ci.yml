@@ -1,4 +1,4 @@
-name: Sutra v6 Self-Hosting CI
+name: Sutra Self-Hosting CI
 on: [push, pull_request]
 
 jobs:

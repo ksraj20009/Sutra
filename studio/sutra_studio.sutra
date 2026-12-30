@@ -1492,7 +1492,7 @@ to append_rule_hint with text code_s:
     otherwise if code_s is "E002":
         add "  Rule: Use consistent 4-space indentation under ':' headers.\n" to ai_reply_buf
     otherwise if code_s is "E003":
-        add "  Rule: Check Sutra v6 keyword spelling and required prepositions (of, to, into, with, from).\n" to ai_reply_buf
+        add "  Rule: Check Sutra v7.2 keyword spelling and required prepositions (of, to, into, with, from).\n" to ai_reply_buf
     otherwise if code_s is "E004":
         add "  Rule: Declare variables with 'set'/'make' (or constants in .defs.sutra via 'define'/'keep') before use.\n" to ai_reply_buf
     otherwise if code_s is "E005":
@@ -1628,7 +1628,7 @@ to handle_ai_ask:
     add "{\"model\":\"" to ai_prompt_buf
     do ai_req_add_escaped of ai_model_final
     add "\",\"stream\":false,\"prompt\":\"" to ai_prompt_buf
-    add "You are a Sutra v6 coding assistant. Respond concisely.\\nUser request: " to ai_prompt_buf
+    add "You are a Sutra v7.2 coding assistant. Respond concisely.\\nUser request: " to ai_prompt_buf
     do ai_req_add_escaped of f_prompt
     add "\\nMirror code:\\n" to ai_prompt_buf
     do ai_req_add_escaped of f_mirror
@@ -1807,7 +1807,7 @@ while ai is less than ac:
             increase ai by 1
     increase ai by 1
 
-say "Sutra Studio v7 listening on http://127.0.0.1:7420"
+say "Sutra Studio v7.2 listening on http://127.0.0.1:7420"
 
 # ---- HTTP Server Loop (forked per connection, strictly bound to 127.0.0.1:7420) ----
 serve parallel on port STUDIO_PORT into req:

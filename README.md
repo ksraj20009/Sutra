@@ -2,20 +2,20 @@
   <img src="assets/sutra_logo.png" alt="Sutra logo" width="72">
 </p>
 
-# Sutra v7 + Sutra Studio
+# Sutra v7.2.0 + Sutra Studio
 
-A self-hosted, plain-English programming language compiled through a single **5-stage Pāṇinian pipeline** (`padaccheda` → `anvaya` → `shodhana` → `anuvada` → `prayoga`) and a unified **Kāraka-IR (K-IR)**, paired with **Sutra Studio** — a classic, zero-build plain white/black offline IDE.
+A self-hosted, plain-English programming language compiled through a single **5-stage Pāṇinian pipeline** (`padaccheda` → `anvaya` → `shodhana` → `anuvada` → `prayoga`) and a unified **Kāraka-IR (K-IR)**, paired with **Sutra Studio** — a classic, zero-build plain white/black offline desktop & mobile IDE (installable as an offline PWA).
 
-**Zero external dependencies at compile time or runtime.** The compiler (`./sutra`, **363,093 bytes**, `Sutra v7.1.0`) is a statically linked Linux x86-64 ELF64 binary written entirely in Sutra itself (`src/sutra.sutra`)—no Python, no C compiler, no assembler, no linker, and no libc needed.
+**Zero external dependencies at compile time or runtime.** The compiler (`./sutra`, **368,856 bytes**, `Sutra v7.2.0`) is a statically linked Linux x86-64 ELF64 binary written entirely in Sutra itself (`src/sutra.sutra`)—no Python, no C compiler, no assembler, no linker, and no libc needed.
 
-**Links & Downloads:** [GitHub (`ksraj20009/sutra-lang`)](https://github.com/ksraj20009/sutra-lang) · [Sutra (`ksraj20009/Sutra`)](https://github.com/ksraj20009/Sutra) · [Download Site (GitHub Pages)](https://ksraj20009.github.io/sutra-lang/) · [Latest Release](https://github.com/ksraj20009/sutra-lang/releases/latest)
+**Links & Downloads:** [GitHub (`ksraj20009/sutra-lang`)](https://github.com/ksraj20009/sutra-lang) · [Sutra (`ksraj20009/Sutra`)](https://github.com/ksraj20009/Sutra) · [Download Center & Offline PWA](https://ksraj20009.github.io/sutra-lang/) · [Latest Release](https://github.com/ksraj20009/sutra-lang/releases/latest)
 
 ## Quick Start
 
 ```bash
 chmod +x sutra sutractl
 
-# Run native showcase apps (including v6/v7 zero-libc OS file manager)
+# Run native showcase apps (including zero-libc OS file manager)
 ./sutractl run apps/13_os_file_manager.sutra
 ./sutractl run apps/02_neural_net_xor.sutra
 ./sutractl run apps/05_quantum_lab.sutra
@@ -47,39 +47,33 @@ chmod +x sutra sutractl
 ./sutractl test
 ```
 
-Direct compiler CLI flags (`./sutra --help`): *(no args)* (stdin → stdout), `--version` (`Sutra v7.1.0`), `--help`/`-h`, `--libs`, `--check [<file>]`, `--check-json [<file>]` (`--check --json`).
+Direct compiler CLI flags (`./sutra --help`): *(no args)* (stdin → stdout), `--version` (`Sutra v7.2.0`), `--help`/`-h`, `--libs`, `--check [<file>]`, `--check-json [<file>]` (`--check --json`).
 
-## Sutra v7 + Sutra Studio Highlights
+## Sutra v7.2.0 + Sutra Studio Highlights
 
-- **Smarter Compiler & Concise Loops (v7.1.0):**
-  - **Strided & countdown loops:** `for i from 0 to 10 step 2:` and `for j from 5 to 1 step -2:` (plus read-only `keep` loop-var protection).
-  - **Missing-stdlib quick-fix hints:** calling any of the 16 `stdlib/*.sutra` exports without importing emits `E004` with `add: use "stdlib/<lib>.sutra"`.
-  - **Python/JS/C newcomer & typo hints:** helpful plain-English guidance on `import`, `def`, `return`, `elif`, `let`/`var`, `const`, `class`/`struct`, `echo`/`printf`, `break`, `pass`, `wile`/`whn`/`esle`, and punctuation (`=`, `/`, `;`, `{`, `}`, `!`, `[`, `]`, `+`, `*`, `<`, `>`, `&`, `|`).
-  - **Unused-local warning (`W001`):** warns on mutable locals set but never read (skipping `_`-prefixed names, inputs, `for` counters, and `keep` constants) while keeping `"ok":true` and exit `0` in `--check` mode.
-- **16 Pure-Sutra Standard Libraries (`stdlib/` + `stdlib/catalog.json`):** Zero-dependency domain modules covering math, text, JSON, OS syscalls, ELF64 `.so` FFI, companion `.defs.sutra` starters, statistics, data structures, unit testing, non-cryptographic hashes, wall-clock timers, AI/SSE2 wrappers, quantum validation, robotics/hardware control, CSV formatting, and web/HTML/JSON/URL escaping. Discoverable via `./sutra --libs`, `./sutractl libs`, `GET /api/libraries`, and Studio's `Files | Libs` browser.
-- **Classic Plain White/Black Sutra Studio (`studio/`):** Zero-build offline HTML/CSS/JS workspace (`studio/ui/index.html`, plain `#ffffff` white default / `#0c0c0c` black toggle, sharp 0–2 px borders, zero gradients/pills, responsive mobile layout at `<= 900px`, minimalist monochrome **S + thread line** inline SVG emblem) backed by the native pure-Sutra server (`studio/sutra_studio.sutra`, 1,858 lines → `studio/sutra-studio`, **87,474 bytes** static x86-64 ELF64 recompiled cleanly by `Sutra v7.1.0`, zero libc; 61/61 API & security checks passed) serving 12 routes incl. `GET /api/libraries` (plus `GET /favicon.ico`) on `127.0.0.1:7420`:
-  - **`Files | Libs` sidebar:** OS directory browser (`Workspace` default / `Full OS` toggle) + searchable, category-filtered 16-library browser with **`Insert use`** and **`Open`** buttons.
-  - **Editor & Side-File Stack:** `.sutra` editor with 0 px-aligned line gutter, squigglies, autocomplete, docked `.defs.sutra` panel, live console, line-by-line parallel code mirror with opt-in Local AI Bridge (`Scoped Mirror Only` default vs `Direct File Read + Diff Patch`), and safety-gated terminal drawer (`Enable Terminal` OFF by default).
-  - **Inbuilt Browser & Preview:** renders `target html` (`srcdoc`), `target wasm` (`b64`), and local server URLs inside a **sandboxed `<iframe>`** (`sandbox="allow-scripts allow-forms"`, no `allow-same-origin`). External sites sending `X-Frame-Options`/CSP block framing inside browser-hosted IDEs; use optional `studio/desktop_launcher.py` (`./sutractl studio --desktop`) for standalone window mode (`pywebview` → Chromium/Chrome/Edge `--app=` → `webbrowser.open()`).
-- **Companion `.defs.sutra` & Conversational Syntax:** `use defs`, top-level `define ... as ...`, read-only `keep ... as ...` (`E005` on reassignment), `make ... be ...`, `when ...:`, `repeat N times:`, and `ask user ... into ...`.
-- **Multi-Error JSON Diagnostics (`--check-json` / `target check`):** collects up to 64 structured errors & warnings (`E001`–`E009`, `W001`) with line, column, severity, message, and smart quick-fix/Levenshtein hints.
-- **Zero-Libc Linux OS Syscalls & HTTP Helpers:** `args count`, `arg <i> into`, `env <key> into`, `current folder into`, `change folder`, `list files in` (`getdents64`), `make folder` (`mkdirat`), `delete file` (`unlinkat` + `AT_REMOVEDIR`), `rename file` (`renameat`), `file exists` (`faccessat`), dynamic `write ... to file`, `rt_http_read` fragmented-POST loop, `http method/path/body from`, `reply html`, `reply status ... text ... with`, and `reply file`.
-
-## Why Sutra Is Built Like Python / JS (Actually More Self-Contained)
-
-Sutra borrows the **ergonomic readability** of Python (plain indentation, conversational keywords, built-in REPL/watch, batteries-included `stdlib/`) and the **instant single-file portability** of JS/browser tooling (zero-build HTML preview + single-file WebAssembly output), while shipping **even fewer moving parts**:
-- No VM, interpreter, garbage collector, `npm`, `pip`, `node_modules`, or C toolchain required on Linux x86-64.
-- One **363 KB** self-hosted static binary compiles directly to standalone native machine code (plus `ir`, `sql`, `html`, `wasm`, `qasm`, and `check`).
-- Capabilities (`allow` / `deny` with *Utsarga–Apavāda* precedence) enforce sandboxing **at compile time** instead of bolting it on at runtime.
+- **Universal Offline PWA (`site/`):** `manifest.json`, cache-first `sw.js`, and `site/studio.html` turn the hosted [Download Center](https://ksraj20009.github.io/sutra-lang/) into an installable offline app for **Android (Chrome)**, **iOS (Safari Share → Add to Home Screen)**, **Chromebook**, **Windows**, and **macOS** — paired with automatic OS detection and an honest 6-platform download grid.
+- **Upgraded Plain White/Black Sutra Studio (`studio/`):** Zero-build offline HTML/CSS/JS workspace (`#ffffff` white default / `#0c0c0c` black toggle, sharp 0–2 px borders, zero gradients/pills, vector master `assets/sutra_logo.svg` + high-DPI 512/192/maskable PNGs) backed by the native pure-Sutra server (`studio/sutra_studio.sutra`, 1,858 lines → `studio/sutra-studio`, **87,480 bytes** static x86-64 ELF64, zero libc, 12 routes + `/favicon.ico` on `127.0.0.1:7420`):
+  - **Desktop & Chromebook (`> 900px`):** persisted resizable split panes (incl. `rsDefs` above docked `.defs.sutra`), native `<dialog closedby="any">` **Command Palette (`Ctrl+K` / `Cmd+K`)**, keyboard shortcuts (`Ctrl+Enter` Run, `Ctrl+S` Save, `Ctrl+Shift+C` Check, `Ctrl+\`` Terminal), and status bar (`Ln:Col`, `target`, clickable `E/W` counts, `compile ms`, `Defs`).
+  - **Mobile & Tablet (`<= 900px`):** fixed bottom navigation bar (**Files/Libs**, **Code**, **Console**, **Preview**) with safe-area insets and `44×44px` touch targets, quick-insert syntax toolbar (`allow `, `to `, `when `, `show `, `set `, `give back `, `:`, 4-space indent), and offline `localStorage` draft autosave.
+  - **`Files | Libs` sidebar & Preview:** OS directory browser + searchable 16-library browser (`Insert use` & `Open`), parallel mirror with opt-in Local AI Bridge (`Scoped Mirror Only` default), safety-gated terminal drawer (OFF by default), and sandboxed `<iframe>` HTML/WASM preview.
+- **Smarter Compiler & Expanded Experimental ARM64:**
+  - **Strided & countdown loops:** `for i from 0 to 10 step 2:` and `for j from 5 to 1 step -2:` (plus read-only `keep`/`define` loop-var protection).
+  - **Quick-fix diagnostics (`E001`–`E009`, `W001`):** suggests `use "stdlib/<lib>.sutra"` for missing stdlib exports, guides Python/JS/C keywords & punctuation typos, and emits `W001` warnings for unused mutable locals (`"ok":true`, exit `0`).
+  - **Expanded `target arm64` (`EM_AARCH64=183`):** now emits literal `say`/`show`/`print`, integer variables (`set`/`make`), `plus`/`minus` arithmetic, and a shared signed 64-bit `itoa64` routine (`udiv`/`msub`, `svc #0` syscalls `64`/`93`). *(Opcode-checked without `qemu-aarch64`.)*
+- **16 Pure-Sutra Standard Libraries (`stdlib/` + `stdlib/catalog.json`):** Zero-dependency modules covering math, text, JSON, OS syscalls, ELF64 `.so` FFI, `.defs.sutra` starters, statistics, data structures, unit tests, non-cryptographic hashes, wall-clock timers, AI/SSE2 wrappers, quantum validation, robotics/hardware control, CSV formatting, and web/HTML/JSON/URL escaping.
 
 ## Cross-Platform Installers (Honest Support)
 
+No fake `.exe`, `.dmg`, or `.apk` binaries are shipped.
+
 | Platform | Status | How to Use |
 | --- | --- | --- |
-| **Linux x86-64** | **Native binary** | Run [`install/linux/install.sh`](install/linux/install.sh) or download `sutra-v7.1.0-linux-x86_64.tar.gz` / `.zip` |
-| **Windows 10/11** | **WSL2 + offline HTML** | Use [`install/windows/`](install/windows/) (`sutra-windows.ps1`, `sutra-studio.bat`); native PE32+ `.exe` is *not built yet* |
-| **macOS** | **Container + offline HTML** | Use [`install/macos/`](install/macos/) (`install_macos.sh` via Docker/Colima/OrbStack `linux/amd64`); native Mach-O is *not built yet* |
-| **Android / Phone / Chromebook** | **Offline browser Studio** | Open `sutra-studio-offline.html` or the [GitHub Pages WASM demo](https://ksraj20009.github.io/sutra-lang/) (see [`install/android-termux/INSTALL.md`](install/android-termux/INSTALL.md)); native APK / ARM64 compiler is *not built yet* |
+| **Linux x86-64** | **Native binary** | Run [`install/linux/install.sh`](install/linux/install.sh) or download `sutra-v7.2.0-linux-x86_64.tar.gz` / `.zip` |
+| **Windows 10/11** | **WSL2 + offline PWA** | Use [`install/windows/`](install/windows/) (`sutra-windows.ps1`, `sutra-studio.bat`) or install the hosted PWA; native PE32+ `.exe` is on the roadmap |
+| **macOS** | **Container + Safari PWA** | Use [`install/macos/install_macos.sh`](install/macos/install_macos.sh) (auto-detects OrbStack / Colima / Docker `--platform linux/amd64`) or Safari **File → Add to Dock**; native Mach-O is on the roadmap |
+| **Chromebook** | **Crostini + Chrome PWA** | x86-64 Crostini runs [`install/linux/install.sh`](install/linux/install.sh) natively; ARM Chromebooks install the offline Chrome PWA |
+| **Android** | **Offline PWA + WASM** | Install from Chrome (**⋮ → Install app**) or open `sutra-studio-offline.html` (see [`install/android-termux/INSTALL.md`](install/android-termux/INSTALL.md)); no `.apk` yet |
+| **iOS (iPhone / iPad)** | **Safari Offline PWA** | Open in Safari → **Share → Add to Home Screen** (see [`install/ios/INSTALL.md`](install/ios/INSTALL.md)); no App Store app yet |
 
 ## 16 Pure-Sutra Standard Libraries (`stdlib/`)
 
@@ -110,7 +104,7 @@ All metadata lives in [`stdlib/catalog.json`](stdlib/catalog.json) (none of the 
 | Domain | Status | Notes |
 | --- | --- | --- |
 | **Native x86-64 ELF64 (`target elf`)** | **Verified (native)** | Direct machine-code emission, zero libc, zero section headers |
-| **Bit-for-bit self-hosting** | **Verified** | `sutra == sutra2 == sutra3` (**363,093 bytes**, `Sutra v7.1.0`, `needs_library == 0`) |
+| **Bit-for-bit self-hosting** | **Verified** | `sutra == sutra2 == sutra3` (**368,856 bytes**, `Sutra v7.2.0`, `needs_library == 0`) |
 | **16 pure-Sutra stdlib modules + `--libs`** | **Verified (native)** | `stdlib/catalog.json`, `./sutra --libs`, `./sutractl libs`, Studio `Files \| Libs` |
 | **Multi-error diagnostics & smart hints** | **Verified** | `--check` / `--check-json`, `E001`–`E009` + `W001`, stdlib & newcomer quick-fixes |
 | **OS syscalls, CLI args & env** | **Verified (native)** | `getdents64`, `mkdirat`, `unlinkat`, `renameat`, `faccessat`, `getcwd`, `chdir`, `argc`/`argv`/`envp` |
@@ -120,47 +114,40 @@ All metadata lives in [`stdlib/catalog.json`](stdlib/catalog.json) (none of the 
 | **Dynamic heap & `shared map`** | **Verified (native)** | Linux `sys_mmap` growing buffer + FNV-1a auto-rehashing map |
 | **Error recovery (`try:`/`if it fails:`)** | **Verified (native)** | Catches divide-by-zero, overflow, bounds, recursion, OOM |
 | **OOP (`trait`, `from`, methods)** | **Verified (native)** | Prefix inheritance, static trait enforcement, `do m on obj` |
-| **Persistent DB + `target sql`** | **Verified (native + SQL)** | Binary `SDB1` format + `sqlite3`-verified SQL DDL/DML |
+| **Persistent DB + `target sql`** | **Verified (native + SQL)** | Binary `SDB1` format + `sqlite3` (or Python `sqlite3` fallback) verified SQL DDL/DML |
 | **AI / Tensor ops** | **Verified (native SSE2)** | `dot`, `cosine`, `relu`, `sigmoid`, `matmul`, `nearest` |
 | **HTTP Server & TCP Client** | **Verified (native)** | `serve parallel`, fragmented-POST `rt_http_read`, `http method/path/body`, `reply status/file`, `fetch` |
 | **Reactive UI / Binary WASM** | **Verified** | `target html` single-file UI, binary `target wasm` (`i64`, conditionals, recursion) |
 | **C-ABI & ELF64 `.so` FFI** | **Verified (native)** | Raw `.bin` FFI + pure-Sutra ELF64 `.so` loader (`stdlib/so_loader.sutra`) |
 | **Real-time robotics loops** | **Verified (native)** | `clock_gettime`/`clock_nanosleep` monotonic deadlines + determinism check |
 | **Quantum computing + `target qasm`** | **Verified (native + QASM)** | Exact SSE2 state-vector sim (`h`/`x`/`y`/`z`/`s`/`t`/`cnot`/`cz`/`swap`/`qmeas`), OpenQASM 3.0 |
-| **Tooling (`sutractl`, REPL, Watch, Studio)** | **Verified** | Classic white/black Studio (`87,474` B server, 61/61 API checks), offline HTML, desktop launcher |
+| **Tooling (`sutractl`, REPL, Watch, Studio, PWA)** | **Verified** | Classic white/black Studio (`87,480` B server), `Ctrl+K` palette, mobile bottom bar + quick-insert + autosave, offline PWA |
 
 ### Experimental / Emitted-Only (See [`experimental/README.md`](experimental/README.md))
 | Target | Status | Notes |
 | --- | --- | --- |
-| **ARM64 (`target arm64`)** | **Emitted + opcode-checked only** | Static AArch64 ELF64 (`EM_AARCH64=183`, literal output; no `qemu-aarch64` on host) |
+| **ARM64 (`target arm64`)** | **Emitted + opcode-checked only** | Static AArch64 ELF64 (`EM_AARCH64=183`): strings, int vars, `plus`/`minus`, signed `itoa64` (no `qemu-aarch64` on host) |
 | **Verilog RTL (`target verilog`)** | **Emitted only** | Verilog-2001 (`iverilog`/`verilator` not installed on host) |
 | **GPU (`target cuda` / `wgsl`)** | **Emitted only** | CUDA C++ and WebGPU WGSL shaders (no GPU/`nvcc` on host) |
 
-### Deferred (Not Implemented in Sutra v7)
+### Deferred
 - **Pure-assembly TLS 1.3 / HTTPS** (raw TCP / plain HTTP only today).
-- **Direct X11 / Wayland / Win32 pixel GUI** (UI uses HTML/CSS/JS over local HTTP or `target html`, plus optional `desktop_launcher.py`).
+- **Direct X11 / Wayland / Win32 pixel GUI** (UI uses HTML/CSS/JS over local HTTP, `target html`, or offline PWA).
 - **Bare-metal kernel drivers** (user-space Linux syscalls only).
-
-### Note on "Clovia"
-No component, file, directory, or reference named **"Clovia"** existed anywhere in this repository; nothing was removed pending clarification from the user.
-
-## Safe Stitch MCP Setup Note
-
-If you want to connect Google Stitch MCP for optional UI design exploration in your local editor config, configure the remote endpoint `https://stitch.googleapis.com/mcp` inside `~/.gemini/config/mcp_config.json` using an environment variable or local credential store—**never paste API keys directly into chat or commit them to Git**.
 
 ## Repository Layout
 
-- `sutra` — Verified self-hosted Linux x86-64 compiler (**363,093 bytes**, `Sutra v7.1.0`)
+- `sutra` — Verified self-hosted Linux x86-64 compiler (**368,856 bytes**, `Sutra v7.2.0`)
 - `src/sutra.sutra` — Full self-hosted compiler source (written in Sutra)
-- `assets/` — Official branding assets: `sutra_logo.png` (embedded above, simple S + thread line), `sutra_icon.png` (inverted dark favicon/app icon), and `sutra_studio_concept.jpg` (layout reference wireframe)
-- `sutractl` — v7 CLI runner (`run`, `build`, `emit`, `libs`, `check`, `watch`, `repl`, `studio`, `self-host`, `test`)
-- `studio/` — Sutra Studio (`sutra_studio.sutra`, 1,858 lines → `sutra-studio`, **87,474 bytes** static x86-64 ELF64, 12 routes incl. `GET /api/libraries` plus `GET /favicon.ico`, compile-time `STUDIO_PORT=7420`; plain white/black `ui/index.html`; `desktop_launcher.py`)
+- `assets/` — High-DPI branding assets: `sutra_logo.svg` (vector master), `sutra_logo.png` (`512×512` light), `sutra_logo_dark.png` (`512×512` dark), `sutra_icon_192.png`, `sutra_icon_512.png` (maskable 80% safe-zone), `sutra_icon.png`
+- `sutractl` — CLI runner (`run`, `build`, `emit`, `libs`, `check`, `watch`, `repl`, `studio`, `self-host`, `test`)
+- `studio/` — Sutra Studio (`sutra_studio.sutra`, 1,858 lines → `sutra-studio`, **87,480 bytes** static ELF64; plain white/black `ui/index.html`; `desktop_launcher.py`)
 - `stdlib/` — 16 pure-Sutra libraries + `catalog.json`
-- `apps/` — 13 showcase apps (incl. `13_os_file_manager.sutra` zero-libc OS file manager)
-- `examples/` — v4/v5/v6 demos + original `examples/v3/` programs
-- `site/` — Plain white/black static download page + embedded 131-byte WASM demo (`sutra_logo.png`, `sutra_icon.png`)
-- `install/` — Honest cross-platform installers (`linux/`, `windows/`, `macos/`, `android-termux/`)
+- `apps/` — 13 showcase apps (incl. `12_arm64_hello.sutra` and `13_os_file_manager.sutra`)
+- `examples/` — Core demos + original `examples/v3/` programs
+- `site/` — OS auto-detecting download center (`index.html`), installable offline PWA (`studio.html`, `manifest.json`, `sw.js`), and synced branding assets
+- `install/` — Honest cross-platform installers (`linux/`, `windows/`, `macos/`, `android-termux/`, `ios/`)
 - `docs/` — [`grammar_ebnf.md`](docs/grammar_ebnf.md), [`language_spec.md`](docs/language_spec.md), [`karaka_ir.md`](docs/karaka_ir.md)
 - `experimental/README.md` — Explicit scope boundary for experimental & deferred items
-- `tests/run_tests.sh` — **128 automated tests** — see `tests/run_tests.sh`
+- `tests/run_tests.sh` — Portable automated test suite (`HOME`-safe, Python fallbacks for optional tools)
 - `seed/sutra-v3` — Archived v3 bootstrap binary (not required for ongoing self-hosting)

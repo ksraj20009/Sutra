@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Sutra</title>
+  <path d="M352 152C336 122 302 104 256 104c-58 0-96 28-96 74 0 44 35 63 96 77 65 15 102 35 102 84 0 50-44 79-104 79-51 0-91-19-109-53" fill="none" stroke="#111111" stroke-width="50" stroke-linecap="square"/>
+  <line x1="56" y1="256" x2="456" y2="256" stroke="#111111" stroke-width="44" stroke-linecap="square"/>
+</svg>

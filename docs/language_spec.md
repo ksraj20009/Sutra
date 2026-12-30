@@ -24,10 +24,10 @@ target cuda      # (8): CUDA C++ GPU kernels (relu, sigmoid, matmul; emitted onl
 target wgsl      # (9): WebGPU WGSL compute shaders (relu, sigmoid; emitted only)
 ```
 
-## Compiler CLI Flags (`./sutra`, `363,093` bytes)
+## Compiler CLI Flags (`./sutra`, `368,856` bytes)
 - *(no args)* — reads Sutra source from `stdin`, writes compiled output to `stdout` (backward compatible).
-- `--version` — prints `Sutra v7.1.0` (exit `0`).
-- `--help` / `-h` — prints `Sutra v7 - self-hosted native compiler` usage summary (exit `0`).
+- `--version` — prints `Sutra v7.2.0` (exit `0`).
+- `--help` / `-h` — prints `Sutra v7.2.0 - self-hosted native compiler` usage summary (exit `0`).
 - `--libs` — native zero-libc `sys_getdents64` listing of sorted `*.sutra` modules inside `stdlib/` (least-privilege `allow folder "stdlib"`, exit `0`; prints `could not open stdlib directory` to `stderr` and exits `1` if missing).
 - `--check [<file>]` — multi-error check mode (`line N:C [E00X|W001] message (hint: ...)` to `stderr`; exit `0` when clean or warnings-only, `1` on errors).
 - `--check-json [<file>]` / `--check --json [<file>]` — emits `{"ok":bool,"errors":[{"line":N,"col":C,"severity":"error|warning","code":"E00X|W001","message":"...","hint":"..."}]}` to `stdout` (exit `0`; `"ok":true` when only `W001` warnings exist).
@@ -134,13 +134,14 @@ Pure-Sutra wrappers live in [`../stdlib/os.sutra`](../stdlib/os.sutra) and are s
 - **Hardware / RTL & Real-Time Robotics (`allow hw`):** `chip` (emitted-only Verilog-2001) and `realtime every <ms> ms for <cycles> cycles:` (monotonic `clock_gettime`/`clock_nanosleep`).
 - **Quantum Computing (`allow quantum`):** `quantum <1..8> qubits:` (`h`, `x`, `y`, `z`, `s`, `t`, `cnot`, `cz`, `swap`, `measure`), `target qasm` (OpenQASM 3.0), native SSE2 state-vector simulator (`qprob`, `qprob1`, projective `qmeas`).
 
-## Sutra Studio v7 (Plain White/Black Local IDE)
-Served on `http://127.0.0.1:7420` by `studio/sutra_studio.sutra` (1,858 lines → `studio/sutra-studio`, **87,474 bytes** static x86-64 ELF64, recompiled cleanly by `Sutra v7.1.0`, 61/61 API & security checks passed; compile-time `STUDIO_PORT=7420`):
-- **Classic zero-build UI (`studio/ui/index.html`):** plain `#ffffff` white default / `#0c0c0c` black toggle, sharp 0–2 px borders, zero gradients/pills, monochrome inline SVG emblem, responsive mobile pane switcher (`<= 900px`). Layout reference wireframe: `assets/sutra_studio_concept.jpg`.
-- **Workspace features:** `Files | Libs` sidebar (`Workspace` default / `Full OS` toggle + searchable/filterable 16-library browser with `Insert use` & `Open`), 0 px-aligned `.sutra` editor + docked `.defs.sutra` panel, live console, parallel code mirror (bottom horizontal scrollbar) with opt-in Local AI Bridge (`Scoped Mirror Only` default vs `Direct File Read + Diff Patch`; built-in hints fallback when offline), safety-gated terminal drawer (`Enable Terminal` OFF by default).
+## Sutra Studio v7.2 (Plain White/Black Local & Offline PWA IDE)
+Served on `http://127.0.0.1:7420` by `studio/sutra_studio.sutra` (1,858 lines → `studio/sutra-studio`, **87,480 bytes** static x86-64 ELF64, recompiled cleanly by `Sutra v7.2.0`, 61/61 API & security checks passed; compile-time `STUDIO_PORT=7420`):
+- **Classic zero-build UI (`studio/ui/index.html` & `site/studio.html`):** plain `#ffffff` white default / `#0c0c0c` black toggle, sharp 0–2 px borders, zero gradients/pills, high-DPI monochrome `S` + line emblem, installable offline PWA (`site/manifest.json`, cache-first `site/sw.js`).
+- **Desktop & Chromebook (`> 900px`):** persisted resizable split panes (including horizontal `rsDefs` resizer above docked `.defs.sutra`), native `<dialog closedby="any">` Command Palette (`Ctrl+K` / `Cmd+K`), keyboard shortcuts (`Ctrl+Enter` Run, `Ctrl+S` Save, `Ctrl+Shift+C` Check), and status bar (`Ln:Col`, active target, clickable `E`/`W` diagnostics count, compile time in `ms`).
+- **Mobile & Tablet (`<= 900px`):** touch-friendly bottom navigation bar (**Files/Libs**, **Code**, **Console**, **Preview**) with safe-area insets and `44×44px` coarse-pointer targets, quick-insert Sutra syntax toolbar (`allow`, `to`, `when`, `show`, `set`, `give back`, `:`, `Tab(4)`), and offline `localStorage` draft autosave.
+- **Workspace features:** `Files | Libs` sidebar (`Workspace` default / `Full OS` toggle + searchable/filterable 16-library browser with `Insert use` & `Open`), 0 px-aligned `.sutra` editor + docked `.defs.sutra` panel, live console, parallel code mirror with opt-in Local AI Bridge (`Scoped Mirror Only` default vs `Direct File Read + Diff Patch`; built-in hints fallback when offline), safety-gated terminal drawer (`Enable Terminal` OFF by default).
 - **Inbuilt Browser & Live Preview:** renders `target html` (`srcdoc`, `sandbox="allow-scripts allow-forms"` without `allow-same-origin`), interactive `target wasm` runner (`b64`), and separate-origin local server URLs inside a sandboxed `<iframe>`. External websites sending `X-Frame-Options`/CSP block framing inside browser-hosted IDEs; use `studio/desktop_launcher.py` (`./sutractl studio --desktop`) for standalone window mode (`pywebview` → Chromium/Chrome/Edge `--app=` → `webbrowser.open()`).
 - **12 Routes (plus `GET /favicon.ico`):** `GET /` (`/index.html`), `GET /api/files?dir=`, `GET /api/libraries`, `POST /api/file/{read,save,new,delete}`, `POST /api/check`, `POST /api/run`, `POST /api/emit`, `POST /api/exec`, `POST /api/ai/ask`. Compiles relative to workspace root (or validated parent dir for `../` imports).
 
-## Deferred Items & Note on "Clovia"
-- **Deferred:** Pure-assembly TLS 1.3/HTTPS, direct X11/Wayland/Win32 pixel GUI, and bare-metal kernel drivers (see [`../experimental/README.md`](../experimental/README.md)).
-- **"Clovia" note:** No component, file, or reference named **"Clovia"** existed anywhere in this repository; nothing was removed pending clarification from the user.
+## Deferred Items
+- **Deferred:** Pure-assembly TLS 1.3/HTTPS, direct X11/Wayland/Win32 pixel GUI, native PE32+ `.exe` / Mach-O emitters, and bare-metal kernel drivers (see [`../experimental/README.md`](../experimental/README.md)).

@@ -2,9 +2,11 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>Sutra Studio v7</title>
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Sutra Studio v7.2.0</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='2' fill='%23111111'/%3E%3Cpath d='M16.2 7.4C15.5 6.1 14 5.4 12 5.4c-2.5 0-4.2 1.2-4.2 3.1 0 1.9 1.5 2.7 4.2 3.3 2.8.6 4.4 1.5 4.4 3.5 0 2.1-1.9 3.3-4.5 3.3-2.2 0-3.9-.8-4.7-2.2' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='square'/%3E%3Cline x1='2.5' y1='12' x2='21.5' y2='12' stroke='%23ffffff' stroke-width='2.2'/%3E%3C/svg%3E">
   <style>
     :root {
@@ -1634,6 +1636,127 @@
     .toast.err { border-color: var(--err); color: var(--err); background: var(--err-bg); }
     .toast.ok { border-color: var(--ok); color: var(--ok); }
 
+
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    dialog.cmd-palette {
+      inline-size: min(560px, 94vw);
+      padding: 0;
+      margin-block-start: 10vh;
+      margin-block-end: auto;
+    }
+    .cmd-palette-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-block-end: 1px solid var(--border);
+      background: var(--bg-pane-hdr);
+    }
+    .cmd-palette-head input {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      padding: 6px 8px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      background: var(--bg-input);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 0;
+    }
+    .cmd-palette-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      max-block-size: min(52vh, 380px);
+      overflow-y: auto;
+    }
+    .cmd-palette-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-block-end: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 12.5px;
+    }
+    .cmd-palette-item:last-child { border-block-end: 0; }
+    .cmd-palette-item[aria-selected="true"],
+    .cmd-palette-item:hover {
+      background: var(--bg-active);
+    }
+    .cmd-palette-meta {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+    .sb-btn {
+      background: none;
+      border: 0;
+      padding: 0 2px;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+    .sb-btn:hover { text-decoration: underline; }
+    .sb-btn.has-err { color: var(--err); font-weight: 600; }
+    .sb-btn.has-warn { color: var(--warn); font-weight: 600; }
+
+    /* Mobile quick-insert syntax bar (hidden on desktop) */
+    .mobile-syntax-bar {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      overflow-x: auto;
+      background: var(--bg-pane-hdr);
+      border-block-start: 1px solid var(--border);
+      scrollbar-width: none;
+      flex: 0 0 auto;
+    }
+    .mobile-syntax-bar::-webkit-scrollbar { display: none; }
+    .mobile-syntax-bar button {
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--bg-pane);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 0;
+      cursor: pointer;
+    }
+    .mobile-syntax-bar button:active {
+      background: var(--bg-active);
+    }
+    @media (pointer: coarse) {
+      .mobile-nav button,
+      .mobile-syntax-bar button,
+      .toolbar .btn,
+      .toolbar .ctrl {
+        min-block-size: 40px;
+      }
+      .mobile-nav button {
+        min-block-size: 44px;
+      }
+    }
+    .resizer-defs {
+      flex: 0 0 4px;
+      cursor: row-resize;
+      background: var(--border);
+    }
+    .resizer-defs:hover,
+    .resizer-defs.dragging {
+      background: var(--accent);
+    }
+
     /* Mid-size laptop / Chromebook */
     @media (max-width: 1120px) and (min-width: 901px) {
       .workspace {
@@ -1648,10 +1771,48 @@
       }
     }
 
-    /* Phone / Narrow Tablet responsive stacked tabs */
+    /* Phone / Narrow Tablet responsive stacked tabs with bottom nav */
     @media (max-width: 900px) {
+      .app-shell {
+        grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+        grid-template-areas:
+          "toolbar"
+          "workspace"
+          "syntaxbar"
+          "mobilenav"
+          "terminal";
+        padding-block-start: env(safe-area-inset-top, 0px);
+      }
+      .statusbar {
+        display: none;
+      }
       .mobile-nav {
         display: flex;
+        position: static;
+        border-block-start: 1px solid var(--border-strong);
+        border-block-end: 0;
+        padding-block-end: env(safe-area-inset-bottom, 0px);
+        padding-inline-start: env(safe-area-inset-left, 0px);
+        padding-inline-end: env(safe-area-inset-right, 0px);
+        background: var(--bg-toolbar);
+      }
+      .mobile-nav button {
+        min-block-size: 44px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .workspace[data-mobile-pane="editor"] ~ .mobile-syntax-bar,
+      .app-shell:has(.workspace[data-mobile-pane="editor"]) .mobile-syntax-bar {
+        display: flex;
+      }
+      .mobile-syntax-bar {
+        grid-area: syntaxbar;
+      }
+      .terminal-drawer.collapsed {
+        display: none;
+      }
+      .code-input, .mirror-list {
+        scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
       }
       .toolbar {
         gap: 4px;
@@ -1709,7 +1870,7 @@
           <line x1="2" y1="12" x2="22" y2="12" stroke="currentColor" stroke-width="2.2"/>
         </svg>
         <span>Sutra Studio</span>
-        <span class="version-badge">v7</span>
+        <span class="version-badge">v7.2</span>
       </div>
 
       <span class="tb-sep" aria-hidden="true"></span>
@@ -1739,6 +1900,9 @@
           <option value="ir">ir</option>
           <option value="qasm">qasm</option>
           <option value="verilog">verilog</option>
+          <option value="arm64">arm64</option>
+          <option value="cuda">cuda</option>
+          <option value="wgsl">wgsl</option>
         </select>
         <button type="button" class="btn" id="btnEmit" title="Emit target via Kāraka-IR">Emit</button>
       </div>
@@ -1752,6 +1916,7 @@
           <option value="mirror">Layout: Mirror + AI</option>
           <option value="preview">Layout: Preview</option>
         </select>
+        <button type="button" class="btn" id="btnCmdPalette" title="Command Palette (Ctrl+K / Cmd+K)">Ctrl+K</button>
         <button type="button" class="btn" id="btnTheme" title="Toggle white / black theme">Black</button>
         <button type="button" class="status-pill offline" id="connPill" title="Click to retry backend connection">
           <span class="status-dot"></span>
@@ -1760,11 +1925,11 @@
       </div>
     </header>
 
-    <!-- Mobile Pane Switcher (visible <= 900px) -->
+    <!-- Mobile Pane Switcher (bottom bar on <= 900px) -->
     <nav class="mobile-nav" id="mobileNav" aria-label="Workspace panes">
-      <button type="button" data-mpane="explorer" aria-pressed="false">Files</button>
-      <button type="button" data-mpane="editor" aria-pressed="true">Editor</button>
-      <button type="button" data-mpane="rightpane" aria-pressed="false">Output</button>
+      <button type="button" data-mpane="explorer" aria-pressed="false">Files/Libs</button>
+      <button type="button" data-mpane="editor" aria-pressed="true">Code</button>
+      <button type="button" data-mpane="rightpane" aria-pressed="false">Console</button>
       <button type="button" data-mpane="preview" aria-pressed="false">Preview</button>
     </nav>
 
@@ -1852,6 +2017,8 @@
               <textarea id="mainCode" class="code-input scroller" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="Main Sutra code editor"></textarea>
             </div>
           </div>
+
+          <div class="resizer-defs" id="rsDefs" role="separator" aria-orientation="horizontal" aria-label="Resize definitions panel"></div>
 
           <!-- Docked Custom Definitions Sub-File (.defs.sutra) -->
           <div class="defs-panel" id="defsPanel">
@@ -1999,6 +2166,18 @@
       </section>
     </main>
 
+    <!-- Mobile Quick-Insert Syntax Bar (visible <= 900px on Code pane) -->
+    <div class="mobile-syntax-bar" id="mobileSyntaxBar" role="toolbar" aria-label="Quick insert Sutra syntax">
+      <button type="button" data-qins="allow ">allow</button>
+      <button type="button" data-qins="to ">to</button>
+      <button type="button" data-qins="when ">when</button>
+      <button type="button" data-qins="show ">show</button>
+      <button type="button" data-qins="set ">set</button>
+      <button type="button" data-qins="give back ">give back</button>
+      <button type="button" data-qins=":">:</button>
+      <button type="button" data-qins="    ">Tab(4)</button>
+    </div>
+
     <!-- Bottom Collapsible Integrated Terminal Drawer -->
     <section class="terminal-drawer collapsed" id="terminalDrawer" aria-label="Integrated terminal">
       <div class="resizer-h" id="rsTerm" role="separator" aria-orientation="horizontal" aria-label="Resize terminal drawer"></div>
@@ -2029,11 +2208,14 @@
     <!-- Status Bar -->
     <footer class="statusbar" aria-label="Editor status">
       <span id="sbPos">Ln 1, Col 1</span>
-      <span id="sbMode">Sutra v7</span>
+      <span id="sbTarget">target: elf</span>
+      <button type="button" class="sb-btn" id="sbDiag" title="Jump to first diagnostic">0E 0W</button>
+      <span id="sbCompileMs">compile: —</span>
       <span id="sbDefs">Defs: 0 symbols</span>
       <span class="sb-right">
+        <span id="sbMode">Sutra v7.2</span>
         <span id="sbScope">Scope: Workspace</span>
-        <span id="sbHints">Ctrl+Enter Run &middot; Ctrl+S Save &middot; Ctrl+Space Complete</span>
+        <span id="sbHints">Ctrl+K Commands &middot; Ctrl+Enter Run &middot; Ctrl+S Save</span>
       </span>
     </footer>
   </div>
@@ -2068,11 +2250,21 @@
     </form>
   </dialog>
 
+  <!-- Native Modal Dialog: Command Palette (Ctrl+K / Cmd+K) -->
+  <dialog id="dlgCmd" class="cmd-palette" closedby="any" aria-labelledby="dlgCmdTitle">
+    <h1 id="dlgCmdTitle" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0">Command Palette</h1>
+    <div class="cmd-palette-head">
+      <input type="search" id="cmdInput" placeholder="Type a command, file, target, or stdlib name…" autocomplete="off" spellcheck="false" aria-label="Filter commands" autofocus>
+      <button type="button" class="btn btn-sm" id="btnCmdClose" aria-label="Close command palette">Esc</button>
+    </div>
+    <ul class="cmd-palette-list scroller" id="cmdList" role="listbox" aria-label="Commands"></ul>
+  </dialog>
+
   <script>
     (() => {
       "use strict";
 
-      /* ---- Constants: Sutra v6 vocabulary ---- */
+      /* ---- Constants: Sutra v7.2 vocabulary ---- */
       const SUTRA_KEYWORDS = [
         "to", "give", "back", "set", "create", "make", "be", "if", "when", "otherwise", "else",
         "while", "repeat", "times", "try", "fails", "it", "use", "defs", "define", "keep", "as",
@@ -2098,11 +2290,11 @@
       /* ---- Offline Demo Workspace ---- */
       const DEMO_FILES = {
         "demo.sutra": [
-          "# Sutra v6 Interactive Studio Demo",
+          "# Sutra v7.2 Interactive Studio Demo",
           "allow screen",
           'use defs "demo.defs.sutra"',
           "",
-          "define app_title as \"Sutra Studio v6\"",
+          "define app_title as \"Sutra Studio v7.2\"",
           'keep greeting as "Namaste"',
           "",
           "to compute_score with n:",
@@ -2353,9 +2545,15 @@
       }
 
       /* ---- Backend REST API Client ---- */
+      function isStaticPwa() {
+        if (document.documentElement.dataset.staticPwa === "1") return true;
+        if (location.protocol === "file:") return true;
+        return false;
+      }
+
       async function apiCall(method, url, body, timeoutMs = 15000) {
-        if (location.protocol === "file:") {
-          throw new Error("Offline Demo (file://)");
+        if (isStaticPwa()) {
+          throw new Error("Offline PWA mode");
         }
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -2371,6 +2569,9 @@
           try {
             data = text ? JSON.parse(text) : {};
           } catch {
+            if (resp.status >= 400) {
+              throw new Error(`No Sutra backend at ${url} (HTTP ${resp.status})`);
+            }
             data = { ok: false, error: `Invalid JSON from ${url} (HTTP ${resp.status})` };
           }
           if (!state.connected) {
@@ -2458,12 +2659,14 @@
         };
       }
 
-      async function loadLibraries() {
+      async function loadLibraries(force = false) {
         let data = null;
-        try {
-          data = await apiCall("GET", "/api/libraries");
-        } catch {
-          data = null;
+        if (state.connected || (force && !isStaticPwa())) {
+          try {
+            data = await apiCall("GET", "/api/libraries");
+          } catch {
+            data = null;
+          }
         }
         const rawList = Array.isArray(data)
           ? data
@@ -3384,6 +3587,86 @@
         const b = $("diagCountBadge");
         b.textContent = diags.length === 0 ? "0 issues" : `${errs} err, ${warns} warn`;
         b.className = "badge " + (errs > 0 ? "err" : warns > 0 ? "warn" : "ok");
+        const sb = $("sbDiag");
+        if (sb) {
+          sb.textContent = `${errs}E ${warns}W`;
+          sb.className = "sb-btn" + (errs > 0 ? " has-err" : warns > 0 ? " has-warn" : "");
+        }
+        updateTargetStatus();
+      }
+
+      function updateTargetStatus() {
+        const elT = $("sbTarget");
+        if (!elT) return;
+        const tab = activeTab();
+        const m = tab ? (tab.content || "").match(/^\s*target\s+([a-z0-9_]+)/m) : null;
+        elT.textContent = `target: ${m ? m[1] : ($("emitTarget") ? $("emitTarget").value : "elf")}`;
+      }
+
+      const DRAFTS_KEY = "sutra_studio_drafts_v1";
+      const SPLITS_KEY = "sutra_studio_splits_v1";
+      let draftTimer = null;
+
+      function scheduleDraftSave() {
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(() => {
+          const tab = activeTab();
+          if (!tab) return;
+          try {
+            const raw = localStorage.getItem(DRAFTS_KEY);
+            const drafts = raw ? JSON.parse(raw) : {};
+            drafts[tab.path] = {
+              content: $("mainCode").value,
+              defsContent: $("defsCode").value,
+              updatedAt: Date.now()
+            };
+            drafts.__lastPath = tab.path;
+            localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+          } catch {}
+        }, 350);
+      }
+
+      function loadDraftsMap() {
+        try {
+          const raw = localStorage.getItem(DRAFTS_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch {
+          return {};
+        }
+      }
+
+      function saveSplits() {
+        try {
+          const rs = getComputedStyle(document.documentElement);
+          localStorage.setItem(SPLITS_KEY, JSON.stringify({
+            wSidebar: rs.getPropertyValue("--w-sidebar").trim(),
+            frEditor: rs.getPropertyValue("--fr-editor").trim(),
+            wPreview: rs.getPropertyValue("--w-preview").trim(),
+            hTerminal: rs.getPropertyValue("--h-terminal").trim(),
+            hDefs: rs.getPropertyValue("--h-defs").trim()
+          }));
+        } catch {}
+      }
+
+      function restoreSplits() {
+        try {
+          const raw = localStorage.getItem(SPLITS_KEY);
+          if (!raw) return;
+          const s = JSON.parse(raw);
+          const root = document.documentElement.style;
+          if (s.wSidebar) root.setProperty("--w-sidebar", s.wSidebar);
+          if (s.frEditor) root.setProperty("--fr-editor", s.frEditor);
+          if (s.wPreview) root.setProperty("--w-preview", s.wPreview);
+          if (s.hTerminal) root.setProperty("--h-terminal", s.hTerminal);
+          if (s.hDefs) root.setProperty("--h-defs", s.hDefs);
+        } catch {}
+      }
+
+      function updateCompileMsStatus(data) {
+        const sb = $("sbCompileMs");
+        if (!sb) return;
+        const cMs = data && typeof data.compile_ms === "number" ? data.compile_ms : null;
+        sb.textContent = cMs !== null ? `compile: ${cMs}ms` : "compile: —";
       }
 
       /* ---- Parallel Code Mirror ---- */
@@ -3597,6 +3880,7 @@ else{
             };
           }
         }
+        updateCompileMsStatus(data);
         renderConsoleResult(data);
         if (data && data.preview_html) {
           setPreviewSrcdoc(data.preview_html, "html");
@@ -3938,6 +4222,28 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
           const w = Math.max(200, Math.min(680, basePrev - dx));
           document.documentElement.style.setProperty("--w-preview", `${w}px`);
         });
+        const rsDefs = $("rsDefs");
+        if (rsDefs) {
+          rsDefs.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            rsDefs.setPointerCapture(e.pointerId);
+            rsDefs.classList.add("dragging");
+            const startY = e.clientY;
+            const startH = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--h-defs"), 10) || 152;
+            const move = (ev) => {
+              const h = Math.max(80, Math.min(440, startH + (startY - ev.clientY)));
+              document.documentElement.style.setProperty("--h-defs", `${h}px`);
+            };
+            const up = () => {
+              rsDefs.classList.remove("dragging");
+              rsDefs.removeEventListener("pointermove", move);
+              rsDefs.removeEventListener("pointerup", up);
+              saveSplits();
+            };
+            rsDefs.addEventListener("pointermove", move);
+            rsDefs.addEventListener("pointerup", up);
+          });
+        }
         const rsTerm = $("rsTerm");
         rsTerm.addEventListener("pointerdown", (e) => {
           e.preventDefault();
@@ -3953,9 +4259,14 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
             rsTerm.classList.remove("dragging");
             rsTerm.removeEventListener("pointermove", move);
             rsTerm.removeEventListener("pointerup", up);
+            saveSplits();
           };
           rsTerm.addEventListener("pointermove", move);
           rsTerm.addEventListener("pointerup", up);
+        });
+        ["rs1", "rs2", "rs3"].forEach((id) => {
+          const elR = $(id);
+          if (elR) elR.addEventListener("pointerup", saveSplits);
         });
       }
 
@@ -3968,6 +4279,7 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
         renderTabs();
         syncAllEditorViews();
         scheduleCheck();
+        scheduleDraftSave();
       }
 
       function onDefsCodeEdited() {
@@ -4079,6 +4391,10 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
         $("layoutPreset").addEventListener("change", (e) => applyLayout(e.target.value));
         $("btnTheme").addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
         $("connPill").addEventListener("click", async () => {
+          if (isStaticPwa()) {
+            showToast("Offline PWA Demo mode. Run ./sutractl studio on Linux/WSL2/Docker for native execution.");
+            return;
+          }
           await loadDir(state.currentDir);
           await runCheckNow();
           showToast(state.connected ? "Connected to Sutra Studio backend." : "Still offline — running in Demo mode.", state.connected ? "ok" : "err");
@@ -4273,10 +4589,161 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
           });
         });
 
+
+        // Command Palette (Ctrl+K / Cmd+K)
+        let cmdItems = [];
+        let cmdSel = 0;
+
+        function buildCommandList() {
+          const items = [
+            { label: "Run File", meta: "Ctrl+Enter", run: () => runCurrentFile() },
+            { label: "Save File & Defs", meta: "Ctrl+S", run: () => saveActiveFile() },
+            { label: "Check Code (Diagnostics)", meta: "Ctrl+Shift+C", run: () => runCheckNow() },
+            { label: "Toggle Theme (White / Black)", meta: "theme", run: () => $("btnTheme").click() },
+            { label: "Toggle Terminal Drawer", meta: "Ctrl+`", run: () => toggleTerminal() },
+            { label: "Layout: Spyder", meta: "layout", run: () => { $("layoutPreset").value = "spyder"; $("layoutPreset").dispatchEvent(new Event("change")); } },
+            { label: "Layout: Focus", meta: "layout", run: () => { $("layoutPreset").value = "focus"; $("layoutPreset").dispatchEvent(new Event("change")); } },
+            { label: "Layout: Mirror + AI", meta: "layout", run: () => { $("layoutPreset").value = "mirror"; $("layoutPreset").dispatchEvent(new Event("change")); } },
+            { label: "Layout: Preview", meta: "layout", run: () => { $("layoutPreset").value = "preview"; $("layoutPreset").dispatchEvent(new Event("change")); } }
+          ];
+          ["html", "wasm", "sql", "ir", "qasm", "verilog", "arm64", "cuda", "wgsl"].forEach((tgt) => {
+            items.push({
+              label: `Emit target: ${tgt}`,
+              meta: "emit",
+              run: () => { $("emitTarget").value = tgt; updateTargetStatus(); emitCurrentTarget(); }
+            });
+          });
+          const seenPaths = new Set();
+          for (const t of state.tabs) {
+            seenPaths.add(t.path);
+            items.push({ label: `Switch to: ${t.path}`, meta: "open tab", run: () => activateTab(t.path) });
+          }
+          for (const e of state.entries) {
+            if (e.type === "file") {
+              const p = joinPath(state.currentDir, e.name);
+              if (!seenPaths.has(p)) {
+                items.push({ label: `Open file: ${e.name}`, meta: "file", run: () => openFile(p) });
+              }
+            }
+          }
+          for (const lib of (state.libraries || [])) {
+            items.push({
+              label: `Insert use "stdlib/${lib.file}"`,
+              meta: lib.category || "stdlib",
+              run: () => {
+                if (typeof insertUseForLibrary === "function") insertUseForLibrary(lib);
+                else {
+                  const ta = $("mainCode");
+                  const line = `use "stdlib/${lib.file}"\n`;
+                  if (!ta.value.includes(`stdlib/${lib.file}`)) {
+                    ta.value = line + ta.value;
+                    onMainCodeEdited();
+                  }
+                  showToast(`Inserted use "stdlib/${lib.file}"`, "ok");
+                }
+              }
+            });
+          }
+          return items;
+        }
+
+        function renderCmdList() {
+          const q = ($("cmdInput").value || "").trim().toLowerCase();
+          const all = buildCommandList();
+          cmdItems = q ? all.filter((it) => (it.label + " " + it.meta).toLowerCase().includes(q)) : all;
+          cmdSel = Math.min(cmdSel, Math.max(0, cmdItems.length - 1));
+          const ul = $("cmdList");
+          ul.replaceChildren();
+          if (cmdItems.length === 0) {
+            ul.appendChild(el("li", { class: "cmd-palette-item", text: "No matching commands." }));
+            return;
+          }
+          cmdItems.forEach((it, idx) => {
+            const li = el(
+              "li",
+              {
+                class: "cmd-palette-item",
+                role: "option",
+                "aria-selected": String(idx === cmdSel),
+                onclick: () => { $("dlgCmd").close("run"); it.run(); }
+              },
+              el("span", { text: it.label }),
+              el("span", { class: "cmd-palette-meta", text: it.meta })
+            );
+            ul.appendChild(li);
+          });
+        }
+
+        function openCommandPalette() {
+          const dlg = $("dlgCmd");
+          if (!dlg || dlg.open) return;
+          $("cmdInput").value = "";
+          cmdSel = 0;
+          renderCmdList();
+          dlg.showModal();
+          $("cmdInput").focus();
+        }
+
+        $("btnCmdPalette").addEventListener("click", openCommandPalette);
+        $("btnCmdClose").addEventListener("click", () => $("dlgCmd").close("cancel"));
+        $("cmdInput").addEventListener("input", () => { cmdSel = 0; renderCmdList(); });
+        $("cmdInput").addEventListener("keydown", (e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            cmdSel = Math.min(cmdItems.length - 1, cmdSel + 1);
+            renderCmdList();
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            cmdSel = Math.max(0, cmdSel - 1);
+            renderCmdList();
+          } else if (e.key === "Enter" && cmdItems[cmdSel]) {
+            e.preventDefault();
+            const picked = cmdItems[cmdSel];
+            $("dlgCmd").close("run");
+            picked.run();
+          }
+        });
+        $("emitTarget").addEventListener("change", updateTargetStatus);
+        $("sbDiag").addEventListener("click", () => {
+          const tab = activeTab();
+          if (tab && tab.diagnostics && tab.diagnostics.length) {
+            const d = tab.diagnostics[0];
+            jumpToLine(d.line || 1, d.col || 1);
+          }
+        });
+
+        // Mobile quick-insert syntax toolbar
+        document.querySelectorAll("[data-qins]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const snip = btn.getAttribute("data-qins") || "";
+            const ta = $("mainCode");
+            const start = ta.selectionStart ?? ta.value.length;
+            const end = ta.selectionEnd ?? start;
+            ta.value = ta.value.slice(0, start) + snip + ta.value.slice(end);
+            const caret = start + snip.length;
+            ta.selectionStart = ta.selectionEnd = caret;
+            ta.focus();
+            onMainCodeEdited();
+          });
+        });
+
+        // Fallback click-outside dismiss for browsers without <dialog closedby="any"> (Safari)
+        if (!("closedBy" in HTMLDialogElement.prototype)) {
+          const dlg = $("dlgCmd");
+          let downOutside = false;
+          const isOutside = (ev) => {
+            const r = dlg.getBoundingClientRect();
+            return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+          };
+          dlg.addEventListener("pointerdown", (ev) => { downOutside = isOutside(ev); });
+          dlg.addEventListener("pointerup", (ev) => { if (downOutside && isOutside(ev)) dlg.close("cancel"); });
+        }
+
         // Global shortcuts
         window.addEventListener("keydown", (e) => {
           const mod = e.ctrlKey || e.metaKey;
-          if (mod && e.key === "Enter") { e.preventDefault(); runCurrentFile(); }
+          if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); openCommandPalette(); }
+          else if (mod && e.key === "Enter") { e.preventDefault(); runCurrentFile(); }
           else if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); saveActiveFile(); }
           else if (mod && e.shiftKey && e.key.toLowerCase() === "c") { e.preventDefault(); runCheckNow(); }
           else if (mod && e.key === "`") { e.preventDefault(); toggleTerminal(); }
@@ -4289,6 +4756,7 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
           const savedTheme = localStorage.getItem("sutra_studio_theme_v2");
           if (savedTheme === "light" || savedTheme === "dark") applyTheme(savedTheme);
         } catch {}
+        restoreSplits();
         wireEvents();
         initResizers();
         setWelcomePreview();
@@ -4303,11 +4771,19 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
           await openFile(joinPath(state.currentDir, "apps/05_quantum_lab.sutra"));
         } else if (!state.connected) {
           await openFile("demo.sutra");
+          const drafts = loadDraftsMap();
+          const d = drafts["demo.sutra"];
+          if (d && typeof d.content === "string" && d.content !== $("mainCode").value) {
+            $("mainCode").value = d.content;
+            if (typeof d.defsContent === "string") $("defsCode").value = d.defsContent;
+            onMainCodeEdited();
+            showToast("Restored offline autosave draft.", "ok");
+          }
         } else {
           // Ensure an editable tab exists even in empty dir
           state.tabs.push({
             path: joinPath(state.currentDir, "scratch.sutra"),
-            content: '# Sutra v6 Scratchpad\nallow screen\nshow "Hello from Sutra Studio!"\n',
+            content: '# Sutra v7.2 Scratchpad\nallow screen\nshow "Hello from Sutra Studio!"\n',
             savedContent: "",
             defsPath: joinPath(state.currentDir, "scratch.defs.sutra"),
             defsContent: "# Paired custom definitions\n",

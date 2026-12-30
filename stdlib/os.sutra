@@ -1,4 +1,4 @@
-# Sutra v6 Standard Library — Zero-Libc Linux OS Helpers
+# Sutra v7.2.0 Standard Library — Zero-Libc Linux OS Helpers
 #
 # Required capabilities in the importing program:
 #   - `allow os`   : required for dynamic-path folder/file syscalls

@@ -146,6 +146,10 @@ shared outlen
 shared text kir_tmp size 200
 shared list kir_val1 size 4000
 shared list kir_val2 size 4000
+shared list a64_vtok size 32
+shared a64_vcount
+shared list a64_bl_at size 256
+shared a64_bl_count
 
 # ---- v4 multi-file use import tracking
 shared bytes used_names size 20000
@@ -4485,7 +4489,7 @@ to karana_name with kr:
 
 to emit_kir_dump:
     set outlen to 0
-    do ob_str of "# Sutra v7 Unified Karaka-IR (K-IR) Dump"
+    do ob_str of "# Sutra v7.2.0 Unified Karaka-IR (K-IR) Dump"
     do ob_nl
     set i to 0
     while i is less than kircount:
@@ -6594,10 +6598,133 @@ to a64_movz with rd, imm16:
     set ins to 3531603968 plus ((imm16 remainder 65536) times 32) plus rd
     do ob_u32 of ins
 
+to a64_movz_hw with rd, imm16, hw:
+    set ins to 3531603968 plus (hw times 2097152) plus ((imm16 remainder 65536) times 32) plus rd
+    do ob_u32 of ins
+
+to a64_movk_hw with rd, imm16, hw:
+    set ins to 4068474880 plus (hw times 2097152) plus ((imm16 remainder 65536) times 32) plus rd
+    do ob_u32 of ins
+
+to a64_load_imm64 with rd, v:
+    set x to v
+    set i to 0
+    while i is less than 4:
+        set lo to x remainder 65536
+        set hi to x divided by 65536
+        if lo is less than 0:
+            increase lo by 65536
+            decrease hi by 1
+        if i is 0:
+            do a64_movz_hw of rd, lo, 0
+        otherwise if lo is not 0:
+            do a64_movk_hw of rd, lo, i
+        set x to hi
+        increase i by 1
+
+to a64_ldr_sp with rt, off:
+    set ins to 4181721088 plus ((off divided by 8) times 1024) plus 992 plus rt
+    do ob_u32 of ins
+
+to a64_str_sp with rt, off:
+    set ins to 4177526784 plus ((off divided by 8) times 1024) plus 992 plus rt
+    do ob_u32 of ins
+
+to a64_add_reg with rd, rn, rm:
+    set ins to 2332033024 plus (rm times 65536) plus (rn times 32) plus rd
+    do ob_u32 of ins
+
+to a64_sub_reg with rd, rn, rm:
+    set ins to 3405774848 plus (rm times 65536) plus (rn times 32) plus rd
+    do ob_u32 of ins
+
+to a64_find_var with t:
+    set i to 0
+    while i is less than a64_vcount:
+        if (same of item i of a64_vtok, t) is 1:
+            give back i
+        increase i by 1
+    give back -1
+
+to a64_ensure_var with t:
+    set found to a64_find_var of t
+    if found is at least 0:
+        give back found
+    if a64_vcount is at least 24:
+        give back -1
+    set idx to a64_vcount
+    set item idx of a64_vtok to t
+    increase a64_vcount by 1
+    give back idx
+
+to a64_load_operand with rd, tok_i:
+    if item tok_i of kind is 2:
+        do a64_load_imm64 of rd, item tok_i of value
+        give back 1
+    set vi to a64_find_var of tok_i
+    if vi is at least 0:
+        do a64_ldr_sp of rd, (vi times 8)
+        give back 1
+    give back 0
+
+to a64_emit_itoa:
+    # Input: x0 = signed 64-bit integer; scratch buffer at [sp, #208..#239]
+    # Uses x9=ptr, x10=len, x11=is_neg, x12=10, x13=quot, x14=rem/char
+    # add x9, sp, #239
+    do ob_u32 of 2432942057
+    # movz x14, #10; strb w14, [x9]
+    do a64_movz of 14, 10
+    do ob_u32 of 956301614
+    # movz x10, #1; movz x11, #0; movz x12, #10
+    do a64_movz of 10, 1
+    do a64_movz of 11, 0
+    do a64_movz of 12, 10
+    # subs xzr, x0, #0; b.ge +3 instructions (+12 bytes, lands on udiv)
+    do ob_u32 of 4043309087
+    do ob_u32 of 1409286250
+    # movz x11, #1; sub x0, xzr, x0
+    do a64_movz of 11, 1
+    do a64_sub_reg of 0, 31, 0
+    # loop: udiv x13, x0, x12
+    set loop_at to outlen
+    do ob_u32 of 2597062669
+    # msub x14, x13, x12, x0 (x0 - x13 * x12)
+    do ob_u32 of 2601288110
+    # add x14, x14, #48
+    do ob_u32 of 2432745934
+    # sub x9, x9, #1; strb w14, [x9]; add x10, x10, #1
+    do ob_u32 of 3506439465
+    do ob_u32 of 956301614
+    do ob_u32 of 2432697674
+    # mov x0, x13 (add x0, x13, xzr)
+    do a64_add_reg of 0, 13, 31
+    # cbnz x0, loop
+    set b_off to (loop_at minus outlen) divided by 4
+    if b_off is less than 0:
+        increase b_off by 524288
+    do ob_u32 of (3036676096 plus (b_off times 32) plus 0)
+    # cbz x11, +5 instructions (+20 bytes, skips '-' block, lands on movz x0,#1)
+    do ob_u32 of 3019899051
+    # sub x9, x9, #1; movz x14, #45; strb w14, [x9]; add x10, x10, #1
+    do ob_u32 of 3506439465
+    do a64_movz of 14, 45
+    do ob_u32 of 956301614
+    do ob_u32 of 2432697674
+    # write(1, x9, x10): mov x0,#1; mov x1,x9; mov x2,x10; mov x8,#64; svc #0; ret
+    do a64_movz of 0, 1
+    do a64_add_reg of 1, 9, 31
+    do a64_add_reg of 2, 10, 31
+    do a64_movz of 8, 64
+    do ob_u32 of 3556769793
+    do ob_u32 of 3596551104
+
 to emit_arm64:
     # Standalone Linux AArch64 (EM_AARCH64=183) statically linked ELF64 binary
     # Entry at 0x400078 (offset 120 = 64 ELF header + 56 program header)
+    # Supports: say/show/print "..." | set/make <var> to/be <int|var> [plus|minus <int|var>] | say/show/print <var|int>
     set outlen to 0
+    set a64_vcount to 0
+    set a64_bl_count to 0
     # ELF64 header (64 bytes)
     do ob_byte of 127
     do ob_byte of 69
@@ -6635,7 +6762,8 @@ to emit_arm64:
     do ob_u64 of 0
     do ob_u64 of 65536
     # Code section at offset 120 (0x78)
-    # Collect string literal say statements from top-level lines
+    # Prologue: sub sp, sp, #256 (24 int64 slots + 32-byte itoa scratch buffer)
+    do ob_u32 of 3506701311
     set str_pos_count to 0
     set rr to 0
     while rr is less than lines:
@@ -6654,11 +6782,42 @@ to emit_arm64:
                     do a64_movz of 8, 64
                     do ob_u32 of 3556769793
                     increase str_pos_count by 1
+                otherwise if (a64_load_operand of 0, vt) is 1:
+                    if a64_bl_count is less than 256:
+                        set item a64_bl_count of a64_bl_at to outlen
+                        increase a64_bl_count by 1
+                    do ob_u32 of 2483027968
+            otherwise if ((tok_is of f, "set") is 1 or (tok_is of f, "make") is 1) and (f plus 3) is less than e:
+                if (tok_is of (f plus 2), "to") is 1 or (tok_is of (f plus 2), "be") is 1:
+                    set dst_t to f plus 1
+                    set op1_t to f plus 3
+                    if (a64_load_operand of 0, op1_t) is 1:
+                        if (f plus 5) is less than e:
+                            if (tok_is of (f plus 4), "plus") is 1:
+                                if (a64_load_operand of 1, (f plus 5)) is 1:
+                                    do a64_add_reg of 0, 0, 1
+                            otherwise if (tok_is of (f plus 4), "minus") is 1:
+                                if (a64_load_operand of 1, (f plus 5)) is 1:
+                                    do a64_sub_reg of 0, 0, 1
+                        set slot_i to a64_ensure_var of dst_t
+                        if slot_i is at least 0:
+                            do a64_str_sp of 0, (slot_i times 8)
         increase rr by 1
-    # Exit cleanly: mov x0,#0; mov x8,#93; svc #0
+    # Epilogue: add sp, sp, #256; mov x0,#0; mov x8,#93; svc #0
+    do ob_u32 of 2432959487
     do a64_movz of 0, 0
     do a64_movz of 8, 93
     do ob_u32 of 3556769793
+    # Emit shared itoa64 subroutine if any integer say/show/print was emitted
+    if a64_bl_count is more than 0:
+        set itoa_at to outlen
+        do a64_emit_itoa
+        set i to 0
+        while i is less than a64_bl_count:
+            set call_at to item i of a64_bl_at
+            set rel_words to (itoa_at minus call_at) divided by 4
+            do ob_patch32 of call_at, (2483027968 plus (rel_words remainder 67108864))
+            increase i by 1
     # Append string literal data + newline and patch ADR instructions
     set i to 0
     while i is less than str_pos_count:
@@ -8237,13 +8396,13 @@ set argc_n to args count
 if argc_n is more than 1:
     arg 1 into cli_arg
     if cli_arg is "--version":
-        say "Sutra v7.1.0"
+        say "Sutra v7.2.0"
         set cli_done to 1
     otherwise if cli_arg is "--libs":
         do show_stdlib_libs
         set cli_done to 1
     otherwise if cli_arg is "--help" or cli_arg is "-h":
-        say "Sutra v7 - self-hosted native compiler"
+        say "Sutra v7.2.0 - self-hosted native compiler"
         say "Usage: sutra [--version | --help | --libs | --check [--json] [file] | --check-json [file]]"
         say "With no arguments, reads Sutra source from stdin and writes output to stdout."
         set cli_done to 1

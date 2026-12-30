@@ -1,4 +1,4 @@
-# Sutra v6 Showcase App 13 — Zero-Libc OS File Manager
+# Sutra v7.2.0 Showcase App 13 — Zero-Libc OS File Manager
 # Demonstrates capability-gated Linux x86-64 syscalls (`allow os`, `allow env`)
 # plus v6 conversational syntax (`keep ... as`, `make ... be`, `when ...:`,
 # and `repeat N times:`).
@@ -18,7 +18,7 @@ shared text arg0_buf size 512
 shared text entries_buf size 2048
 shared text log_buf size 256
 
-show "=== Sutra v6 OS File Manager ==="
+show "=== Sutra v7.2 OS File Manager ==="
 
 # 1. Process arguments & environment
 make argc be args count
@@ -46,7 +46,7 @@ make mk_rc be status
 show "mkdir status={mk_rc}"
 
 # 3. Write files (including a bounded `repeat N times:` loop)
-write "Namaste from Sutra v6 zero-libc syscalls!" to file note_file
+write "Namaste from Sutra v7.2 zero-libc syscalls!" to file note_file
 
 clear log_buf
 make step be 0

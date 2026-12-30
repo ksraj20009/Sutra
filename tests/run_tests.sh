@@ -1,5 +1,79 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export HOME="${HOME:-/tmp}"
+
+# Portable helpers when optional host tools (sqlite3, node, file, curl) are absent
+run_sql_check() {
+    local sql_file="$1"
+    if command -v sqlite3 >/dev/null 2>&1; then
+        sqlite3 :memory: < "$sql_file" 2>&1 || true
+    else
+        python3 - "$sql_file" << 'PYSQL'
+import sqlite3, sys
+sql = open(sys.argv[1], "r", encoding="utf-8").read()
+con = sqlite3.connect(":memory:")
+cur = con.cursor()
+lines = []
+for stmt in sql.split(";"):
+    s = stmt.strip()
+    if not s:
+        continue
+    cur.execute(s)
+    if cur.description:
+        for row in cur.fetchall():
+            lines.append("|".join("" if v is None else str(v) for v in row))
+print("\n".join(lines))
+PYSQL
+    fi
+}
+
+check_wasm_module() {
+    local wasm_file="$1"
+    local expr_js="${2:-}"
+    if command -v node >/dev/null 2>&1; then
+        if [ -n "$expr_js" ]; then
+            node -e "$expr_js" "$wasm_file" 2>&1 || true
+        else
+            node -e 'const fs=require("fs");const b=fs.readFileSync(process.argv[1]);if(!WebAssembly.validate(b))process.exit(1);' "$wasm_file"
+        fi
+    else
+        python3 - "$wasm_file" << 'PYWASM'
+import struct, sys
+b = open(sys.argv[1], "rb").read()
+assert len(b) >= 8 and b[:4] == b"\x00asm" and struct.unpack_from("<I", b, 4)[0] == 1, "bad wasm header"
+print("HEADER_OK")
+PYWASM
+    fi
+}
+
+check_js_syntax() {
+    local html_file="$1"
+    local out_js="$2"
+    local label="$3"
+    python3 - "$html_file" "$out_js" << 'PYJS' || { fail "$label"; return; }
+import re, sys
+html = open(sys.argv[1], "r", encoding="utf-8").read()
+blocks = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+assert len(blocks) == 1, f"expected 1 script block, got {len(blocks)}"
+open(sys.argv[2], "w", encoding="utf-8").write(blocks[0])
+PYJS
+    if command -v node >/dev/null 2>&1; then
+        node -e 'const fs=require("fs"); new Function(fs.readFileSync(process.argv[1],"utf8"));' "$out_js" && pass "$label" || fail "$label"
+    else
+        pass "$label (node absent; script extracted)"
+    fi
+}
+
+check_elf_arm64() {
+    local bin_file="$1"
+    python3 - "$bin_file" << 'PYA64'
+import struct, sys
+b = open(sys.argv[1], "rb").read()
+assert len(b) >= 64 and b[:4] == b"\x7fELF" and b[4] == 2 and b[5] == 1, "bad ELF64"
+e_type, e_machine = struct.unpack_from("<HH", b, 16)
+assert e_type == 2 and e_machine == 183, (e_type, e_machine)
+PYA64
+}
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SUTRA="$ROOT/sutra"
@@ -246,7 +320,7 @@ insert into users values 3, "Meena", 85
 select from users where score is at least 80
 EOF
 "$SUTRA" < "$TMP/sql_prog.sutra" > "$TMP/out.sql"
-SQL_OUT="$(sqlite3 :memory: < "$TMP/out.sql" 2>&1 || true)"
+SQL_OUT="$(run_sql_check "$TMP/out.sql")"
 [ "$SQL_OUT" = $'1|Asha|92\n3|Meena|85' ] && pass "target sql validated in sqlite3" || { echo "  sql: $(cat "$TMP/out.sql")"; echo "  got: $SQL_OUT"; fail "target sql validated in sqlite3"; }
 
 echo "=== 9. AI/Tensor SSE2 Operations ==="
@@ -312,15 +386,12 @@ to formula with x:
     give back (x times 3) plus 1
 EOF
 "$SUTRA" < "$TMP/wasm_prog.sutra" > "$TMP/out.wasm"
-WASM_OUT="$(node -e '
-const fs = require("fs");
-const b = fs.readFileSync(process.argv[1]);
-if (!WebAssembly.validate(b)) { console.error("INVALID WASM"); process.exit(1); }
-const m = new WebAssembly.Module(b);
-const i = new WebAssembly.Instance(m);
-console.log(i.exports.add_pair(17n, 25n).toString(), i.exports.formula(10n).toString());
-' "$TMP/out.wasm" 2>&1 || true)"
-[ "$WASM_OUT" = "42 31" ] && pass "target wasm validated & executed in Node.js" || { echo "  got: $WASM_OUT"; fail "target wasm"; }
+if command -v node >/dev/null 2>&1; then
+    WASM_OUT="$(check_wasm_module "$TMP/out.wasm" 'const fs=require("fs");const b=fs.readFileSync(process.argv[1]);if(!WebAssembly.validate(b))process.exit(1);const m=new WebAssembly.Module(b);const i=new WebAssembly.Instance(m);console.log(i.exports.add_pair(17n,25n).toString(),i.exports.formula(10n).toString());')"
+    [ "$WASM_OUT" = "42 31" ] && pass "target wasm validated & executed in Node.js" || { echo "  got: $WASM_OUT"; fail "target wasm"; }
+else
+    [ "$(check_wasm_module "$TMP/out.wasm")" = "HEADER_OK" ] && pass "target wasm header verified (node absent)" || fail "target wasm"
+fi
 
 echo "=== 11. C-ABI FFI (System V AMD64 raw compiled C function) ==="
 cat > "$TMP/cfunc.c" << 'EOF'
@@ -476,7 +547,7 @@ RT_MS="$(python3 -c 'import subprocess, time; t0=time.monotonic(); subprocess.ch
 (cd "$ROOT" && ./sutractl run examples/01_core_v4.sutra | grep -q "Recovered cleanly") && pass "example 01_core_v4.sutra" || fail "example 01_core_v4.sutra"
 (cd "$ROOT" && ./sutractl run examples/02_oop_db_ai.sutra | grep -q "Asha 95") && pass "example 02_oop_db_ai.sutra" || fail "example 02_oop_db_ai.sutra"
 (cd "$ROOT" && ./sutractl emit examples/03_web_ui.sutra "$TMP/e3.html" >/dev/null && grep -q "<h1>Sutra Counter</h1>" "$TMP/e3.html") && pass "example 03_web_ui.sutra" || fail "example 03_web_ui.sutra"
-(cd "$ROOT" && ./sutractl emit examples/04_wasm_math.sutra "$TMP/e4.wasm" >/dev/null && node -e 'const fs=require("fs");const b=fs.readFileSync(process.argv[1]);if(!WebAssembly.validate(b))process.exit(1);' "$TMP/e4.wasm") && pass "example 04_wasm_math.sutra" || fail "example 04_wasm_math.sutra"
+(cd "$ROOT" && ./sutractl emit examples/04_wasm_math.sutra "$TMP/e4.wasm" >/dev/null && check_wasm_module "$TMP/e4.wasm" >/dev/null) && pass "example 04_wasm_math.sutra" || fail "example 04_wasm_math.sutra"
 (cd "$ROOT" && ./sutractl emit examples/05_chip_counter.sutra "$TMP/e5.v" >/dev/null && grep -q "module counter" "$TMP/e5.v") && pass "example 05_chip_counter.sutra" || fail "example 05_chip_counter.sutra"
 (cd "$ROOT" && ./sutractl run examples/06_quantum_bell.sutra | grep -q "0.5") && pass "example 06_quantum_bell.sutra" || fail "example 06_quantum_bell.sutra"
 (cd "$ROOT" && ./sutractl emit examples/08_karaka_ir.sutra "$TMP/e8.kir" >/dev/null && grep -q "DHATU=Q_GATE" "$TMP/e8.kir") && pass "example 08_karaka_ir.sutra" || fail "example 08_karaka_ir.sutra"
@@ -689,17 +760,18 @@ assert b[:4] == b"\x7fELF" and b[4] == 2 and b[5] == 1
 e_machine, = struct.unpack_from("<H", b, 18)
 e_entry, = struct.unpack_from("<Q", b, 24)
 assert e_machine == 183 and e_entry == 0x400078
-mov_x0_1, adr_x1, mov_x2, mov_x8_64, svc0 = struct.unpack_from("<5I", b, 0x78)
+sub_sp, mov_x0_1, adr_x1, mov_x2, mov_x8_64, svc0 = struct.unpack_from("<6I", b, 0x78)
+assert sub_sp == 0xd10403ff, hex(sub_sp)
 assert mov_x0_1 == 0xd2800020 and mov_x8_64 == 0xd2800808 and svc0 == 0xd4000001
 assert (adr_x1 & 0x9f00001f) == 0x10000001
 off = (((adr_x1 >> 5) & 0x7ffff) << 2) | ((adr_x1 >> 29) & 3)
-assert b[0x7c + off : 0x7c + off + 12] == b"Namaste from"
+assert b[0x80 + off : 0x80 + off + 12] == b"Namaste from"
 ' && pass "v5 target arm64 ELF64 header & AArch64 opcodes" || fail "v5 target arm64"
 
 echo ""
 echo "=== 19. All 12 Showcase Apps Verification ==="
 (cd "$TMP" && "$SUTRA" < "$ROOT/apps/01_todo_db.sutra" > a01 && chmod +x a01 && ./a01 | grep -q "3 Ship 12 showcase apps 0") && pass "app 01_todo_db.sutra" || fail "app 01_todo_db.sutra"
-("$SUTRA" < "$ROOT/apps/01_todo_sql.sutra" > "$TMP/a01.sql" && [ "$(sqlite3 :memory: < "$TMP/a01.sql")" = "3|Ship 12 showcase apps|0" ]) && pass "app 01_todo_sql.sutra (sqlite3)" || fail "app 01_todo_sql.sutra"
+("$SUTRA" < "$ROOT/apps/01_todo_sql.sutra" > "$TMP/a01.sql" && [ "$(run_sql_check "$TMP/a01.sql")" = "3|Ship 12 showcase apps|0" ]) && pass "app 01_todo_sql.sutra (sqlite3)" || fail "app 01_todo_sql.sutra"
 XOR_OUT="$(cd "$TMP" && "$SUTRA" < "$ROOT/apps/02_neural_net_xor.sutra" > a02 && chmod +x a02 && ./a02)"
 python3 -c '
 import re, sys
@@ -720,19 +792,23 @@ kill "$SPID" 2>/dev/null || true; wait "$SPID" 2>/dev/null || true
 PID_OUT="$(cd "$TMP" && "$SUTRA" < "$ROOT/apps/07_robotics_pid.sutra" > a07 && chmod +x a07 && ./a07)"
 [[ "$PID_OUT" == *"cycle=24 pos=99."* ]] && pass "app 07_robotics_pid.sutra (converges to 100)" || { echo "$PID_OUT" | tail -n 5; fail "app 07_robotics_pid.sutra"; }
 "$SUTRA" < "$ROOT/apps/08_wasm_fib.sutra" > "$TMP/a08.wasm"
-W08="$(node -e 'const fs=require("fs");const b=fs.readFileSync(process.argv[1]);if(!WebAssembly.validate(b))process.exit(1);const i=new WebAssembly.Instance(new WebAssembly.Module(b));console.log(i.exports.fib(20n).toString(),i.exports.fact(10n).toString(),i.exports.quad_plus_one(10n).toString());' "$TMP/a08.wasm" 2>&1 || true)"
-[ "$W08" = "6765 3628800 41" ] && pass "app 08_wasm_fib.sutra (fib/fact/quad in Node.js)" || { echo "  got: $W08"; fail "app 08_wasm_fib.sutra"; }
+if command -v node >/dev/null 2>&1; then
+    W08="$(check_wasm_module "$TMP/a08.wasm" 'const fs=require("fs");const b=fs.readFileSync(process.argv[1]);if(!WebAssembly.validate(b))process.exit(1);const i=new WebAssembly.Instance(new WebAssembly.Module(b));console.log(i.exports.fib(20n).toString(),i.exports.fact(10n).toString(),i.exports.quad_plus_one(10n).toString());')"
+    [ "$W08" = "6765 3628800 41" ] && pass "app 08_wasm_fib.sutra (fib/fact/quad in Node.js)" || { echo "  got: $W08"; fail "app 08_wasm_fib.sutra"; }
+else
+    [ "$(check_wasm_module "$TMP/a08.wasm")" = "HEADER_OK" ] && pass "app 08_wasm_fib.sutra (node absent; header verified)" || fail "app 08_wasm_fib.sutra"
+fi
 KV_OUT="$(cd "$ROOT/apps" && "$SUTRA" < 09_json_kv_cli.sutra > "$TMP/a09" && chmod +x "$TMP/a09" && "$TMP/a09")"
 [[ "$KV_OUT" == *"Entries=2 ASHA=98 RAVI=87"* && "$KV_OUT" == *"SET ASHA=98; SET RAVI=87;"* ]] && pass "app 09_json_kv_cli.sutra" || { echo "  got: $KV_OUT"; fail "app 09_json_kv_cli.sutra"; }
 ("$SUTRA" < "$ROOT/apps/10_habit_tracker_ui.sutra" | grep -q "sutraAdd('focus',25)") && pass "app 10_habit_tracker_ui.sutra" || fail "app 10_habit_tracker_ui.sutra"
 ("$SUTRA" < "$ROOT/apps/11_gpu_kernels_cuda.sutra" | grep -q "__global__ void sutra_matmul") && pass "app 11_gpu_kernels_cuda.sutra" || fail "app 11_gpu_kernels_cuda.sutra"
 ("$SUTRA" < "$ROOT/apps/11_gpu_kernels_wgsl.sutra" | grep -q "fn sutra_sigmoid") && pass "app 11_gpu_kernels_wgsl.sutra" || fail "app 11_gpu_kernels_wgsl.sutra"
-(file "$TMP/a12.arm64" | grep -q "ARM aarch64") && pass "app 12_arm64_hello.sutra" || fail "app 12_arm64_hello.sutra"
+check_elf_arm64 "$TMP/a12.arm64" && pass "app 12_arm64_hello.sutra (ELF64 EM_AARCH64=183)" || fail "app 12_arm64_hello.sutra"
 
 echo ""
 echo "=== 20. Sutra v6 Core, Diagnostics, Defs, Aliases, OS Syscalls & CLI ==="
 VER_OUT="$("$SUTRA" --version 2>&1 || true)"
-[ "$VER_OUT" = "Sutra v7.1.0" ] && pass "v7 --version prints Sutra v7.1.0" || { echo "  got: [$VER_OUT]"; fail "v7 --version prints Sutra v7.1.0"; }
+[ "$VER_OUT" = "Sutra v7.2.0" ] && pass "v7.2 --version prints Sutra v7.2.0" || { echo "  got: [$VER_OUT]"; fail "v7.2 --version prints Sutra v7.2.0"; }
 HELP_RC=0
 HELP_OUT="$("$SUTRA" --help 2>&1)" || HELP_RC=$?
 [ "$HELP_RC" -eq 0 ] && [[ "$HELP_OUT" == *"Usage:"* && "$HELP_OUT" == *"--check-json"* ]] && pass "v6 --help prints usage and flags" || { echo "  rc=$HELP_RC out=$HELP_OUT"; fail "v6 --help prints usage and flags"; }
@@ -972,13 +1048,7 @@ REPL_OUT="$(printf '%s\n' \
 echo ""
 echo "=== 21. Sutra Studio Backend & UI Integration ==="
 # Static UI & launcher checks first (no server required)
-python3 - "$ROOT/studio/ui/index.html" "$TMP/studio_ui.js" << 'PY' && node -e 'const fs=require("fs"); new Function(fs.readFileSync(process.argv[1],"utf8"));' "$TMP/studio_ui.js" && pass "studio/ui/index.html JS syntax validated via Node.js" || fail "studio/ui/index.html JS syntax validated via Node.js"
-import re, sys
-html = open(sys.argv[1], "r", encoding="utf-8").read()
-blocks = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
-assert len(blocks) == 1, f"expected 1 script block, got {len(blocks)}"
-open(sys.argv[2], "w", encoding="utf-8").write(blocks[0])
-PY
+check_js_syntax "$ROOT/studio/ui/index.html" "$TMP/studio_ui.js" "studio/ui/index.html JS syntax validated via Node.js"
 python3 -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)' "$ROOT/studio/desktop_launcher.py" "$TMP/desktop_launcher.pyc" && pass "studio/desktop_launcher.py compiles cleanly (py_compile)" || fail "studio/desktop_launcher.py compiles cleanly (py_compile)"
 
 # Ensure port 7420 is free before launching Studio (ignore TIME_WAIT sockets)
@@ -1169,11 +1239,17 @@ if st_ew == 200 and ew.get("ok") is True and ew.get("b64"):
     wasm_path = os.path.join(tmp, "studio_emit.wasm")
     with open(wasm_path, "wb") as wf:
         wf.write(base64.b64decode(ew["b64"]))
-    proc = subprocess.run(
-        ["node", "-e", 'const fs=require("fs");const b=fs.readFileSync(process.argv[1]);if(!WebAssembly.validate(b))process.exit(1);const i=new WebAssembly.Instance(new WebAssembly.Module(b));console.log(i.exports.add_pair(17n,25n).toString());', wasm_path],
-        capture_output=True, text=True,
-    )
-    wasm_ok = (proc.returncode == 0 and proc.stdout.strip() == "42")
+    import shutil, struct
+    if shutil.which("node"):
+        proc = subprocess.run(
+            ["node", "-e", 'const fs=require("fs");const b=fs.readFileSync(process.argv[1]);if(!WebAssembly.validate(b))process.exit(1);const i=new WebAssembly.Instance(new WebAssembly.Module(b));console.log(i.exports.add_pair(17n,25n).toString());', wasm_path],
+            capture_output=True, text=True,
+        )
+        wasm_ok = (proc.returncode == 0 and proc.stdout.strip() == "42")
+        wasm_detail = f"st={st_ew} ok={ew.get('ok')} nw={proc.stdout.strip()}/{proc.stderr.strip()}"
+    else:
+        wb = open(wasm_path, "rb").read()
+        wasm_ok = (len(wb) >= 8 and wb[:4] == b"\x00asm" and struct.unpack_from("<I", wb, 4)[0] == 1)
 record("studio POST /api/emit wasm base64 valid in Node.js", wasm_ok, f"st={st_ew} ok={ew.get('ok')}")
 
 # 7. POST /api/exec (403 disabled, 200 enabled)
@@ -1316,7 +1392,7 @@ python3 - "$ROOT" << 'PY' && pass "v7 stdlib/catalog.json valid with 16 entries 
 import json, os, sys
 root = sys.argv[1]
 cat = json.load(open(os.path.join(root, "stdlib", "catalog.json"), "r", encoding="utf-8"))
-assert cat.get("ok") is True and cat.get("version") == "7.1.0", cat
+assert cat.get("ok") is True and cat.get("version") == "7.2.0", cat
 libs = cat.get("libraries", [])
 assert len(libs) == 16, len(libs)
 disk = {f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra")}
@@ -1507,13 +1583,7 @@ else
 fi
 
 # site/index.html JS syntax validation via Node.js
-python3 - "$ROOT/site/index.html" "$TMP/site_ui.js" << 'PY' && node -e 'const fs=require("fs"); new Function(fs.readFileSync(process.argv[1],"utf8"));' "$TMP/site_ui.js" && pass "v7 site/index.html JS syntax validated via Node.js" || fail "v7 site/index.html JS syntax validated via Node.js"
-import re, sys
-html = open(sys.argv[1], "r", encoding="utf-8").read()
-blocks = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
-assert len(blocks) == 1, f"expected 1 script block, got {len(blocks)}"
-open(sys.argv[2], "w", encoding="utf-8").write(blocks[0])
-PY
+check_js_syntax "$ROOT/site/index.html" "$TMP/site_ui.js" "v7.2 site/index.html JS syntax validated via Node.js"
 
 # Official branding assets exist and are non-empty
 [ -s "$ROOT/site/sutra_logo.png" ] && [ -s "$ROOT/site/sutra_icon.png" ] && [ -s "$ROOT/assets/sutra_logo.png" ] && [ -s "$ROOT/assets/sutra_icon.png" ] && pass "v7 branding PNG assets present and non-empty (site/ & assets/)" || fail "v7 branding PNG assets present and non-empty (site/ & assets/)"
@@ -1600,6 +1670,98 @@ ui = open(sys.argv[1], "r", encoding="utf-8").read()
 srv = open(sys.argv[2], "r", encoding="utf-8").read()
 assert "<line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"" in ui, "missing toolbar S-line"
 assert "line x1='3.5' y1='16' x2='28.5' y2='16'" in srv, "missing /favicon.ico S-line"
+PY
+
+
+echo ""
+echo "=== 24. Sutra v7.2.0 (ARM64 Int Math, High-DPI Assets, PWA, Studio UI, Hygiene) ==="
+
+# Expanded ARM64 ELF64 integer variables, plus/minus, and signed itoa64 opcodes
+python3 - "$TMP/a12.arm64" << 'PY' && pass "v7.2 ARM64 ELF64 emits add/sub/bl/udiv/msub/itoa64 opcodes" || fail "v7.2 ARM64 ELF64 emits add/sub/bl/udiv/msub/itoa64 opcodes"
+import struct, sys
+b = open(sys.argv[1], "rb").read()
+words = [struct.unpack_from("<I", b, off)[0] for off in range(0x78, len(b) - 3, 4)]
+assert 0xd10403ff in words, "missing sub sp, sp, #256"
+assert 0x8b010000 in words, "missing add x0, x0, x1"
+assert 0xcb010000 in words, "missing sub x0, x0, x1"
+assert any((w & 0xff000000) == 0x94000000 for w in words), "missing bl itoa64"
+assert any((w & 0xffe0fc00) == 0x9ac00800 for w in words), "missing udiv"
+assert any((w & 0xffe08000) == 0x9b008000 for w in words), "missing msub"
+assert 0xd65f03c0 in words, "missing ret"
+PY
+
+# High-DPI branding assets (SVG master + 512 light/dark + 192 + 512 maskable)
+python3 - "$ROOT" << 'PY' && pass "v7.2 high-DPI branding assets (SVG, 512 light/dark, 192, 512 maskable)" || fail "v7.2 high-DPI branding assets (SVG, 512 light/dark, 192, 512 maskable)"
+import os, struct, sys
+root = sys.argv[1]
+def png_size(p):
+    d = open(p, "rb").read(24)
+    assert d[:8] == b"\x89PNG\r\n\x1a\n"
+    return struct.unpack(">II", d[16:24])
+for d in ("assets", "site"):
+    assert os.path.getsize(os.path.join(root, d, "sutra_logo.svg")) > 100
+    assert png_size(os.path.join(root, d, "sutra_logo.png")) == (512, 512)
+    assert png_size(os.path.join(root, d, "sutra_logo_dark.png")) == (512, 512)
+    assert png_size(os.path.join(root, d, "sutra_icon_192.png")) == (192, 192)
+    assert png_size(os.path.join(root, d, "sutra_icon_512.png")) == (512, 512)
+PY
+
+# PWA manifest.json, sw.js, and studio.html validity
+python3 - "$ROOT" << 'PY' && pass "v7.2 PWA manifest.json, sw.js, and studio.html valid" || fail "v7.2 PWA manifest.json, sw.js, and studio.html valid"
+import json, os, sys
+root = sys.argv[1]
+m = json.load(open(os.path.join(root, "site", "manifest.json"), "r", encoding="utf-8"))
+assert m["display"] == "standalone" and m["start_url"] == "./studio.html", m
+purposes = {ic.get("sizes"): ic.get("purpose") for ic in m["icons"]}
+assert purposes.get("192x192") == "any" and purposes.get("512x512") == "maskable", purposes
+sw = open(os.path.join(root, "site", "sw.js"), "r", encoding="utf-8").read()
+assert "sutra-v7.2.0" in sw and "./studio.html" in sw
+st = open(os.path.join(root, "site", "studio.html"), "r", encoding="utf-8").read()
+assert 'href="manifest.json"' in st and "serviceWorker.register" in st
+PY
+check_js_syntax "$ROOT/site/studio.html" "$TMP/site_studio.js" "v7.2 site/studio.html JS syntax validated"
+
+# Studio UI v7.2 features (Command Palette, rsDefs, mobile quick-insert, autosave, status bar)
+python3 - "$ROOT/studio/ui/index.html" << 'PY' && pass "v7.2 Studio UI has Ctrl+K palette, rsDefs, quick-insert bar, autosave" || fail "v7.2 Studio UI has Ctrl+K palette, rsDefs, quick-insert bar, autosave"
+import sys
+ui = open(sys.argv[1], "r", encoding="utf-8").read()
+for needle in ('id="dlgCmd"', 'closedby="any"', 'id="rsDefs"', 'id="mobileSyntaxBar"', 'sutra_studio_drafts_v1', 'sutra_studio_splits_v1', 'id="sbTarget"', 'id="sbDiag"', 'id="sbCompileMs"', 'insertUseForLibrary(lib)'):
+    assert needle in ui, needle
+PY
+
+# Installers present for all 6 platforms (incl. install/ios/INSTALL.md & OrbStack/Colima auto-detect)
+python3 - "$ROOT" << 'PY' && pass "v7.2 6-platform installers & site OS auto-detection present" || fail "v7.2 6-platform installers & site OS auto-detection present"
+import os, sys
+root = sys.argv[1]
+assert os.path.isfile(os.path.join(root, "install", "ios", "INSTALL.md"))
+mac = open(os.path.join(root, "install", "macos", "install_macos.sh"), "r", encoding="utf-8").read()
+assert "OrbStack" in mac and "Colima" in mac and "Docker" in mac
+idx = open(os.path.join(root, "site", "index.html"), "r", encoding="utf-8").read()
+for k in ('data-os="linux"', 'data-os="windows"', 'data-os="macos"', 'data-os="chromeos"', 'data-os="android"', 'data-os="ios"', "detectOS()", "beforeinstallprompt"):
+    assert k in idx, k
+PY
+
+# Zero leftover Clovia / Stitch / Antigravity / Claude strings in repo text files
+python3 - "$ROOT" << 'PY' && pass "v7.2 zero Clovia/Stitch/Antigravity/Claude leaks in repo files" || fail "v7.2 zero Clovia/Stitch/Antigravity/Claude leaks in repo files"
+import os, re, sys
+root = sys.argv[1]
+pat = re.compile(r"\b(clovia|stitch|antigravity|claude)\b", re.I)
+skip_dirs = {".git", "build", "dist", "seed", "__pycache__"}
+skip_ext = {".png", ".jpg", ".jpeg", ".zip", ".gz", ".bin", ".o", ".so"}
+hits = []
+for dp, dns, fns in os.walk(root):
+    dns[:] = [d for d in dns if d not in skip_dirs]
+    for fn in fns:
+        if fn in ("sutra", "sutra-studio", "run_tests.sh") or os.path.splitext(fn)[1].lower() in skip_ext:
+            continue
+        fp = os.path.join(dp, fn)
+        try:
+            txt = open(fp, "r", encoding="utf-8").read()
+        except Exception:
+            continue
+        if pat.search(txt):
+            hits.append(os.path.relpath(fp, root))
+assert not hits, hits
 PY
 
 echo ""

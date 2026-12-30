@@ -10,7 +10,7 @@ FORCE_DOWNLOAD=0
 
 usage() {
     cat << 'USAGE'
-Sutra v7 Installer (Linux x86-64)
+Sutra v7.2.0 Installer (Linux x86-64 & Chromebook Crostini)
 Usage:
   ./install/linux/install.sh [options]
 
@@ -69,7 +69,7 @@ done
 OS_NAME="$(uname -s)"
 ARCH_NAME="$(uname -m)"
 if [ "$OS_NAME" != "Linux" ] || [ "$ARCH_NAME" != "x86_64" ]; then
-    echo "Error: Native Sutra v7 binaries are built for Linux x86_64 (detected: ${OS_NAME} ${ARCH_NAME})." >&2
+    echo "Error: Native Sutra v7.2.0 binaries are built for Linux x86_64 (detected: ${OS_NAME} ${ARCH_NAME})." >&2
     echo "Alternatives:" >&2
     echo "  - Windows: use install/windows/sutra-windows.ps1 (WSL2) or sutra-studio-offline.html" >&2
     echo "  - macOS:   use install/macos/install_macos.sh (Docker/Colima/OrbStack) or sutra-studio-offline.html" >&2

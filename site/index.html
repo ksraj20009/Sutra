@@ -2,180 +2,279 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sutra v7</title>
-  <link rel="icon" type="image/png" href="sutra_icon.png">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Sutra v7.2.0 — Plain-English Self-Hosted Language</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="sutra_logo.svg">
+  <link rel="icon" type="image/png" href="sutra_icon_192.png">
+  <link rel="apple-touch-icon" href="sutra_icon_192.png">
   <style>
     :root {
       --bg: #ffffff;
-      --bg-subtle: #f4f4f4;
+      --bg-subtle: #f3f3f3;
       --fg: #111111;
       --muted: #555555;
-      --border: #cccccc;
-      --link: #0b4f8a;
-      --link-hover: #062f52;
+      --border: #cfcfcf;
+      --border-strong: #111111;
+      --link: #004e8c;
+      --link-hover: #00315a;
       --kw: #0033b3;
       --str: #067d17;
       --num: #1750eb;
       --com: #666666;
+      --accent-bg: #111111;
+      --accent-fg: #ffffff;
     }
     html[data-theme="black"] {
       --bg: #0c0c0c;
-      --bg-subtle: #161616;
+      --bg-subtle: #151515;
       --fg: #e6e6e6;
       --muted: #9a9a9a;
       --border: #303030;
-      --link: #6ea8dc;
-      --link-hover: #9bc5ea;
-      --kw: #7fa7ff;
-      --str: #82c882;
-      --num: #98b8ff;
-      --com: #808080;
+      --border-strong: #e6e6e6;
+      --link: #7aa2d4;
+      --link-hover: #a5c3e6;
+      --kw: #7aa2d4;
+      --str: #86b888;
+      --num: #9cb5d8;
+      --com: #7a7a7a;
+      --accent-bg: #e6e6e6;
+      --accent-fg: #0c0c0c;
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--fg);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       font-size: 15px;
       line-height: 1.55;
+      overflow-wrap: break-word;
     }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { color: var(--link-hover); text-decoration: underline; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    code {
+      font-size: 0.9em;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 1px 4px;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      margin: 10px 0 0;
+      padding: 12px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    pre code { border: 0; padding: 0; background: none; overflow-wrap: normal; }
     .wrap {
-      max-width: 840px;
+      max-width: 980px;
       margin: 0 auto;
       padding: 20px 18px 48px;
     }
     header {
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 12px;
-      margin-bottom: 24px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px 16px;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-strong);
+      margin-bottom: 20px;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 10px;
-      flex-wrap: wrap;
     }
     .logo-img {
       width: 34px;
       height: 34px;
       display: block;
-      object-fit: contain;
+      border: 1px solid var(--border);
+      background: var(--bg);
     }
-    html[data-theme="black"] .logo-img {
-      filter: invert(1) brightness(0.95);
-      mix-blend-mode: lighten;
-    }
-    h1 {
+    header h1 {
       margin: 0;
-      font-size: 22px;
-      font-weight: 700;
+      font-size: 20px;
       letter-spacing: -0.01em;
     }
     .tag {
+      font-size: 12.5px;
       color: var(--muted);
-      font-size: 14px;
     }
     nav {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
-      font-size: 14px;
+      gap: 10px 14px;
+      font-size: 13.5px;
     }
-    a {
-      color: var(--link);
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
-    a:hover { color: var(--link-hover); }
-    button, input, select {
-      font-family: inherit;
-      font-size: 14px;
-      color: var(--fg);
+    button, .btn-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      min-height: 34px;
+      border: 1px solid var(--border-strong);
+      border-radius: 0;
       background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 2px;
-      padding: 4px 10px;
-    }
-    button {
-      background: var(--bg-subtle);
+      color: var(--fg);
       cursor: pointer;
+      text-decoration: none;
     }
-    button:hover {
-      border-color: var(--fg);
+    button:hover, .btn-link:hover {
+      background: var(--bg-subtle);
+      text-decoration: none;
     }
-    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
-      outline: 2px solid var(--link);
-      outline-offset: 1px;
+    .btn-primary {
+      background: var(--accent-bg);
+      color: var(--accent-fg);
+    }
+    .btn-primary:hover {
+      opacity: 0.9;
+      background: var(--accent-bg);
+    }
+    @media (pointer: coarse) {
+      button, .btn-link { min-height: 44px; padding: 8px 14px; }
     }
     h2 {
-      margin: 28px 0 8px;
+      margin: 30px 0 10px;
       font-size: 17px;
-      font-weight: 700;
+      padding-bottom: 5px;
       border-bottom: 1px solid var(--border);
-      padding-bottom: 4px;
     }
-    p { margin: 8px 0 12px; }
-    ul { margin: 8px 0 14px; padding-left: 20px; }
-    li { margin: 4px 0; }
-    code, pre {
-      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-      font-size: 13px;
-    }
-    code {
+    p { margin: 8px 0 10px; }
+
+    /* Auto-detect recommended hero box */
+    .rec-box {
+      border: 1px solid var(--border-strong);
       background: var(--bg-subtle);
-      padding: 1px 4px;
-      border-radius: 2px;
+      padding: 16px;
+      margin: 18px 0 22px;
     }
-    pre {
-      margin: 10px 0 14px;
-      padding: 12px 14px;
-      background: var(--bg-subtle);
+    .rec-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .rec-kicker {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .rec-status {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      padding: 2px 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+    }
+    .rec-title {
+      margin: 0 0 6px;
+      font-size: 18px;
+    }
+    .rec-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    /* 6-platform grid */
+    .plat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    @media (max-width: 820px) {
+      .plat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 540px) {
+      .plat-grid { grid-template-columns: 1fr; }
+    }
+    .plat-card {
       border: 1px solid var(--border);
-      border-radius: 2px;
+      background: var(--bg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .plat-card.is-detected {
+      border-color: var(--border-strong);
+      background: var(--bg-subtle);
+    }
+    .plat-card h3 {
+      margin: 0;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .plat-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      padding: 1px 5px;
+      white-space: nowrap;
+      background: var(--bg);
+    }
+    .plat-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      flex: 1 1 auto;
+    }
+    .plat-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12.5px;
+    }
+    .plat-cmd {
+      margin: 0;
+      padding: 6px 8px;
+      font-size: 11.5px;
       overflow-x: auto;
-      line-height: 1.45;
     }
-    pre code {
-      background: transparent;
-      padding: 0;
-    }
-    .kw { color: var(--kw); font-weight: 600; }
-    .str { color: var(--str); }
-    .num { color: var(--num); }
-    .com { color: var(--com); font-style: italic; }
-    .table-wrap {
-      overflow-x: auto;
-      margin: 10px 0 14px;
-    }
+
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 14px;
+      font-size: 13.5px;
     }
     th, td {
       text-align: left;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
       vertical-align: top;
-      border: 1px solid var(--border);
-      padding: 6px 10px;
     }
-    th {
-      background: var(--bg-subtle);
-      font-weight: 600;
-    }
+    th { background: var(--bg-subtle); font-weight: 600; }
+
     .wasm-box {
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
+      padding: 14px;
       background: var(--bg-subtle);
-      padding: 12px 14px;
-      margin: 10px 0 14px;
-      border-radius: 2px;
+      margin-top: 10px;
     }
     .wasm-controls {
       display: flex;
@@ -184,60 +283,69 @@
       gap: 8px;
       margin-bottom: 10px;
     }
-    .wasm-controls input[type="number"] {
-      width: 80px;
-      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    .wasm-controls select, .wasm-controls input {
+      font: inherit;
+      font-size: 13px;
+      padding: 5px 8px;
+      min-height: 34px;
+      border: 1px solid var(--border-strong);
+      border-radius: 0;
+      background: var(--bg);
+      color: var(--fg);
     }
+    .wasm-controls input { width: 84px; }
     .wasm-out {
-      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-      font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
       background: var(--bg);
       border: 1px solid var(--border);
       padding: 8px 10px;
-      border-radius: 2px;
-      min-height: 36px;
-      word-break: break-word;
     }
     .wasm-meta {
       margin-top: 6px;
-      color: var(--muted);
-      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       font-size: 12px;
-    }
-    .note {
-      border-left: 2px solid var(--border);
-      padding-left: 12px;
       color: var(--muted);
-      font-size: 14px;
+    }
+    .kw { color: var(--kw); font-weight: 600; }
+    .str { color: var(--str); }
+    .num { color: var(--num); }
+    .com { color: var(--com); }
+    .note {
+      font-size: 13.5px;
+      color: var(--muted);
+      border-left: 2px solid var(--border-strong);
+      padding: 4px 12px;
       margin: 12px 0;
     }
     footer {
-      margin-top: 36px;
-      padding-top: 12px;
+      margin-top: 38px;
+      padding-top: 14px;
       border-top: 1px solid var(--border);
-      color: var(--muted);
       font-size: 13px;
+      color: var(--muted);
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       gap: 8px;
     }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
       <div class="brand">
-        <img class="logo-img" src="sutra_logo.png" alt="Sutra logo">
-        <h1>Sutra v7</h1>
-        <span class="tag">Self-hosted plain-English compiler</span>
+        <img class="logo-img" id="siteLogo" src="sutra_logo.png" alt="Sutra logo">
+        <div>
+          <h1>Sutra v7.2.0</h1>
+          <div class="tag">Zero-dependency, self-hosted plain-English compiler &amp; offline Studio</div>
+        </div>
       </div>
       <nav aria-label="Primary">
-        <a href="#downloads">Downloads</a>
+        <a href="#platforms">Downloads</a>
         <a href="#libraries">Libraries</a>
-        <a href="#platforms">Platforms</a>
         <a href="#wasm">Try WASM</a>
-        <a href="#quickstart">Quick Start</a>
+        <a href="studio.html">Open Studio</a>
         <a href="https://github.com/ksraj20009/sutra-lang">GitHub</a>
         <a href="https://github.com/ksraj20009/Sutra">Sutra Repo</a>
         <button id="themeToggle" type="button" aria-label="Toggle black or white theme">Black</button>
@@ -246,118 +354,161 @@
 
     <main>
       <p>
-        Sutra compiles plain-English source code through a 5-stage Pāṇinian pipeline
+        Sutra compiles plain-English code through a 5-stage Pāṇinian pipeline
         (<code>padaccheda</code> → <code>anvaya</code> → <code>shodhana</code> →
-        <code>anuvada</code> → <code>prayoga</code>) and a unified Kāraka-IR (K-IR).
+        <code>anuvada</code> → <code>prayoga</code>) and one unified Kāraka-IR (K-IR).
         The compiler is a statically linked Linux x86-64 ELF64 binary written in Sutra itself —
         zero libc, zero LLVM, and zero external assembler or linker.
       </p>
+
+      <!-- Auto-Detected Recommended Download Banner -->
+      <section class="rec-box" id="recBox" aria-label="Recommended download for your device">
+        <div class="rec-top">
+          <span class="rec-kicker" id="recKicker">Recommended for your device</span>
+          <span class="rec-status" id="recStatus">Detecting…</span>
+        </div>
+        <h2 class="rec-title" id="recTitle" style="border:0;margin:0 0 6px;padding:0;">Sutra v7.2.0</h2>
+        <p id="recDesc" style="margin:0;font-size:14px;">Choose your platform below or open the offline PWA Studio directly in your browser.</p>
+        <pre class="plat-cmd" id="recCmd" style="margin-top:10px;" hidden></pre>
+        <div class="rec-actions" id="recActions">
+          <a class="btn-link btn-primary" href="studio.html">Open Offline Studio (PWA)</a>
+          <button type="button" id="pwaInstallBtn" hidden>Install Sutra Studio App</button>
+          <a class="btn-link" id="recPrimaryLink" href="https://github.com/ksraj20009/sutra-lang/releases/latest">Release Downloads</a>
+        </div>
+        <div id="pwaHint" style="margin-top:8px;font-size:12px;color:var(--muted);"></div>
+      </section>
+
+      <h2 id="platforms">All Platforms (v7.2.0 — Honest Support Matrix)</h2>
       <p>
-        Sutra v7.1.0 builds on v7's native <code>--libs</code> discovery and 16-library pure-Sutra
-        standard library with smarter typo/stdlib quick-fix hints, punctuation guidance for Python/JS/C
-        newcomers, unused-local warnings (<code>W001</code>), strided/countdown
-        <code>for ... from ... to ... step ...</code> loops, and bit-for-bit self-hosting
-        (<code>sutra == sutra2 == sutra3</code>).
+        No fake <code>.exe</code>, <code>.dmg</code>, or <code>.apk</code> binaries. Every card below reflects exactly what runs today on each device.
       </p>
 
-      <h2 id="downloads">Downloads (v7.1.0)</h2>
+      <div class="plat-grid" id="platGrid">
+        <!-- 1. Linux x86-64 -->
+        <article class="plat-card" data-os="linux">
+          <h3><span>Linux x86-64</span><span class="plat-badge">Native ELF64</span></h3>
+          <p>Static zero-libc compiler, <code>sutractl</code>, 16 stdlib modules, and local Sutra Studio backend (<code>127.0.0.1:7420</code>).</p>
+          <pre class="plat-cmd"><code>curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download</code></pre>
+          <div class="plat-links">
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.2.0-linux-x86_64.tar.gz">.tar.gz</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.2.0-linux-x86_64.zip">.zip</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/SHA256SUMS.txt">SHA-256</a>
+          </div>
+        </article>
+
+        <!-- 2. Windows 10/11 -->
+        <article class="plat-card" data-os="windows">
+          <h3><span>Windows 10/11</span><span class="plat-badge">WSL2 + PWA</span></h3>
+          <p>Run the native Linux binary inside WSL2 Ubuntu, or install the offline desktop PWA. Native PE32+ <code>.exe</code> is on the roadmap.</p>
+          <pre class="plat-cmd"><code>.\install\windows\sutra-windows.ps1</code></pre>
+          <div class="plat-links">
+            <a href="https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/windows/sutra-windows.ps1">sutra-windows.ps1</a> ·
+            <a href="https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/windows/sutra-studio.bat">sutra-studio.bat</a> ·
+            <a href="studio.html">Open PWA</a>
+          </div>
+        </article>
+
+        <!-- 3. macOS -->
+        <article class="plat-card" data-os="macos">
+          <h3><span>macOS</span><span class="plat-badge">Container + PWA</span></h3>
+          <p>Auto-detects OrbStack, Colima, or Docker (<code>--platform linux/amd64</code>). On Safari, use <strong>File → Add to Dock</strong>. Native Mach-O is on the roadmap.</p>
+          <pre class="plat-cmd"><code>./install/macos/install_macos.sh</code></pre>
+          <div class="plat-links">
+            <a href="https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/macos/install_macos.sh">install_macos.sh</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/blob/main/install/macos/INSTALL.md">Guide</a> ·
+            <a href="studio.html">Safari PWA</a>
+          </div>
+        </article>
+
+        <!-- 4. Chromebook -->
+        <article class="plat-card" data-os="chromeos">
+          <h3><span>Chromebook</span><span class="plat-badge">Crostini + PWA</span></h3>
+          <p>x86-64 Chromebooks run the native Linux installer inside Crostini. ARM Chromebooks use the 1-click Chrome offline PWA.</p>
+          <pre class="plat-cmd"><code>curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download</code></pre>
+          <div class="plat-links">
+            <a href="studio.html">Install Chrome PWA</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-studio-offline.html">Offline HTML</a>
+          </div>
+        </article>
+
+        <!-- 5. Android -->
+        <article class="plat-card" data-os="android">
+          <h3><span>Android</span><span class="plat-badge">Offline PWA</span></h3>
+          <p>Install Sutra Studio from Chrome (<strong>⋮ → Install app</strong>) for offline editing, quick-insert syntax bar, autosave, and WASM playback. No APK yet.</p>
+          <div class="plat-links">
+            <a href="studio.html">Open PWA Studio</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-studio-offline.html">Offline HTML</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/blob/main/install/android-termux/INSTALL.md">Termux Guide</a>
+          </div>
+        </article>
+
+        <!-- 6. iOS -->
+        <article class="plat-card" data-os="ios">
+          <h3><span>iOS (iPhone / iPad)</span><span class="plat-badge">Safari PWA</span></h3>
+          <p>Open in Safari and tap <strong>Share → Add to Home Screen</strong> for the standalone offline Studio and WASM playground. No App Store binary yet.</p>
+          <div class="plat-links">
+            <a href="studio.html">Open PWA Studio</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/blob/main/install/ios/INSTALL.md">iOS Guide</a> ·
+            <a href="#wasm">WASM Demo</a>
+          </div>
+        </article>
+      </div>
+
+      <h2 id="downloads">Release Archives (v7.2.0)</h2>
       <p>
         Primary releases: <a href="https://github.com/ksraj20009/sutra-lang/releases/latest">github.com/ksraj20009/sutra-lang/releases/latest</a>
         · Sutra repository: <a href="https://github.com/ksraj20009/Sutra">github.com/ksraj20009/Sutra</a>
       </p>
       <ul>
         <li>
-          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.1.0-linux-x86_64.tar.gz">sutra-v7.1.0-linux-x86_64.tar.gz</a>
-          — Native compiler, <code>sutractl</code>, Sutra Studio, 16 stdlib modules, examples, docs, assets, and installers (Linux x86-64)
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.2.0-linux-x86_64.tar.gz">sutra-v7.2.0-linux-x86_64.tar.gz</a>
+          — Native compiler, <code>sutractl</code>, Sutra Studio, 16 stdlib modules, examples, docs, assets, and installers
         </li>
         <li>
-          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.1.0-linux-x86_64.zip">sutra-v7.1.0-linux-x86_64.zip</a>
-          — Same Linux x86-64 package in ZIP format
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.2.0-linux-x86_64.zip">sutra-v7.2.0-linux-x86_64.zip</a>
+          — Same Linux x86-64 release in ZIP format
         </li>
         <li>
           <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-studio-offline.html">sutra-studio-offline.html</a>
-          — Single-file offline browser Studio (editor, <code>.defs.sutra</code> split pane, libraries list, offline checks, HTML/WASM preview)
+          — Single-file offline Studio (resizable desktop panes, <code>Ctrl+K</code> palette, mobile bottom bar, syntax quick-insert, autosave)
         </li>
         <li>
           <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>
-          — SHA-256 checksums for verifying downloaded release files
+          — SHA-256 verification checksums
         </li>
       </ul>
 
       <h2 id="libraries">Standard Library (16 Pure-Sutra Modules)</h2>
       <p>
-        List installed modules with <code>sutra --libs</code> or <code>sutractl libs</code>, or browse
-        <code>stdlib/catalog.json</code> directly inside Sutra Studio.
+        List installed modules with <code>sutra --libs</code> or <code>sutractl libs</code>, or browse them inside Sutra Studio's <strong>Libs</strong> tab.
       </p>
       <div class="table-wrap">
         <table>
-          <thead>
-            <tr>
-              <th>Library</th>
-              <th>Category</th>
-              <th>Purpose</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Library</th><th>Category</th><th>Purpose</th></tr></thead>
           <tbody>
             <tr><td><code>math.sutra</code></td><td>Math</td><td>Integer &amp; decimal math (<code>abs_of</code>, <code>gcd_of</code>, <code>is_prime</code>, <code>fib_of</code>, <code>sin_of</code>/<code>cos_of</code>)</td></tr>
             <tr><td><code>text.sutra</code></td><td>Core</td><td>String inspection, search, case conversion, trimming, case-insensitive comparison</td></tr>
-            <tr><td><code>json.sutra</code></td><td>Data</td><td>Flat JSON field extractor (<code>json_get</code>)</td></tr>
-            <tr><td><code>os.sutra</code></td><td>OS</td><td>Zero-libc CLI args, env vars, cwd, chdir, directory listing, file ops (<code>allow os</code>/<code>env</code>/<code>folder</code>)</td></tr>
+            <tr><td><code>json.sutra</code></td><td>Web</td><td>Flat JSON field extractor (<code>json_get</code>)</td></tr>
+            <tr><td><code>os.sutra</code></td><td>OS</td><td>Zero-libc CLI args, env vars, cwd, chdir, directory listing, file ops (<code>allow os</code>/<code>env</code>)</td></tr>
             <tr><td><code>so_loader.sutra</code></td><td>FFI</td><td>Pure-Sutra ELF64 shared library loader (<code>allow ffi</code>)</td></tr>
             <tr><td><code>defs_starter.defs.sutra</code></td><td>Core</td><td>Starter companion definitions side-file with <code>define</code>, <code>keep</code>, and helper words</td></tr>
             <tr><td><code>stats.sutra</code></td><td>Math</td><td>Decimal array statistics (sum, mean, variance, min, max, range)</td></tr>
             <tr><td><code>data_structures.sutra</code></td><td>Data</td><td>Integer stack, queue, linear/binary search, and sorting</td></tr>
             <tr><td><code>test.sutra</code></td><td>Test</td><td>Pure-Sutra unit test runner and assertions</td></tr>
-            <tr><td><code>hash.sutra</code></td><td>Data</td><td>Non-cryptographic checksums and hashes (FNV-1a 64, djb2, byte sum)</td></tr>
-            <tr><td><code>time.sutra</code></td><td>Core</td><td>Monotonic clock milliseconds and stopwatch timer helpers</td></tr>
-            <tr><td><code>ai.sutra</code></td><td>AI</td><td>Loss, distance, linear step, and clipping helpers over native SSE2 ops (<code>allow ai</code>)</td></tr>
-            <tr><td><code>quantum.sutra</code></td><td>Quantum</td><td>State-vector probability and verification helpers (<code>allow quantum</code>)</td></tr>
+            <tr><td><code>hash.sutra</code></td><td>Data</td><td>Non-cryptographic hashes (FNV-1a-style, djb2, byte sum)</td></tr>
+            <tr><td><code>time.sutra</code></td><td>OS</td><td>Wall-clock milliseconds and stopwatch timer helpers</td></tr>
+            <tr><td><code>ai.sutra</code></td><td>AI</td><td>Loss, distance, linear step, and clipping helpers over native SSE2 ops</td></tr>
+            <tr><td><code>quantum.sutra</code></td><td>Quantum</td><td>State-vector probability and Bell-state verification helpers</td></tr>
             <tr><td><code>hardware.sutra</code></td><td>Hardware</td><td>Control &amp; robotics helpers (PID step, slew limit, deadband, PWM clamp, bit checks)</td></tr>
-            <tr><td><code>db.sutra</code></td><td>DB</td><td>CSV escaping and row formatting helpers</td></tr>
-            <tr><td><code>web.sutra</code></td><td>Web</td><td>HTML tagging, JSON pair formatting, and URL encoding helpers</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h2 id="platforms">Platform Support</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Platform</th>
-              <th>Status</th>
-              <th>How to Run</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Linux x86-64</td>
-              <td>Native (static ELF64)</td>
-              <td>Extract the tarball/zip and run <code>./install/linux/install.sh</code> (installs to <code>~/.local/share/sutra</code> and links <code>~/.local/bin/sutra</code>, <code>sutractl</code>).</td>
-            </tr>
-            <tr>
-              <td>Windows</td>
-              <td>WSL2 / Offline HTML</td>
-              <td>Run <code>install/windows/sutra-windows.ps1</code> to install the Linux binary in WSL2 Ubuntu, or open <code>sutra-studio-offline.html</code> via <code>install/windows/sutra-studio.bat</code>. Native Windows <code>.exe</code> (PE32+) is not built yet.</td>
-            </tr>
-            <tr>
-              <td>macOS</td>
-              <td>Container / Offline HTML</td>
-              <td>Run <code>install/macos/install_macos.sh</code> via Docker, Colima, or OrbStack (<code>linux/amd64</code>), or open <code>sutra-studio-offline.html</code> in any browser. Native macOS Mach-O binaries are not built yet.</td>
-            </tr>
-            <tr>
-              <td>Android / Phone / Chromebook</td>
-              <td>Offline HTML / WASM</td>
-              <td>Open <code>sutra-studio-offline.html</code> directly in Chrome/Firefox/Brave, or try the WASM demo below. x86-64 Chromebook Linux (Crostini) can use <code>install/linux/install.sh</code>. Native Android APK and full ARM64 Termux compiler are not built yet.</td>
-            </tr>
+            <tr><td><code>db.sutra</code></td><td>DB</td><td>RFC-4180 CSV escaping and row formatting helpers</td></tr>
+            <tr><td><code>web.sutra</code></td><td>Web</td><td>HTML tagging, JSON pair formatting, and URL percent encoding</td></tr>
           </tbody>
         </table>
       </div>
 
       <h2 id="wasm">Try Sutra WebAssembly (131 Bytes)</h2>
       <p>
-        This widget executes the exact <code>131</code>-byte binary <code>.wasm</code> module emitted
-        directly from <code>apps/08_wasm_fib.sutra</code> by Sutra's self-hosted compiler (no LLVM, no Emscripten).
+        Executes the exact <code>131</code>-byte binary <code>.wasm</code> module emitted directly from <code>apps/08_wasm_fib.sutra</code> by Sutra's self-hosted compiler (zero LLVM, zero Emscripten).
       </p>
       <div class="wasm-box">
         <div class="wasm-controls">
@@ -376,56 +527,37 @@
       </div>
 
       <h2 id="syntax">Syntax Example</h2>
-      <pre><code><span class="com"># hello_v7.sutra</span>
+      <pre><code><span class="com"># hello.sutra</span>
 <span class="kw">use defs</span> <span class="str">"stdlib/defs_starter.defs.sutra"</span>
-<span class="kw">allow os</span>
+<span class="kw">allow screen</span>
 
 <span class="kw">keep</span> APP_MODE <span class="kw">as</span> <span class="str">"local"</span>
-<span class="kw">make</span> mode <span class="kw">be</span> APP_MODE
 <span class="kw">make</span> total <span class="kw">be</span> <span class="num">0</span>
 
-<span class="kw">repeat</span> <span class="num">3</span> <span class="kw">times</span>:
-    <span class="kw">increase</span> total <span class="kw">by</span> <span class="num">2</span>
+<span class="kw">for</span> i <span class="kw">from</span> <span class="num">0</span> <span class="kw">to</span> <span class="num">6</span> <span class="kw">step</span> <span class="num">2</span>:
+    <span class="kw">increase</span> total <span class="kw">by</span> i
 
-<span class="kw">when</span> total <span class="kw">is</span> <span class="num">6</span>:
-    <span class="kw">show</span> <span class="str">"{mode}: total={total}"</span>
+<span class="kw">when</span> total <span class="kw">is</span> <span class="num">12</span>:
+    <span class="kw">show</span> <span class="str">"{APP_MODE}: total={total}"</span>
 
 <span class="kw">show</span> pct_of <span class="kw">of</span> <span class="num">200</span>, TAX_RATE_PCT</code></pre>
 
-      <h2 id="quickstart">Quick Start (Linux x86-64)</h2>
-      <pre><code><span class="com"># Install locally (no root needed)</span>
-tar -xzf sutra-v7.1.0-linux-x86_64.tar.gz
-cd sutra-v7.1.0-linux-x86_64
-./install/linux/install.sh
-
-<span class="com"># Run, list libraries, live-check, watch, REPL, and Studio</span>
-sutractl libs
-sutractl run apps/13_os_file_manager.sutra
-sutractl check --json examples/01_core_v4.sutra
-sutractl watch examples/01_core_v4.sutra
-sutractl repl
-sutractl studio          <span class="com"># http://127.0.0.1:7420</span>
-
-<span class="com"># Verify self-hosting and tests (from repository checkout)</span>
-./sutractl self-host
-./sutractl test</code></pre>
-
       <h2>Honest Scope Notes</h2>
       <p class="note">
-        <strong>Verified core:</strong> <code>elf</code> (x86-64), <code>ir</code>, <code>check</code>,
-        <code>sql</code>, <code>html</code>, <code>wasm</code>, <code>qasm</code> + native quantum state-vector simulator,
-        zero-libc OS syscalls, 16-library stdlib, capability sandbox (<code>allow</code>/<code>deny</code>), REPL, watch, and Sutra Studio.
+        <strong>Verified core:</strong> <code>elf</code> (x86-64), <code>ir</code>, <code>check</code> (<code>E001</code>–<code>E009</code> + <code>W001</code> + quick-fix hints),
+        <code>sql</code>, <code>html</code>, <code>wasm</code>, <code>qasm</code> + native SSE2 quantum simulator,
+        zero-libc OS syscalls, 16-library stdlib, capability sandbox (<code>allow</code>/<code>deny</code>), REPL, watch, offline PWA, and Sutra Studio.
       </p>
       <p class="note">
-        <strong>Experimental (emitted-only):</strong> <code>target arm64</code> (opcode-checked only, no <code>qemu-aarch64</code>),
+        <strong>Experimental (emitted-only):</strong> <code>target arm64</code> (ELF64 <code>EM_AARCH64=183</code>: strings, int vars, <code>plus</code>/<code>minus</code>, signed <code>itoa64</code>; opcode-checked without <code>qemu-aarch64</code>),
         <code>target cuda</code>, <code>target wgsl</code>, and <code>target verilog</code> emit code without target runtime execution on CI hosts.
         Pure-assembly TLS 1.3/HTTPS, direct X11/Wayland/Win32 pixel GUI, and bare-metal kernel drivers are deferred.
       </p>
     </main>
 
     <footer>
-      <span>Sutra v7 — MIT License</span>
-      <span><a href="https://github.com/ksraj20009/sutra-lang">Source on GitHub</a> · <a href="https://github.com/ksraj20009/Sutra">Sutra Repo</a> · <a href="https://github.com/ksraj20009/sutra-lang/blob/main/experimental/README.md">Experimental targets</a></span>
+      <span>Sutra v7.2.0 — MIT License</span>
+      <span><a href="https://github.com/ksraj20009/sutra-lang">sutra-lang</a> · <a href="https://github.com/ksraj20009/Sutra">Sutra</a> · <a href="https://github.com/ksraj20009/sutra-lang/blob/main/experimental/README.md">Experimental targets</a></span>
     </footer>
   </div>
 
@@ -433,15 +565,19 @@ sutractl studio          <span class="com"># http://127.0.0.1:7420</span>
     (function () {
       var root = document.documentElement;
       var toggle = document.getElementById("themeToggle");
+      var logo = document.getElementById("siteLogo");
       var saved = "";
       try { saved = localStorage.getItem("sutra_site_theme") || ""; } catch (e) {}
+
       function applyTheme(mode) {
         if (mode === "black") {
           root.setAttribute("data-theme", "black");
           toggle.textContent = "White";
+          if (logo) logo.src = "sutra_logo_dark.png";
         } else {
           root.removeAttribute("data-theme");
           toggle.textContent = "Black";
+          if (logo) logo.src = "sutra_logo.png";
         }
       }
       applyTheme(saved === "black" ? "black" : "white");
@@ -451,6 +587,121 @@ sutractl studio          <span class="com"># http://127.0.0.1:7420</span>
         try { localStorage.setItem("sutra_site_theme", next); } catch (e) {}
       });
 
+      // OS Auto-Detection
+      function detectOS() {
+        var ua = (navigator.userAgent || "").toLowerCase();
+        var plat = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "").toLowerCase();
+        if (ua.indexOf("cros") !== -1) return "chromeos";
+        if (ua.indexOf("android") !== -1) return "android";
+        if (/iphone|ipad|ipod/.test(ua) || (plat.indexOf("mac") !== -1 && navigator.maxTouchPoints > 1)) return "ios";
+        if (plat.indexOf("win") !== -1 || ua.indexOf("windows") !== -1) return "windows";
+        if (plat.indexOf("mac") !== -1 || ua.indexOf("mac os") !== -1) return "macos";
+        return "linux";
+      }
+
+      var OS_INFO = {
+        linux: {
+          label: "Linux x86-64",
+          badge: "Native ELF64",
+          title: "Install Sutra v7.2.0 natively on Linux",
+          desc: "Zero libc, zero dependencies — direct static x86-64 binary, sutractl, 16 libraries, and local Sutra Studio.",
+          cmd: "curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download",
+          href: "https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.2.0-linux-x86_64.tar.gz",
+          linkText: "Download .tar.gz"
+        },
+        windows: {
+          label: "Windows",
+          badge: "WSL2 + PWA",
+          title: "Use Sutra v7.2.0 on Windows 10/11",
+          desc: "Run the native Linux binary inside WSL2 via PowerShell, or install the offline desktop PWA (native .exe is on the roadmap).",
+          cmd: ".\\install\\windows\\sutra-windows.ps1",
+          href: "https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/windows/sutra-windows.ps1",
+          linkText: "Download PowerShell Helper"
+        },
+        macos: {
+          label: "macOS",
+          badge: "Container + PWA",
+          title: "Use Sutra v7.2.0 on macOS",
+          desc: "Auto-detects OrbStack, Colima, or Docker (--platform linux/amd64). Or use Safari File → Add to Dock for the offline PWA.",
+          cmd: "./install/macos/install_macos.sh",
+          href: "https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/macos/install_macos.sh",
+          linkText: "Download macOS Helper"
+        },
+        chromeos: {
+          label: "ChromeOS / Chromebook",
+          badge: "Crostini + PWA",
+          title: "Use Sutra v7.2.0 on Chromebook",
+          desc: "x86-64 Chromebooks can install natively inside Linux (Crostini). ARM Chromebooks can install the offline Chrome PWA directly.",
+          cmd: "curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download",
+          href: "studio.html",
+          linkText: "Open Chromebook Studio"
+        },
+        android: {
+          label: "Android",
+          badge: "Offline PWA",
+          title: "Install Sutra Studio on Android",
+          desc: "Works 100% offline with touch bottom navigation, quick-insert syntax toolbar, autosave, and WASM playback (no APK yet).",
+          cmd: "",
+          href: "studio.html",
+          linkText: "Launch PWA Studio"
+        },
+        ios: {
+          label: "iOS / iPadOS",
+          badge: "Safari PWA",
+          title: "Add Sutra Studio to your Home Screen",
+          desc: "In Safari, tap Share → Add to Home Screen for a standalone offline Studio with quick-insert Sutra keys and WASM playground.",
+          cmd: "",
+          href: "https://github.com/ksraj20009/sutra-lang/blob/main/install/ios/INSTALL.md",
+          linkText: "iOS Install Steps"
+        }
+      };
+
+      var osKey = detectOS();
+      var info = OS_INFO[osKey] || OS_INFO.linux;
+      document.getElementById("recKicker").textContent = "Detected: " + info.label;
+      document.getElementById("recStatus").textContent = info.badge;
+      document.getElementById("recTitle").textContent = info.title;
+      document.getElementById("recDesc").textContent = info.desc;
+      var recCmd = document.getElementById("recCmd");
+      if (info.cmd) {
+        recCmd.textContent = info.cmd;
+        recCmd.hidden = false;
+      }
+      var recLink = document.getElementById("recPrimaryLink");
+      recLink.href = info.href;
+      recLink.textContent = info.linkText;
+      var activeCard = document.querySelector('.plat-card[data-os="' + osKey + '"]');
+      if (activeCard) activeCard.classList.add("is-detected");
+
+      // Standard progressive PWA install prompt (beforeinstallprompt)
+      var deferredPrompt = null;
+      var installBtn = document.getElementById("pwaInstallBtn");
+      var pwaHint = document.getElementById("pwaHint");
+      if (osKey === "ios") {
+        pwaHint.textContent = "Safari: tap Share → Add to Home Screen to install offline.";
+      } else if (osKey === "macos") {
+        pwaHint.textContent = "Safari: File → Add to Dock to install offline (or use Chrome/Edge Install icon).";
+      }
+      window.addEventListener("beforeinstallprompt", function (ev) {
+        ev.preventDefault();
+        deferredPrompt = ev;
+        installBtn.hidden = false;
+      });
+      installBtn.addEventListener("click", function () {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function () {
+          deferredPrompt = null;
+          installBtn.hidden = true;
+        });
+      });
+
+      // Register offline Service Worker on HTTP(S)
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+      }
+
+      // Embedded 131-byte Sutra WebAssembly module
       var WASM_B64 = "AGFzbQEAAAABEANgAX4BfmABfgF+YAF+AX4DBAMAAQIHHgMDZmliAAAEZmFjdAABDXF1YWRfcGx1c19vbmUAAgpBAxwAIABCAVcEfiAABSAAQgF9EAAgAEICfRAAfAsLFwAgAEIBVwR+QgEFIAAgAEIBfRABfgsLCgAgAEIEfkIBfAs=";
       var out = document.getElementById("wasmOut");
       var meta = document.getElementById("wasmMeta");

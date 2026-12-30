@@ -1,4 +1,4 @@
-# Sutra v6 Starter Companion Definitions Side-File
+# Sutra v7.2.0 Starter Companion Definitions Side-File
 #
 # How companion `.defs.sutra` files work:
 #   Pair this file alongside any program `<name>.sutra` as `<name>.defs.sutra`
@@ -11,7 +11,7 @@
 #   - Sutra Studio displays `<name>.defs.sutra` in a docked split editor
 #   - `./sutractl repl` stores reusable session words in a temp `.defs.sutra`
 #
-# Conversational v6 aliases you can use in your main `.sutra` file:
+# Conversational aliases you can use in your main `.sutra` file:
 #   make total be 0
 #   when total is at least 10:
 #       show "ready"
@@ -30,12 +30,12 @@
 #   do tag_label of "OK", "Starter"
 #   show starter_buf
 
-# v6 lexical constants (usable in expressions, buffer sizes, ports, repeat, paths)
+# Lexical constants (usable in expressions, buffer sizes, ports, repeat, paths)
 define APP_LABEL as "Sutra Starter App"
 define DEFAULT_LIMIT as 100
 define STARTER_BUF_SIZE as 128
 
-# v6 read-only bindings (reassignment is rejected with E005)
+# Read-only bindings (reassignment is rejected with E005)
 keep TAX_RATE_PCT as 18
 keep "BUILD_MODE" as "local"
 

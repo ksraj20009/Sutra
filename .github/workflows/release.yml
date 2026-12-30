@@ -1,4 +1,4 @@
-name: Sutra v6 Release
+name: Sutra Release
 on:
   push:
     tags:

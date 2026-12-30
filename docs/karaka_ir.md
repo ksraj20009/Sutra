@@ -1,6 +1,6 @@
 # Sutra v7 Unified Kāraka-IR (K-IR)
 
-Every Sutra program passes through the single 5-stage Pāṇinian pipeline inside [`src/sutra.sutra`](../src/sutra.sutra) (`Sutra v7.1.0`, **363,093 bytes** static Linux x86-64 ELF64, `needs_library == 0`):
+Every Sutra program passes through the single 5-stage Pāṇinian pipeline inside [`src/sutra.sutra`](../src/sutra.sutra) (`Sutra v7.2.0`, **368,856 bytes** static Linux x86-64 ELF64, `needs_library == 0`):
 
 1. **Padaccheda (Split)** — Tokenizes plain-English source into exact words, numbers, decimals, strings, layout indents, and line/column spans (`col` tracked alongside `line_no`, `begin`, `span`); loads `use` and `use defs` imports via `sys_openat`/`sys_read` with cycle protection.
 2. **Anvaya (Understand)** — Parses declarations, conversational aliases (`make`/`when`/`repeat`/`ask user`), `define`/`keep` bindings, expressions (rejecting unbracketed mixed precedence with `E006`), and domain blocks into the unified **Kāraka Frame** table (`kir_*`).

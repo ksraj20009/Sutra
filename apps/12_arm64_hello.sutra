@@ -3,3 +3,10 @@ target arm64
 
 say "Namaste from ARM64 Sutra!"
 say "Zero libc, zero dependencies, pure ELF64."
+set a to 40
+set b to 15
+set sum to a plus b
+set diff to a minus b
+say sum
+say diff
+

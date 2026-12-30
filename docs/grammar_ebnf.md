@@ -1,6 +1,6 @@
-# Sutra v6 Formal Grammar (EBNF)
+# Sutra v7.2.0 Formal Grammar (EBNF)
 
-This document is the formal Extended Backus–Naur Form (EBNF) specification for **Sutra v6** as implemented by the self-hosted compiler [`src/sutra.sutra`](../src/sutra.sutra) (`./sutra --version` → `Sutra v6.0.0`, `341,378` bytes static Linux x86-64 ELF64, `needs_library == 0`).
+This document is the formal Extended Backus–Naur Form (EBNF) specification for **Sutra v7.2.0** as implemented by the self-hosted compiler [`src/sutra.sutra`](../src/sutra.sutra) (`./sutra --version` → `Sutra v7.2.0`, static Linux x86-64 ELF64, `needs_library == 0`).
 
 Notation:
 - `::=` defines a non-terminal production.
@@ -219,7 +219,7 @@ bind_stmt       ::= ( "set" | "create" ) ident "to" expr
                   | "set" "item" expr "of" ident "to" expr
                   | "set" "byte" expr "of" ident "to" expr
                   | "set" "entry" text_expr "of" ident "to" expr
-                  | "make" ident "be" expr ;              (* v6 alias for `set ... to ...` *)
+                  | "make" ident "be" expr ;              (* conversational alias for `set ... to ...` *)
 
 arith_mut_stmt  ::= "increase" ident "by" expr
                   | "decrease" ident "by" expr ;
@@ -236,7 +236,7 @@ branch_stmt     ::= ( "if" | "when" ) cond ":" block
 
 (* Loops *)
 loop_stmt       ::= "while" cond ":" block
-                  | "repeat" atom "times" ":" block       (* v6 bounded loop, hidden counter *)
+                  | "repeat" atom "times" ":" block       (* bounded loop, hidden counter *)
                   | "for" ident "from" expr "to" expr ":" block
                   | "for" "each" ident "in" list_ident ":" block ;
 
