@@ -1,6 +1,9 @@
 build/
+dist/
 *.o
 *.bin
 note.txt
 school.db
 school.html
+__pycache__/
+*.pyc

@@ -1,4 +1,4 @@
-name: Sutra v4 Self-Hosting CI
+name: Sutra v6 Self-Hosting CI
 on: [push, pull_request]
 
 jobs:
@@ -6,11 +6,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install sqlite3 test validator
+      - name: Install test dependencies
         run: sudo apt-get update && sudo apt-get install -y sqlite3 gcc binutils
-      - name: Verify Stage 2/3 Bit-for-Bit Self-Hosting
+      - name: Verify shell script syntax
         run: |
-          chmod +x sutra sutractl tests/run_tests.sh
-          ./sutractl self-host
+          chmod +x sutra sutractl studio/sutra-studio tests/run_tests.sh install/linux/install.sh install/macos/install_macos.sh
+          bash -n sutractl install/linux/install.sh install/macos/install_macos.sh
+      - name: Verify Stage 2/3 Bit-for-Bit Self-Hosting
+        run: ./sutractl self-host
       - name: Run Automated Test Suite
         run: ./sutractl test

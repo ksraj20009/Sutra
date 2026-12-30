@@ -1,0 +1,33 @@
+name: Sutra v6 Release
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build and test dependencies
+        run: sudo apt-get update && sudo apt-get install -y sqlite3 gcc binutils zip
+      - name: Verify Stage 2/3 Bit-for-Bit Self-Hosting
+        run: |
+          chmod +x sutra sutractl studio/sutra-studio tests/run_tests.sh install/linux/install.sh install/macos/install_macos.sh
+          ./sutractl self-host
+      - name: Run Automated Test Suite
+        run: ./sutractl test
+      - name: Build Release Archives
+        run: |
+          make dist
+          ls -lh dist/
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
