@@ -732,7 +732,7 @@ KV_OUT="$(cd "$ROOT/apps" && "$SUTRA" < 09_json_kv_cli.sutra > "$TMP/a09" && chm
 echo ""
 echo "=== 20. Sutra v6 Core, Diagnostics, Defs, Aliases, OS Syscalls & CLI ==="
 VER_OUT="$("$SUTRA" --version 2>&1 || true)"
-[ "$VER_OUT" = "Sutra v7.0.0" ] && pass "v7 --version prints Sutra v7.0.0" || { echo "  got: [$VER_OUT]"; fail "v7 --version prints Sutra v7.0.0"; }
+[ "$VER_OUT" = "Sutra v7.1.0" ] && pass "v7 --version prints Sutra v7.1.0" || { echo "  got: [$VER_OUT]"; fail "v7 --version prints Sutra v7.1.0"; }
 HELP_RC=0
 HELP_OUT="$("$SUTRA" --help 2>&1)" || HELP_RC=$?
 [ "$HELP_RC" -eq 0 ] && [[ "$HELP_OUT" == *"Usage:"* && "$HELP_OUT" == *"--check-json"* ]] && pass "v6 --help prints usage and flags" || { echo "  rc=$HELP_RC out=$HELP_OUT"; fail "v6 --help prints usage and flags"; }
@@ -1316,7 +1316,7 @@ python3 - "$ROOT" << 'PY' && pass "v7 stdlib/catalog.json valid with 16 entries 
 import json, os, sys
 root = sys.argv[1]
 cat = json.load(open(os.path.join(root, "stdlib", "catalog.json"), "r", encoding="utf-8"))
-assert cat.get("ok") is True and cat.get("version") == "7.0.0", cat
+assert cat.get("ok") is True and cat.get("version") == "7.1.0", cat
 libs = cat.get("libraries", [])
 assert len(libs) == 16, len(libs)
 disk = {f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra")}
@@ -1532,6 +1532,74 @@ for path in sys.argv[1:]:
     for pat in pats:
         for m in re.findall(pat, txt, re.I):
             assert not m.strip().strip("'\"").startswith(("http://", "https://", "//")), (path, m)
+PY
+
+echo ""
+echo "=== 23. Sutra v7.1 Intelligence (for...step, Quick-Fix Hints, W001, Simple Logo) ==="
+
+# Ascending strided for-loop
+STEP_ASC="$(printf 'allow screen\nfor i from 0 to 10 step 2:\n    say i\n' | "$SUTRA" > "$TMP/step_asc" && chmod +x "$TMP/step_asc" && "$TMP/step_asc")"
+[ "$STEP_ASC" = $'0\n2\n4\n6\n8\n10' ] && pass "v7.1 for ... from ... to ... step ascending" || { echo "  got: [$STEP_ASC]"; fail "v7.1 for ... from ... to ... step ascending"; }
+
+# Countdown strided for-loop
+STEP_DEC="$(printf 'allow screen\nfor j from 5 to 1 step -2:\n    say j\n' | "$SUTRA" > "$TMP/step_dec" && chmod +x "$TMP/step_dec" && "$TMP/step_dec")"
+[ "$STEP_DEC" = $'5\n3\n1' ] && pass "v7.1 for ... from ... to ... step countdown" || { echo "  got: [$STEP_DEC]"; fail "v7.1 for ... from ... to ... step countdown"; }
+
+# Read-only keep guard in for-loop
+expect_compile_fail "v7.1 for rejects reassigning read-only keep var" $'allow screen\nkeep k as 1\nfor k from 1 to 3:\n    say k' "read-only"
+
+# Stdlib missing-import quick-fix hints
+python3 - "$SUTRA" << 'PY' && pass "v7.1 stdlib quick-fix hints (math/test/web/os)" || fail "v7.1 stdlib quick-fix hints (math/test/web/os)"
+import json, subprocess, sys
+sutra = sys.argv[1]
+cases = [
+    ('allow screen\nsay gcd_of of 12, 8\n', 'stdlib/math.sutra'),
+    ('allow screen\ndo assert_eq of 1, 1, "ok"\n', 'stdlib/test.sutra'),
+    ('allow screen\ndo url_encode_into of "a b"\n', 'stdlib/web.sutra'),
+    ('allow os\nset n to os_list_dir of "."\n', 'stdlib/os.sutra'),
+]
+for src, want in cases:
+    out = subprocess.check_output([sutra, "--check-json"], input=src, text=True)
+    d = json.loads(out)
+    assert d["ok"] is False, (src, d)
+    assert any(want in e.get("hint", "") for e in d["errors"]), (src, d)
+PY
+
+# Python/JS/C newcomer keyword & punctuation hints
+python3 - "$SUTRA" << 'PY' && pass "v7.1 Python/JS/C keyword and punctuation hints" || fail "v7.1 Python/JS/C keyword and punctuation hints"
+import json, subprocess, sys
+sutra = sys.argv[1]
+src = 'import "x.sutra"\ndef f:\n    return 1\nelif 1 is 1:\n    echo "a"\nlet x = 5;\n'
+out = subprocess.check_output([sutra, "--check-json"], input=src, text=True)
+d = json.loads(out)
+assert d["ok"] is False, d
+hints = " | ".join(e.get("hint", "") for e in d["errors"])
+for needle in ('use "path/file.sutra"', 'to <name> with <arg>:', 'give back <expr>', 'otherwise when <cond>:', 'say <value>', 'set <name> to <value>', "set x to y"):
+    assert needle in hints, (needle, hints)
+PY
+
+# W001 unused local warning keeps ok:true and exits 0 in human --check mode
+python3 - "$SUTRA" << 'PY' && pass "v7.1 W001 unused local warning keeps ok:true and exit 0" || fail "v7.1 W001 unused local warning keeps ok:true and exit 0"
+import json, subprocess, sys
+sutra = sys.argv[1]
+src = 'allow screen\nset unused_var to 42\nset _skip to 7\nset used_var to 10\nsay used_var\n'
+out = subprocess.check_output([sutra, "--check-json"], input=src, text=True)
+d = json.loads(out)
+assert d["ok"] is True, d
+assert len(d["errors"]) == 1, d
+e = d["errors"][0]
+assert e["severity"] == "warning" and e["code"] == "W001" and "unused_var" in e["message"], e
+r = subprocess.run([sutra, "--check"], input=src, text=True, capture_output=True)
+assert r.returncode == 0 and "[W001]" in r.stderr, (r.returncode, r.stderr)
+PY
+
+# Simplified S+line SVG emblem present in Studio UI and favicon route
+python3 - "$ROOT/studio/ui/index.html" "$ROOT/studio/sutra_studio.sutra" << 'PY' && pass "v7.1 simplified S+line emblem in Studio UI & /favicon.ico" || fail "v7.1 simplified S+line emblem in Studio UI & /favicon.ico"
+import sys
+ui = open(sys.argv[1], "r", encoding="utf-8").read()
+srv = open(sys.argv[2], "r", encoding="utf-8").read()
+assert "<line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"" in ui, "missing toolbar S-line"
+assert "line x1='3.5' y1='16' x2='28.5' y2='16'" in srv, "missing /favicon.ico S-line"
 PY
 
 echo ""

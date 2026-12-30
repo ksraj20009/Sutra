@@ -239,7 +239,7 @@
         <a href="#wasm">Try WASM</a>
         <a href="#quickstart">Quick Start</a>
         <a href="https://github.com/ksraj20009/sutra-lang">GitHub</a>
-        <a href="https://github.com/ksraj20009/LOOP">Mirror (LOOP)</a>
+        <a href="https://github.com/ksraj20009/Sutra">Sutra Repo</a>
         <button id="themeToggle" type="button" aria-label="Toggle black or white theme">Black</button>
       </nav>
     </header>
@@ -253,24 +253,25 @@
         zero libc, zero LLVM, and zero external assembler or linker.
       </p>
       <p>
-        Sutra v7.0.0 adds native <code>--libs</code> discovery, a 16-library pure-Sutra standard
-        library with <code>stdlib/catalog.json</code>, and the Libraries browser in Sutra Studio
-        (<code>GET /api/libraries</code> on <code>127.0.0.1:7420</code>), alongside bit-for-bit
-        self-hosting (<code>sutra == sutra2 == sutra3</code>).
+        Sutra v7.1.0 builds on v7's native <code>--libs</code> discovery and 16-library pure-Sutra
+        standard library with smarter typo/stdlib quick-fix hints, punctuation guidance for Python/JS/C
+        newcomers, unused-local warnings (<code>W001</code>), strided/countdown
+        <code>for ... from ... to ... step ...</code> loops, and bit-for-bit self-hosting
+        (<code>sutra == sutra2 == sutra3</code>).
       </p>
 
-      <h2 id="downloads">Downloads (v7.0.0)</h2>
+      <h2 id="downloads">Downloads (v7.1.0)</h2>
       <p>
         Primary releases: <a href="https://github.com/ksraj20009/sutra-lang/releases/latest">github.com/ksraj20009/sutra-lang/releases/latest</a>
-        · Mirror repository: <a href="https://github.com/ksraj20009/LOOP">github.com/ksraj20009/LOOP</a>
+        · Sutra repository: <a href="https://github.com/ksraj20009/Sutra">github.com/ksraj20009/Sutra</a>
       </p>
       <ul>
         <li>
-          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.0.0-linux-x86_64.tar.gz">sutra-v7.0.0-linux-x86_64.tar.gz</a>
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.1.0-linux-x86_64.tar.gz">sutra-v7.1.0-linux-x86_64.tar.gz</a>
           — Native compiler, <code>sutractl</code>, Sutra Studio, 16 stdlib modules, examples, docs, assets, and installers (Linux x86-64)
         </li>
         <li>
-          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.0.0-linux-x86_64.zip">sutra-v7.0.0-linux-x86_64.zip</a>
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.1.0-linux-x86_64.zip">sutra-v7.1.0-linux-x86_64.zip</a>
           — Same Linux x86-64 package in ZIP format
         </li>
         <li>
@@ -393,8 +394,8 @@
 
       <h2 id="quickstart">Quick Start (Linux x86-64)</h2>
       <pre><code><span class="com"># Install locally (no root needed)</span>
-tar -xzf sutra-v7.0.0-linux-x86_64.tar.gz
-cd sutra-v7.0.0-linux-x86_64
+tar -xzf sutra-v7.1.0-linux-x86_64.tar.gz
+cd sutra-v7.1.0-linux-x86_64
 ./install/linux/install.sh
 
 <span class="com"># Run, list libraries, live-check, watch, REPL, and Studio</span>
@@ -424,7 +425,7 @@ sutractl studio          <span class="com"># http://127.0.0.1:7420</span>
 
     <footer>
       <span>Sutra v7 — MIT License</span>
-      <span><a href="https://github.com/ksraj20009/sutra-lang">Source on GitHub</a> · <a href="https://github.com/ksraj20009/LOOP">Mirror (LOOP)</a> · <a href="https://github.com/ksraj20009/sutra-lang/blob/main/experimental/README.md">Experimental targets</a></span>
+      <span><a href="https://github.com/ksraj20009/sutra-lang">Source on GitHub</a> · <a href="https://github.com/ksraj20009/Sutra">Sutra Repo</a> · <a href="https://github.com/ksraj20009/sutra-lang/blob/main/experimental/README.md">Experimental targets</a></span>
     </footer>
   </div>
 

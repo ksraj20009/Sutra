@@ -63,6 +63,8 @@ shared list vtype size 1200
 shared list vslot size 1200
 shared list vset size 1200
 shared list v_ro size 1200
+shared list vused size 1200
+shared list vrow size 1200
 shared vcount
 shared slots
 shared list trail size 5000
@@ -401,7 +403,58 @@ to try_suggest_word with t, text w:
         clear diag_best
         add w to diag_best
 
+to try_stdlib_hint with t:
+    clear diag_hint
+    if (tok_is of t, "abs_of") is 1 or (tok_is of t, "min_of") is 1 or (tok_is of t, "max_of") is 1 or (tok_is of t, "clamp_val") is 1 or (tok_is of t, "sign_of") is 1 or (tok_is of t, "power_of") is 1 or (tok_is of t, "gcd_of") is 1 or (tok_is of t, "lcm_of") is 1 or (tok_is of t, "is_prime") is 1 or (tok_is of t, "factorial_of") is 1 or (tok_is of t, "fib_of") is 1 or (tok_is of t, "sin_of") is 1 or (tok_is of t, "cos_of") is 1:
+        add "add: use \"stdlib/math.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "count_byte") is 1 or (tok_is of t, "contains_text") is 1 or (tok_is of t, "uppercase_into") is 1 or (tok_is of t, "lowercase_into") is 1 or (tok_is of t, "trim_into") is 1 or (tok_is of t, "equals_ic") is 1:
+        add "add: use \"stdlib/text.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "json_get") is 1:
+        add "add: use \"stdlib/json.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "arr_sum") is 1 or (tok_is of t, "arr_mean") is 1 or (tok_is of t, "arr_var") is 1 or (tok_is of t, "arr_min") is 1 or (tok_is of t, "arr_max") is 1 or (tok_is of t, "arr_range") is 1:
+        add "add: use \"stdlib/stats.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "stk_init") is 1 or (tok_is of t, "stk_push") is 1 or (tok_is of t, "stk_pop") is 1 or (tok_is of t, "stk_size") is 1 or (tok_is of t, "q_init") is 1 or (tok_is of t, "q_push") is 1 or (tok_is of t, "q_pop") is 1 or (tok_is of t, "q_size") is 1 or (tok_is of t, "lin_search") is 1 or (tok_is of t, "bin_search") is 1 or (tok_is of t, "sort_ints") is 1:
+        add "add: use \"stdlib/data_structures.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "pid_step") is 1 or (tok_is of t, "slew_limit") is 1 or (tok_is of t, "deadband") is 1 or (tok_is of t, "pwm_clamp") is 1 or (tok_is of t, "bit_is_set") is 1:
+        add "add: use \"stdlib/hardware.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "fnv1a_64") is 1 or (tok_is of t, "djb2_hash") is 1 or (tok_is of t, "checksum_sum") is 1:
+        add "add: use \"stdlib/hash.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "csv_escape_into") is 1 or (tok_is of t, "csv_append_int") is 1 or (tok_is of t, "csv_row_int_str_int") is 1:
+        add "add: use \"stdlib/db.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "html_tag_into") is 1 or (tok_is of t, "json_pair_str") is 1 or (tok_is of t, "json_pair_int") is 1 or (tok_is of t, "url_encode_into") is 1 or (tok_is of t, "web_append_html_esc") is 1 or (tok_is of t, "web_append_json_esc") is 1:
+        add "add: use \"stdlib/web.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "test_begin") is 1 or (tok_is of t, "assert_eq") is 1 or (tok_is of t, "assert_true") is 1 or (tok_is of t, "assert_near") is 1 or (tok_is of t, "test_report") is 1:
+        add "add: use \"stdlib/test.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "clip_dec") is 1 or (tok_is of t, "mse_loss") is 1 or (tok_is of t, "l2_dist_sq") is 1 or (tok_is of t, "linear_step") is 1 or (tok_is of t, "ai_dot") is 1 or (tok_is of t, "ai_cosine") is 1 or (tok_is of t, "ai_relu") is 1 or (tok_is of t, "ai_sigmoid") is 1:
+        add "add: use \"stdlib/ai.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "q_is_close") is 1 or (tok_is of t, "q_bell_valid") is 1 or (tok_is of t, "q_norm_ok") is 1:
+        add "add: use \"stdlib/quantum.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "time_now_ms") is 1 or (tok_is of t, "time_parse_ms") is 1 or (tok_is of t, "timer_start") is 1 or (tok_is of t, "timer_elapsed_ms") is 1:
+        add "add: use \"stdlib/time.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "os_arg_count") is 1 or (tok_is of t, "os_get_arg") is 1 or (tok_is of t, "os_get_env") is 1 or (tok_is of t, "os_cwd") is 1 or (tok_is of t, "os_chdir") is 1 or (tok_is of t, "os_list_dir") is 1 or (tok_is of t, "os_has_file") is 1 or (tok_is of t, "os_ensure_folder") is 1 or (tok_is of t, "os_write_file") is 1 or (tok_is of t, "os_rename") is 1 or (tok_is of t, "os_delete") is 1 or (tok_is of t, "os_join_path") is 1 or (tok_is of t, "os_entry_count") is 1:
+        add "add: use \"stdlib/os.sutra\"" to diag_hint
+        give back 1
+    if (tok_is of t, "so_load") is 1 or (tok_is of t, "so_sym") is 1:
+        add "add: use \"stdlib/so_loader.sutra\"" to diag_hint
+        give back 1
+    give back 0
+
 to build_name_hint with t:
+    if (try_stdlib_hint of t) is 1:
+        give back 0
     set diag_best_dist to 3
     if item t of span is at least 6:
         set diag_best_dist to 4
@@ -427,8 +480,52 @@ to build_name_hint with t:
         add "did you mean '" to diag_hint
         add diag_best to diag_hint
         add "'?" to diag_hint
+    give back 0
 
 to build_kw_hint with t:
+    clear diag_hint
+    if (tok_is of t, "import") is 1 or (tok_is of t, "include") is 1 or (tok_is of t, "require") is 1:
+        add "In Sutra, import files with: use \"path/file.sutra\"" to diag_hint
+        give back 0
+    if (tok_is of t, "def") is 1 or (tok_is of t, "func") is 1 or (tok_is of t, "function") is 1 or (tok_is of t, "fn") is 1:
+        add "In Sutra, define actions with: to <name> with <arg>:" to diag_hint
+        give back 0
+    if (tok_is of t, "return") is 1 or (tok_is of t, "ret") is 1 or (tok_is of t, "retrn") is 1:
+        add "In Sutra, return a value with: give back <expr>" to diag_hint
+        give back 0
+    if (tok_is of t, "elif") is 1 or (tok_is of t, "elseif") is 1:
+        add "In Sutra, write: otherwise when <cond>:" to diag_hint
+        give back 0
+    if (tok_is of t, "let") is 1 or (tok_is of t, "var") is 1:
+        add "In Sutra, create variables with: set <name> to <value>" to diag_hint
+        give back 0
+    if (tok_is of t, "const") is 1 or (tok_is of t, "final") is 1:
+        add "In Sutra, declare constants with: keep <name> as <value>" to diag_hint
+        give back 0
+    if (tok_is of t, "class") is 1 or (tok_is of t, "struct") is 1:
+        add "In Sutra, define types with: thing <Name>:" to diag_hint
+        give back 0
+    if (tok_is of t, "echo") is 1 or (tok_is of t, "console") is 1 or (tok_is of t, "printf") is 1 or (tok_is of t, "puts") is 1 or (tok_is of t, "prnt") is 1 or (tok_is of t, "shw") is 1:
+        add "In Sutra, print output with: say <value>" to diag_hint
+        give back 0
+    if (tok_is of t, "break") is 1:
+        add "In Sutra, exit a loop with: leave" to diag_hint
+        give back 0
+    if (tok_is of t, "pass") is 1:
+        add "Sutra blocks need at least one statement." to diag_hint
+        give back 0
+    if (tok_is of t, "wile") is 1:
+        add "did you mean 'while'?" to diag_hint
+        give back 0
+    if (tok_is of t, "whn") is 1:
+        add "did you mean 'when'?" to diag_hint
+        give back 0
+    if (tok_is of t, "esle") is 1 or (tok_is of t, "els") is 1:
+        add "did you mean 'otherwise'?" to diag_hint
+        give back 0
+    if (tok_is of t, "tru") is 1 or (tok_is of t, "flase") is 1:
+        add "Use 1/0 or yes/no conditions in Sutra." to diag_hint
+        give back 0
     set diag_best_dist to 3
     if item t of span is at least 6:
         set diag_best_dist to 4
@@ -443,6 +540,9 @@ to build_kw_hint with t:
     do try_suggest_word of t, "while"
     do try_suggest_word of t, "for"
     do try_suggest_word of t, "repeat"
+    do try_suggest_word of t, "use"
+    do try_suggest_word of t, "leave"
+    do try_suggest_word of t, "otherwise"
     do try_suggest_word of t, "define"
     do try_suggest_word of t, "keep"
     do try_suggest_word of t, "allow"
@@ -477,6 +577,7 @@ to build_kw_hint with t:
         add "'?" to diag_hint
     otherwise:
         add "Check spelling or define an action with 'to <name>:'." to diag_hint
+    give back 0
 
 to fail_code with text code_s, text message, text hint_s:
     if check_mode is 1:
@@ -688,7 +789,28 @@ to split:
                 do add_word of 4, i, 1
                 increase i by 1
             otherwise:
-                do fail_code of "E001", "I cannot read this character", "Remove unexpected punctuation or wrap text in quotes."
+                if c is 61:
+                    do fail_code of "E001", "unexpected '='", "In Sutra, assign with 'set x to y' and compare with 'is'."
+                otherwise if c is 47:
+                    do fail_code of "E001", "unexpected '/'", "In Sutra, comments start with '#' and division uses 'divided by'."
+                otherwise if c is 59:
+                    do fail_code of "E001", "unexpected ';'", "Sutra needs no semicolons at the end of a line."
+                otherwise if c is 123 or c is 125:
+                    do fail_code of "E001", "unexpected brace", "Sutra uses ':' and 4-space indentation instead of '{' and '}'."
+                otherwise if c is 33:
+                    do fail_code of "E001", "unexpected '!'", "In Sutra, negate with 'not' and compare with 'is not'."
+                otherwise if c is 91 or c is 93:
+                    do fail_code of "E001", "unexpected bracket", "In Sutra, access lists with 'item i of list'."
+                otherwise if c is 43:
+                    do fail_code of "E001", "unexpected '+'", "In Sutra, write 'plus' (or 'add ... to ...')."
+                otherwise if c is 42:
+                    do fail_code of "E001", "unexpected '*'", "In Sutra, write 'times'."
+                otherwise if c is 60 or c is 62:
+                    do fail_code of "E001", "unexpected '<' or '>'", "In Sutra, compare with 'is less than' or 'is more than'."
+                otherwise if c is 38 or c is 124:
+                    do fail_code of "E001", "unexpected '&' or '|'", "In Sutra, combine conditions with 'and' or 'or'."
+                otherwise:
+                    do fail_code of "E001", "I cannot read this character", "Remove unexpected punctuation or wrap text in quotes."
                 while i is less than length and byte i of source is not 10:
                     increase i by 1
         increase i by 1
@@ -936,6 +1058,7 @@ to use_name with t:
     if v is at least 0:
         if item v of vset is 0:
             do fail_name of "a name may be used before it is set", t
+        set item v of vused to 1
         do load_slot of item v of vslot
         give back item v of vtype
     set g to find_shared of t
@@ -1756,6 +1879,8 @@ to make_local with t, type:
         set item v of vtype to type
         set item v of vset to 0
         set item v of v_ro to 0
+        set item v of vused to 0
+        set item v of vrow to here
         increase slots by 1
         set item v of vslot to (0 minus (slots times 8))
         increase vcount by 1
@@ -1986,6 +2111,7 @@ to emit_interp with t:
                     if lv is at least 0:
                         if item lv of vset is 0:
                             do fail of "interpolated variable may be used before it is set"
+                        set item lv of vused to 1
                         do load_slot of item lv of vslot
                         set vt to item lv of vtype
                     otherwise:
@@ -2312,6 +2438,37 @@ to count_loop with indent, counter, stop_at:
     set item done of label to clen
     set gave to 0
 
+to count_loop_step with indent, counter, stop_at, step_slot:
+    set top to fresh of 4
+    set done to top plus 1
+    set neg_chk to top plus 2
+    set body to top plus 3
+    set item top of label to clen
+    do load_slot of step_slot
+    do hex of "4885c0"
+    do refer of "0f88", neg_chk
+    do load_slot of counter
+    do hex of "483b85"
+    do emit_number of stop_at, 4
+    do refer of "0f8f", done
+    do refer of "e9", body
+    set item neg_chk of label to clen
+    do load_slot of counter
+    do hex of "483b85"
+    do emit_number of stop_at, 4
+    do refer of "0f8c", done
+    set item body of label to clen
+    set mark to trails
+    do loop_body of indent, done
+    do forget of mark
+    do load_slot of step_slot
+    do hex of "480185"
+    do emit_number of counter, 4
+    do refer of "0f80", 1
+    do refer of "e9", top
+    set item done of label to clen
+    set gave to 0
+
 to repeat_sentence with indent:
     do need of (atom of 1), 1
     set stop_at to hidden of 0
@@ -2356,6 +2513,9 @@ to for_each with indent:
         do hex of "4801c8 4883c008"
     set mark to trails
     set each_slot to make_local of t, type
+    set e_idx to find_local of t
+    if e_idx is at least 0:
+        set item e_idx of vused to 1
     do save_slot of each_slot
     do loop_body of indent, done
     do forget of mark
@@ -2373,13 +2533,30 @@ to for_sentence with indent:
         set t to taken
         do expect of "from", "expected 'from'"
         do need of (expression of 0), 1
+        if (find_def of t) is at least 0:
+            do fail_name of "cannot change a read-only constant", t
+            give back 0
+        set ck to find_local of t
+        if ck is at least 0 and item ck of v_ro is 1:
+            do fail_name of "cannot change a read-only 'keep' value", t
+            give back 0
         set counter to make_local of t, 1
+        set c_idx to find_local of t
+        if c_idx is at least 0:
+            set item c_idx of vused to 1
         do save_slot of counter
         do expect of "to", "expected 'to'"
         do need of (expression of 0), 1
         set stop_at to hidden of 0
         do save_slot of stop_at
-        do count_loop of indent, counter, stop_at
+        if (accept of "step") is 1:
+            do need of (expression of 0), 1
+            set step_slot to hidden of 0
+            do save_slot of step_slot
+            do count_loop_step of indent, counter, stop_at, step_slot
+        otherwise:
+            do count_loop of indent, counter, stop_at
+    give back 0
 
 to allowed_program with t:
     if (is_denied_program of t) is 1:
@@ -3480,6 +3657,24 @@ to new_scope:
     set exit_label to 0
     set in_serve to 0
 
+to check_unused_locals with x:
+    if check_mode is 1:
+        set v to 0
+        while v is less than vcount:
+            if item v of vused is 0 and item v of v_ro is 0:
+                set vt to item v of vtok
+                set vs to item vt of begin
+                set vn to item vt of span
+                if vn is more than 0 and byte vs of source is not 95:
+                    clear diag_tmp
+                    add "local variable is set but never used: " to diag_tmp
+                    set k to 0
+                    while k is less than vn and k is less than 100:
+                        add letter byte (vs plus k) of source to diag_tmp
+                        increase k by 1
+                    do add_diag of (item v of vrow), 1, 2, "W001", diag_tmp, "Use it in an expression, remove it, or prefix with '_'."
+            increase v by 1
+
 to compile_main:
     do new_scope
     set in_action to 0
@@ -3555,6 +3750,7 @@ to compile_main:
                 do quantum_block
             otherwise:
                 do statement of 0
+    do check_unused_locals of 0
     do hex of "b83c000000 31ff 0f05"
     do patch of room, (slots times 8), 4
 
@@ -3566,6 +3762,8 @@ to add_input with t, type, slot:
     set item vcount of vslot to slot
     set item vcount of vset to 0
     set item vcount of v_ro to 0
+    set item vcount of vused to 1
+    set item vcount of vrow to here
     do mark_set of vcount
     increase vcount by 1
 
@@ -3595,6 +3793,7 @@ to compile_action with f:
     set hdr_depth to item row of depth
     increase row by 1
     do child of hdr_depth
+    do check_unused_locals of 0
     if item f of fgives is 1:
         if gave is 0:
             set here to item (item f of frow) of line_no
@@ -7837,36 +8036,43 @@ to ob_err_hint_esc with idx:
         do ob_json_esc_byte of byte (base plus i) of err_hint
         increase i by 1
 
+to has_real_err with x:
+    set i to 0
+    while i is less than err_count:
+        if item i of err_sev is 1:
+            give back 1
+        increase i by 1
+    give back 0
+
 to emit_diag_json:
     set outlen to 0
-    if err_count is 0:
-        do ob_str of "{\"ok\":true,\"errors\":[]}"
-        do ob_nl
+    if (has_real_err of 0) is 0:
+        do ob_str of "{\"ok\":true,\"errors\":["
     otherwise:
         do ob_str of "{\"ok\":false,\"errors\":["
-        set i to 0
-        while i is less than err_count:
-            if i is more than 0:
-                do ob_byte of 44
-            do ob_str of "{\"line\":"
-            do ob_num of item i of err_line
-            do ob_str of ",\"col\":"
-            do ob_num of item i of err_col
-            do ob_str of ",\"severity\":\""
-            if item i of err_sev is 2:
-                do ob_str of "warning"
-            otherwise:
-                do ob_str of "error"
-            do ob_str of "\",\"code\":\""
-            do ob_err_code_esc of i
-            do ob_str of "\",\"message\":\""
-            do ob_err_msg_esc of i
-            do ob_str of "\",\"hint\":\""
-            do ob_err_hint_esc of i
-            do ob_str of "\"}"
-            increase i by 1
-        do ob_str of "]}"
-        do ob_nl
+    set i to 0
+    while i is less than err_count:
+        if i is more than 0:
+            do ob_byte of 44
+        do ob_str of "{\"line\":"
+        do ob_num of item i of err_line
+        do ob_str of ",\"col\":"
+        do ob_num of item i of err_col
+        do ob_str of ",\"severity\":\""
+        if item i of err_sev is 2:
+            do ob_str of "warning"
+        otherwise:
+            do ob_str of "error"
+        do ob_str of "\",\"code\":\""
+        do ob_err_code_esc of i
+        do ob_str of "\",\"message\":\""
+        do ob_err_msg_esc of i
+        do ob_str of "\",\"hint\":\""
+        do ob_err_hint_esc of i
+        do ob_str of "\"}"
+        increase i by 1
+    do ob_str of "]}"
+    do ob_nl
 
 to emit_diag_human:
     set i to 0
@@ -8031,7 +8237,7 @@ set argc_n to args count
 if argc_n is more than 1:
     arg 1 into cli_arg
     if cli_arg is "--version":
-        say "Sutra v7.0.0"
+        say "Sutra v7.1.0"
         set cli_done to 1
     otherwise if cli_arg is "--libs":
         do show_stdlib_libs
@@ -8114,7 +8320,8 @@ if cli_done is 0:
             send outlen bytes of outbuf
         otherwise if err_count is more than 0:
             do emit_diag_human
-            stop
+            if (has_real_err of 0) is 1:
+                stop
     otherwise if out_target is 0:
         do runtime
         do link
