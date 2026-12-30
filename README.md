@@ -1,79 +1,65 @@
-# Sutra (working name), version 3
+# Sutra v4
 
-A small compiled language with its own compiler, written in itself.
-Needs only Linux on 64-bit Intel/AMD.
+A self-hosted, plain-English programming language compiled through a single **5-stage Pāṇinian pipeline** (`padaccheda` → `anvaya` → `shodhana` → `anuvada` → `prayoga`) and a unified **Kāraka-IR (K-IR)**.
 
-## Use it
-    chmod +x sutra
-    ./sutra < ai.sutra > ai
-    chmod +x ai
-    ./ai
+**Zero external dependencies at compile time or runtime.** The compiler (`./sutra`, ~214 KB) is a statically linked Linux x86-64 ELF64 binary written entirely in Sutra itself (`src/sutra.sutra`)—no Python, no C compiler, no assembler, no linker, and no libc needed.
 
-From a phone: upload the zip in Google Colab (folder icon), then run:
+## Quick Start (One Command)
 
-    !unzip -o sutra-v3.zip && chmod +x sutra && ./sutra < ai.sutra > ai && chmod +x ai && ./ai
+```bash
+chmod +x sutra sutractl
 
-## Examples
-`greet` asks questions. `ai` is one neuron that learns. `apps` uses other programs.
-`school` uses things and files. `website` is a web server. `hello` is the basics.
+# Compile and run a program natively
+./sutractl run examples/01_core_v4.sutra
+./sutractl run examples/06_quantum_bell.sutra
 
-## The language
-    ask "Your name?" into name          ask number "Age?" into age
-    ask decimal "Height?" into h        say name   (or print)
+# Emit another target from the same unified Kāraka-IR
+./sutractl emit examples/05_chip_counter.sutra build/counter.v
+./sutractl emit examples/03_web_ui.sutra build/app.html
+./sutractl emit examples/04_wasm_math.sutra build/math.wasm
+./sutractl emit examples/08_karaka_ir.sutra build/trace.kir
 
-Numbers (whole and decimal):
+# Verify bit-for-bit self-hosting (sutra == sutra2 == sutra3)
+./sutractl self-host
 
-    set x to 5            set y to 2.5
-    add 1 to x            subtract 2 from x      multiply x by 3     divide x by 2
-    plus, minus, times, divided by, remainder
-    whole of y    round of y    root of y    decimal of x
+# Run all automated tests
+./sutractl test
+```
 
-Checks: is, is not, is less/smaller than, is more/greater/bigger than,
-is at least, is at most, starts with, and, or, not.
+## What Works Today (Honest Status Matrix)
 
-Data:
+| Domain | Status | Notes |
+| --- | --- | --- |
+| **Native x86-64 ELF64** | **Working (native)** | Direct machine-code emission, zero libc, zero section headers |
+| **Bit-for-bit self-hosting** | **Verified** | `./sutra < src/sutra.sutra > sutra2 && cmp sutra sutra2` |
+| **Kāraka-IR (`target ir`)** | **Working** | Explicit K-IR frame dump across all 6 Kāraka roles |
+| **Cybersecurity sandboxing** | **Working** | Static `allow` checks + `deny` overrides (*Utsarga–Apavāda*) |
+| **Dynamic heap & `shared map`** | **Working (native)** | Linux `sys_mmap` growing buffer + FNV-1a auto-rehashing map |
+| **Multi-file `use` imports** | **Working (native)** | `sys_openat`/`sys_read` loader with cycle protection |
+| **Error recovery (`try:`/`if it fails:`)** | **Working (native)** | Catches divide-by-zero, overflow, bounds, recursion, OOM |
+| **OOP (`trait`, `from`, methods)** | **Working (native)** | Prefix inheritance, static trait enforcement, `do m on obj` |
+| **SQL / Table DB** | **Working (native + SQL)** | Native in-memory table queries + `target sql` (`sqlite3`-verified) |
+| **AI / Tensor ops** | **Working (native SSE2)** | `dot`, `cosine`, `relu`, `sigmoid`, `matmul`, `nearest` |
+| **Web / HTTP / UI / WASM** | **Working** | Native HTTP (`reply`/`json`/`plain`), `target html`, binary `target wasm` (`Node.js`-verified) |
+| **C-ABI FFI** | **Working (raw `.bin`)** | Calls compiled SysV AMD64 position-independent C functions via `mmap(PROT_RWX)` |
+| **Chip / Verilog RTL** | **Working (emitted)** | `target verilog` emits synthesizable Verilog-2001 (`module`, `wire`, `always @(posedge clk)`) |
+| **Real-time robotics loops** | **Working (native)** | `clock_gettime`/`clock_nanosleep` absolute monotonic period + static determinism check |
+| **Quantum computing** | **Working (native + QASM)** | `target qasm` (OpenQASM 3.0) + exact SSE2 complex state-vector simulator (1–8 qubits) |
 
-    shared count                     shared decimal price
-    shared list a size 100           shared decimals w size 100
-    shared growing list s size 100   add 7 to s       clear s      size of s
-    shared text page size 4000       add "hi" to page
-    thing student:                   (fields below, indented)
-        marks
-        decimal height
-        text name size 30
-    shared student class size 30     name of item 0 of class
+### Not Built Yet (Future Roadmap)
+- Native **ARM64 (`aarch64`)** codegen (Android/Termux/Apple Silicon)
+- Native **GPU kernels** (CUDA/PTX/Vulkan compute)
+- Full dynamic `.so` / `dlopen` symbol resolution via `PT_INTERP` / `PT_DYNAMIC`
+- Persistent on-disk SQLite/B-tree engine for `shared table` and concurrent multi-client HTTP
+- Bare-metal OS kernel driver bindings
 
-Flow:
+## Repository Layout
 
-    if ...:   otherwise if ...:   otherwise:   while ...:
-    repeat 3 times:    for i from 1 to 10:    for each s in class:
-    leave     stop
-
-Actions:
-
-    to double with n:                to decimal half with decimal x:
-        give back n times 2              give back x divided by 2
-    say double of 4                  do greet        (an action with no answer)
-
-## Files, apps and web (each needs permission first)
-    allow file "a.db"        save s to file "a.db"      load s from file "a.db"
-    allow program "curl"     run "curl" with "-s", address into page
-    allow port 8080          serve on port 8080 into request:  reply page
-
-`status` is the last program's result (0 means it worked). `run` gives each input
-straight to the program, with no shell. Permission names the program, not what it may do,
-so allowing a program such as `sh` allows anything.
-
-## Limits
-Sizes are fixed. Decimals show up to 6 places. Very large decimals cannot be shown.
-The web server serves this computer only, one visitor at a time.
-Lists of decimals are written `decimals`. A typed answer longer than its text is cut.
-
-## Not built yet
-Inheritance, unlimited memory, more than one source file, outside code libraries,
-graphics, chips, robotics, quantum, Windows, Mac, phones.
-
-## It builds itself
-    ./sutra < sutra.sutra > sutra2 && chmod +x sutra2 && cmp sutra sutra2 && echo identical
-
-Keep a copy of a working `sutra` before changing its source.
+- `sutra` — Verified Stage-2/3 self-hosted Linux x86-64 compiler binary
+- `src/sutra.sutra` — Full self-hosted compiler source (written in Sutra)
+- `seed/sutra-v3` — Archived v3 binary used once to bootstrap v4 (not required for ongoing self-hosting)
+- `stdlib/` — Sutra standard library (`math.sutra`, `text.sutra`)
+- `examples/` — v4 domain demos + original `examples/v3/` programs
+- `tests/run_tests.sh` — End-to-end automated test suite (self-hosting, native execution, target validation, negative security checks)
+- `sutractl`, `Makefile`, `.github/workflows/ci.yml` — Runner, build automation, and CI
+- `docs/karaka_ir.md`, `docs/language_spec.md` — Architecture & syntax references

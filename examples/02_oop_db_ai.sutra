@@ -1,0 +1,38 @@
+allow ai
+allow db "students.db"
+
+trait speaker:
+    needs speak
+
+thing person:
+    age
+    text name size 30
+
+thing student from person follows speaker:
+    marks
+    to speak with self:
+        say name of self
+        say marks of self
+
+shared student asha
+set name of asha to "Asha"
+set age of asha to 19
+set marks of asha to 95
+do speak on asha
+
+shared table users with id, text name, score
+insert into users values 1, "Asha", 95
+insert into users values 2, "Ravi", 72
+select from users where score is at least 80
+
+shared decimals a size 3
+shared decimals b size 3
+set item 0 of a to 1.0
+set item 1 of a to 2.0
+set item 2 of a to 3.0
+set item 0 of b to 4.0
+set item 1 of b to 5.0
+set item 2 of b to 6.0
+say dot of a, b
+say cosine of a, a
+say sigmoid of 0.0

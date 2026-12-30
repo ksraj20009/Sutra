@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+SUTRA="$ROOT/sutra"
+
+cmd="${1:-help}"
+case "$cmd" in
+    run)
+        src="${2:?usage: ./sutractl run <file.sutra> [args...]}"
+        shift 2
+        out="$(mktemp)"
+        trap 'rm -f "$out"' EXIT
+        "$SUTRA" < "$src" > "$out"
+        chmod +x "$out"
+        "$out" "$@"
+        ;;
+    build)
+        src="${2:?usage: ./sutractl build <file.sutra> <output>}"
+        out="${3:?usage: ./sutractl build <file.sutra> <output>}"
+        "$SUTRA" < "$src" > "$out"
+        chmod +x "$out"
+        echo "Built native x86-64 binary: $out"
+        ;;
+    emit)
+        src="${2:?usage: ./sutractl emit <file.sutra> <output>}"
+        out="${3:?usage: ./sutractl emit <file.sutra> <output>}"
+        "$SUTRA" < "$src" > "$out"
+        echo "Emitted target artifact: $out"
+        ;;
+    self-host)
+        mkdir -p "$ROOT/build"
+        "$SUTRA" < "$ROOT/src/sutra.sutra" > "$ROOT/build/sutra2"
+        chmod +x "$ROOT/build/sutra2"
+        "$ROOT/build/sutra2" < "$ROOT/src/sutra.sutra" > "$ROOT/build/sutra3"
+        chmod +x "$ROOT/build/sutra3"
+        cmp "$SUTRA" "$ROOT/build/sutra2"
+        cmp "$ROOT/build/sutra2" "$ROOT/build/sutra3"
+        echo "100% BIT-FOR-BIT SELF-HOSTED (sutra == sutra2 == sutra3)"
+        ;;
+    test)
+        bash "$ROOT/tests/run_tests.sh"
+        ;;
+    *)
+        cat << 'USAGE'
+Sutra v4 — One-Command Runner
+  ./sutractl run <file.sutra> [args...]   Compile to native x86-64 and run
+  ./sutractl build <file.sutra> <out>     Compile to standalone ELF64 binary
+  ./sutractl emit <file.sutra> <out>      Emit IR / Verilog / QASM / HTML / SQL / WASM
+  ./sutractl self-host                    Verify bit-for-bit Stage 2/3 self-hosting
+  ./sutractl test                         Run full automated test suite
+USAGE
+        ;;
+esac

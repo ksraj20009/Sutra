@@ -1,0 +1,6 @@
+target ir
+allow quantum
+quantum 2 qubits:
+    h 0
+    cnot 0, 1
+    measure 0

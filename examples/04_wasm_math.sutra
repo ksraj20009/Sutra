@@ -1,0 +1,6 @@
+target wasm
+to add_pair with a, b:
+    give back a plus b
+
+to formula with x:
+    give back (x times 3) plus 1

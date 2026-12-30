@@ -1,0 +1,12 @@
+allow quantum
+quantum 2 qubits:
+    h 0
+    cnot 0, 1
+    measure 0
+    measure 1
+
+say "Bell state probabilities:"
+say qprob of 0
+say qprob of 1
+say qprob of 2
+say qprob of 3

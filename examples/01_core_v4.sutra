@@ -1,0 +1,26 @@
+use "stdlib/math.sutra"
+use "stdlib/text.sutra"
+
+to text banner:
+    give back "Sutra v4 Core Ready"
+
+show banner
+show power_of of 2, 10
+show abs_of of -42
+
+shared heap buf size 64
+set i to 0
+while i is less than 150:
+    add "x" to buf
+    increase i by 1
+show size of buf
+
+shared map scores
+set entry "raj" of scores to 100
+set entry "asha" of scores to 98
+show entry "raj" of scores
+
+try:
+    set bad to 10 divided by 0
+if it fails:
+    show "Recovered cleanly from divide-by-zero!"

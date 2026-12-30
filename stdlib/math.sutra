@@ -1,0 +1,24 @@
+# Sutra Standard Library — Math helpers (written in Sutra)
+
+to abs_of with n:
+    if n is less than 0:
+        give back 0 minus n
+    give back n
+
+to min_of with a, b:
+    if a is less than b:
+        give back a
+    give back b
+
+to max_of with a, b:
+    if a is more than b:
+        give back a
+    give back b
+
+to power_of with base, exp:
+    set result to 1
+    set i to 0
+    while i is less than exp:
+        set result to result times base
+        increase i by 1
+    give back result

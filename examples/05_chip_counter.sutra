@@ -1,0 +1,11 @@
+target verilog
+allow hw
+chip counter:
+    input clk
+    input rst
+    output count size 8
+    on clock:
+        if rst:
+            set count to 0
+        otherwise:
+            set count to count plus 1

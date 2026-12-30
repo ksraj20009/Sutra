@@ -1,0 +1,6 @@
+target html
+ui page "Sutra Reactive App":
+    ui heading "Sutra Counter"
+    ui text "Click the button to update live state:"
+    ui state counter to 0
+    ui button "Add 1" adds 1 to counter

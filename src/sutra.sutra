@@ -6,17 +6,17 @@ allow input
 allow screen
 
 # ---- the source and its words
-shared bytes source size 300000
+shared bytes source size 500000
 shared length
-shared list kind size 60000     # 1 word, 2 number, 3 text, 4 mark
-shared list begin size 60000
-shared list span size 60000
-shared list value size 60000
+shared list kind size 80000     # 1 word, 2 number, 3 text, 4 mark, 5 decimal
+shared list begin size 80000
+shared list span size 80000
+shared list value size 80000
 shared count
-shared list first size 9000     # first word of each line
-shared list last size 9000      # one past its last word
-shared list depth size 9000     # indent
-shared list line_no size 9000    # line number in the file
+shared list first size 12000     # first word of each line
+shared list last size 12000      # one past its last word
+shared list depth size 12000     # indent
+shared list line_no size 12000    # line number in the file
 shared lines
 shared row
 shared pos
@@ -25,39 +25,39 @@ shared taken
 shared here
 
 # ---- the machine code being written
-shared bytes code size 500000
+shared bytes code size 800000
 shared clen
-shared list label size 30000
+shared list label size 40000
 shared labels
-shared list fix_at size 30000
-shared list fix_to size 30000
+shared list fix_at size 40000
+shared list fix_to size 40000
 shared fixes
-shared list str_label size 4000
-shared list str_token size 4000
-shared list str_raw size 4000
+shared list str_label size 6000
+shared list str_token size 6000
+shared list str_raw size 6000
 shared strs
 
 # ---- names
-shared list gtok size 500
-shared list gtype size 500      # 1 number, 2 check, 3 text, 4 list, 5 bytes
-shared list gaddr size 500
-shared list gsize size 500
+shared list gtok size 800
+shared list gtype size 800      # 1 num, 2 bool, 3 str, 4 list, 5 bytes, 6 text, 7 dec, 8 decs, 9 glist, 10 gdecs, 11 map, 12 heap, 13 table, 100+ thing, 200+ thing list
+shared list gaddr size 800
+shared list gsize size 800
 shared gcount
 shared gbytes
-shared list ftok size 500
-shared list frow size 500
-shared list fpar size 500
-shared list fnum size 500
-shared list fgives size 500
-shared list flab size 500
+shared list ftok size 800
+shared list frow size 800
+shared list fpar size 800
+shared list fnum size 800
+shared list fgives size 800
+shared list flab size 800
 shared fcount
-shared list ptok size 2000
-shared list ptype size 2000
+shared list ptok size 3000
+shared list ptype size 3000
 shared pcount
-shared list vtok size 500
-shared list vtype size 500
-shared list vslot size 500
-shared list vset size 500
+shared list vtok size 800
+shared list vtype size 800
+shared list vslot size 800
+shared list vset size 800
 shared vcount
 shared slots
 shared list trail size 5000
@@ -70,8 +70,8 @@ shared screen_ok
 shared input_ok
 shared in_action
 shared gave
-shared list after_point size 60000
-shared list fret size 500
+shared list after_point size 80000
+shared list fret size 800
 shared list prog_tok size 100
 shared progs
 shared cur_ret
@@ -80,6 +80,8 @@ shared list th_tok size 100
 shared list th_first size 100
 shared list th_num size 100
 shared list th_slots size 100
+shared list th_parent size 100
+shared list th_trait size 100
 shared thcount
 shared list fld_tok size 1000
 shared list fld_type size 1000
@@ -90,6 +92,92 @@ shared list port_num size 20
 shared ports
 shared exit_label
 shared in_serve
+
+# ---- v4 capabilities & policy overrides (Utsarga-Apavada)
+shared list db_tok size 100
+shared dbs
+shared list ffi_tok size 100
+shared ffis
+shared net_ok
+shared ai_ok
+shared hw_ok
+shared quantum_ok
+shared list deny_file_tok size 100
+shared deny_files
+shared list deny_prog_tok size 100
+shared deny_progs
+shared list deny_port_num size 50
+shared deny_ports
+shared list deny_db_tok size 100
+shared deny_dbs
+shared in_rt
+
+# ---- v4 target & unified Karaka-IR (K-IR)
+# target: 0=elf, 1=ir, 2=verilog, 3=qasm, 4=html, 5=sql, 6=wasm
+shared out_target
+shared list kir_dhatu size 4000
+shared list kir_kartr size 4000
+shared list kir_karman size 4000
+shared list kir_karana size 4000
+shared list kir_samp size 4000
+shared list kir_apad size 4000
+shared list kir_adhi size 4000
+shared list kir_line size 4000
+shared kircount
+shared bytes outbuf size 300000
+shared outlen
+shared text kir_tmp size 200
+shared list kir_val1 size 4000
+shared list kir_val2 size 4000
+
+# ---- v4 multi-file use import tracking
+shared bytes used_names size 20000
+shared used_bytes
+shared list used_off size 200
+shared list used_len size 200
+shared used_count
+shared bytes use_scratch size 100000
+shared text use_path_txt size 512
+
+# ---- v4 traits & methods
+shared list tr_tok size 100
+shared list tr_first size 100
+shared list tr_num size 100
+shared trcount
+shared list trm_tok size 400
+shared trmcount
+shared list mth_th size 400
+shared list mth_tok size 400
+shared list mth_fn size 400
+shared mthcount
+
+# ---- v4 tables (SQL/DB)
+shared list tbl_gtok size 50
+shared list tbl_col_start size 50
+shared list tbl_col_num size 50
+shared tblcount
+shared list tcol_tok size 400
+shared list tcol_type size 400
+shared tcolcount
+shared list tstr_buf size 4000
+shared list tval_row size 500
+shared list tval_start size 500
+shared list tval_num size 500
+shared tvalcount
+
+# ---- v4 hardware chips, UI, quantum
+shared list chip_tok size 50
+shared list chip_row size 50
+shared chipcount
+shared list qblk_row size 50
+shared list qblk_n size 50
+shared qblkcount
+shared ui_page_tok
+shared ui_has_page
+shared q_in_block
+shared q_cur_n
+shared ffi_slot_base
+
 
 to fail with text message:
     complain "line "
@@ -418,7 +506,7 @@ to use_name with t:
     do fail_name of "a name is used before it is set", t
     give back 0
 
-to buffer with wanted:
+to buffer_ret with wanted:
     do take
     set t to taken
     if item t of kind is 3:
@@ -431,7 +519,12 @@ to buffer with wanted:
         if found is less than 3 or found is 7 or (found is at least 100 and found is less than 200):
             do fail of "that has no size"
     otherwise:
-        do need_text of found
+        if found is not 12:
+            do need_text of found
+    give back found
+
+to buffer with wanted:
+    set bf_unused to buffer_ret of wanted
 
 to need with found, wanted:
     if found is not wanted:
@@ -559,7 +652,12 @@ to element with wanted:
     do expect of "of", "expected 'of'"
     set result to 1
     if wanted is 3:
-        do buffer of 3
+        set bfound to buffer_ret of 3
+        if bfound is 12:
+            do hex of "4889c1 58 483b4108"
+            do refer of "0f83", 4
+            do hex of "488b4910 0fb60401"
+            give back 1
     otherwise:
         do take
         set found to use_name of taken
@@ -733,9 +831,145 @@ to atom with inside:
         give back 2
     if (tok_is of t, "size") is 1:
         do expect of "of", "expected 'of'"
-        do buffer of 0
-        do hex of "488b00"
+        set sf to buffer_ret of 0
+        if sf is 12:
+            do hex of "488b4008"
+        otherwise:
+            do hex of "488b00"
         give back 1
+    if (tok_is of t, "entry") is 1:
+        do need_text of (atom of 2)
+        do hex of "50"
+        do expect of "of", "expected 'of'"
+        do take
+        set mg to use_name of taken
+        if mg is not 11:
+            do fail of "expected a shared map"
+        do hex of "4889c7 5e"
+        do refer of "e8", 36
+        give back 1
+    if (tok_is of t, "has") is 1:
+        do expect of "entry", "expected 'entry'"
+        do need_text of (atom of 2)
+        do hex of "50"
+        do expect of "in", "expected 'in'"
+        do take
+        set mg to use_name of taken
+        if mg is not 11:
+            do fail of "expected a shared map"
+        do hex of "4889c7 5e"
+        do refer of "e8", 36
+        do hex of "4889d0"
+        give back 2
+    if (tok_is of t, "dot") is 1 or (tok_is of t, "cosine") is 1:
+        if ai_ok is 0:
+            do fail of "BLOCKED: add 'allow ai' at the top"
+        do expect of "of", "expected 'of'"
+        do take
+        set fa to use_name of taken
+        if fa is not 8 and fa is not 10:
+            do fail of "expected decimals list"
+        do hex of "50"
+        do expect of ",", "expected ','"
+        do take
+        set fb to use_name of taken
+        if fb is not 8 and fb is not 10:
+            do fail of "expected decimals list"
+        do hex of "4889c6 5f"
+        if (tok_is of t, "dot") is 1:
+            do refer of "e8", 41
+        otherwise:
+            do refer of "e8", 42
+        do kir_add of 22, t, -1, 8, -1, -1, 2
+        give back 7
+    if (tok_is of t, "relu") is 1:
+        if ai_ok is 0:
+            do fail of "BLOCKED: add 'allow ai' at the top"
+        do expect of "of", "expected 'of'"
+        do fit of (atom of 1), 7
+        do hex of "66480f6ec0 660f57c9 660f5fc1 66480f7ec0"
+        give back 7
+    if (tok_is of t, "sigmoid") is 1:
+        if ai_ok is 0:
+            do fail of "BLOCKED: add 'allow ai' at the top"
+        do expect of "of", "expected 'of'"
+        do fit of (atom of 1), 7
+        # xmm0 = x -> xmm1 = -x -> xmm0 = exp(-x) -> xmm1 = 1.0 + exp(-x) -> xmm0 = 1.0 / xmm1
+        do hex of "66480f6ec8 660f57c0 f20f5cc1"
+        do refer of "e8", 40
+        do hex of "48b8000000000000f03f 66480f6ec8 f20f58c1 660f28c8 48b8000000000000f03f 66480f6ec0 f20f5ec1 66480f7ec0"
+        give back 7
+    if (tok_is of t, "nearest") is 1:
+        if ai_ok is 0:
+            do fail of "BLOCKED: add 'allow ai' at the top"
+        do take
+        set fq to use_name of taken
+        if fq is not 8 and fq is not 10:
+            do fail of "expected decimals query vector"
+        do hex of "50"
+        do expect of "in", "expected 'in'"
+        do take
+        set fm to use_name of taken
+        if fm is not 8 and fm is not 10:
+            do fail of "expected decimals matrix"
+        do hex of "50"
+        do expect of "count", "expected 'count'"
+        do need of (atom of 1), 1
+        do hex of "50"
+        do expect of "dims", "expected 'dims'"
+        do need of (atom of 1), 1
+        do hex of "4889c1 5a 5e 5f"
+        do refer of "e8", 44
+        do kir_add of 22, t, -1, 8, -1, -1, 3
+        give back 1
+    if (tok_is of t, "readfile") is 1:
+        set pf to atom of 1
+        do need_text of pf
+        # Copy path bytes into 0x10010450 + NUL
+        do hex of "488b08 4881f9fe010000"
+        set rf_ok to fresh of 1
+        do refer of "0f86", rf_ok
+        do hex of "48c7c1fe010000"
+        set item rf_ok of label to clen
+        do hex of "488d7008 48bf5004011000000000 51 f3a4 c60700 59"
+        do expect of "into", "expected 'into'"
+        do take
+        set bf to use_name of taken
+        if bf is not 5 and bf is not 6:
+            do fail of "readfile needs a bytes or text buffer"
+        if bf is 5:
+            do hex of "488b10 488d7008 48bf5004011000000000"
+            do refer of "e8", 38
+        otherwise:
+            do hex of "50 488b50f8 488d7008 48bf5004011000000000"
+            do refer of "e8", 38
+            do hex of "59 4885c0"
+            set rf_neg to fresh of 1
+            do refer of "0f88", rf_neg
+            do hex of "488901"
+            set item rf_neg of label to clen
+        give back 1
+    if (tok_is of t, "ffi") is 1:
+        give back ffi_call_expr of 0
+    if (tok_is of t, "rt_cycle") is 1:
+        do hex of "48a1 0804011000000000"
+        give back 1
+    if (tok_is of t, "qprob") is 1:
+        if quantum_ok is 0:
+            do fail of "BLOCKED: add 'allow quantum' at the top"
+        do expect of "of", "expected 'of'"
+        do need of (atom of 1), 1
+        do hex of "4889c7"
+        do refer of "e8", 52
+        give back 7
+    if (tok_is of t, "qprob1") is 1:
+        if quantum_ok is 0:
+            do fail of "BLOCKED: add 'allow quantum' at the top"
+        do expect of "of", "expected 'of'"
+        do need of (atom of 1), 1
+        do hex of "4889c7"
+        do refer of "e8", 53
+        give back 7
     if (tok_is of t, "item") is 1:
         give back element of 4
     if (tok_is of t, "byte") is 1:
@@ -757,6 +991,11 @@ to atom with inside:
     if k is not 1 or (reserved of t) is 1:
         do fail of "expected a value"
     if inside is 2 or (sees of "of") is 0:
+        if (find_local of t) is less than 0 and (find_shared of t) is less than 0:
+            set zf to find_action of t
+            if zf is at least 0 and item zf of fnum is 0 and item zf of fgives is 1:
+                do call_action of zf
+                give back item zf of fret
         give back use_name of t
     if (find_action of t) is less than 0 and (find_field of t) is at least 0:
         increase pos by 1
@@ -992,7 +1231,22 @@ to save_slot with slot:
     do emit_number of slot, 4
 
 to set_sentence:
-    if (sees of "item") is 1 or (sees of "byte") is 1:
+    if (accept of "entry") is 1:
+        do need_text of (atom of 2)
+        do hex of "50"
+        do expect of "of", "expected 'of'"
+        do take
+        set mt to taken
+        set mg to use_name of mt
+        if mg is not 11:
+            do fail of "expected a shared map"
+        do hex of "50"
+        do expect of "to", "expected 'to'"
+        do need of (expression of 0), 1
+        do hex of "4889c2 5f 5e"
+        do refer of "e8", 35
+        do kir_add of 33, mt, -1, 12, 1, -1, 0
+    otherwise if (sees of "item") is 1 or (sees of "byte") is 1:
         set wanted to 4
         if (sees of "byte") is 1:
             set wanted to 5
@@ -1007,21 +1261,27 @@ to set_sentence:
         do hex of "50"
         set found to use_name of t
         if wanted is 5:
-            if found is not 5:
+            if found is 12:
+                do need of given, 1
+                do hex of "4889c1 5a 58 483b4108"
+                do refer of "0f83", 4
+                do hex of "488b4910 881401"
+            otherwise if found is 5:
+                do need of given, 1
+                do hex of "4889c1 5a 58 483b01"
+                do refer of "0f83", 4
+                do hex of "88540108"
+            otherwise:
                 do fail of "that cannot be changed this way"
-            do need of given, 1
         otherwise:
             if (is_list of found) is 0:
                 do fail of "that cannot be changed this way"
             do hex of "4889c1 58"
             do fit of given, (item_type of found)
             do hex of "50 4889c8"
-        do hex of "4889c1 5a 58 483b01"
-        do refer of "0f83", 4
-        if wanted is 4:
+            do hex of "4889c1 5a 58 483b01"
+            do refer of "0f83", 4
             do hex of "488954c108"
-        otherwise:
-            do hex of "88540108"
     otherwise if (field_next of 0) is 1:
         do take_name
         set t to taken
@@ -1083,6 +1343,8 @@ to send_sentence:
     do refer of "e8", 12
 
 to allowed_file with t:
+    if (is_denied_file of t) is 1:
+        give back 0
     set i to 0
     while i is less than files:
         if (same of item i of file_token, t) is 1:
@@ -1114,12 +1376,25 @@ to add_sentence:
     do expect of "to", "expected 'to'"
     set kind_to to place of 0
     if single is 1:
-        if kind_to is not 6:
-            do fail of "a letter can only be added to a shared text"
-        do need of found, 1
-        do hex of "4889c7 4889e6 ba01000000"
-        do refer of "e8", 15
-        do hex of "58"
+        if kind_to is 12:
+            do need of found, 1
+            do hex of "4889c7 4889e6 ba01000000"
+            do refer of "e8", 59
+            do hex of "58"
+            do kir_add of 34, -1, -1, 12, 1, -1, 0
+        otherwise if kind_to is 6:
+            do need of found, 1
+            do hex of "4889c7 4889e6 ba01000000"
+            do refer of "e8", 15
+            do hex of "58"
+        otherwise:
+            do fail of "a letter can only be added to a shared text or heap"
+    otherwise if kind_to is 12:
+        do hex of "4889c7 58"
+        do need_text of found
+        do hex of "488b10 488d7008"
+        do refer of "e8", 59
+        do kir_add of 34, -1, -1, 12, 2, -1, 0
     otherwise if kind_to is 6:
         do hex of "4889c7 58"
         if found is 7:
@@ -1158,9 +1433,15 @@ to subtract_sentence:
 
 to clear_sentence:
     set kind_to to place of 0
-    if kind_to is not 6 and kind_to is not 9 and kind_to is not 10:
-        do fail of "only a shared text or a growing list can be cleared"
-    do hex of "48c70000000000"
+    if kind_to is 11:
+        do hex of "4889c7"
+        do refer of "e8", 37
+    otherwise if kind_to is 12:
+        do hex of "48c7400800000000"
+    otherwise if kind_to is 6 or kind_to is 9 or kind_to is 10:
+        do hex of "48c70000000000"
+    otherwise:
+        do fail of "only a shared text, heap, map or growing list can be cleared"
 
 to saved_place with x:
     do take
@@ -1341,6 +1622,8 @@ to for_sentence with indent:
         do count_loop of indent, counter, stop_at
 
 to allowed_program with t:
+    if (is_denied_program of t) is 1:
+        give back 0
     set i to 0
     while i is less than progs:
         if (same of item i of prog_tok, t) is 1:
@@ -1446,6 +1729,8 @@ to leave_sentence:
     do refer of "e9", exit_label
 
 to allowed_port with n:
+    if (is_denied_port of n) is 1:
+        give back 0
     set i to 0
     while i is less than ports:
         if item i of port_num is n:
@@ -1509,9 +1794,14 @@ to serve_sentence with indent:
 to reply_sentence:
     if in_serve is 0:
         do fail of "'reply' only works inside 'serve'"
+    set hdr_lbl to 23
+    if (accept of "json") is 1:
+        set hdr_lbl to 55
+    otherwise if (accept of "plain") is 1:
+        set hdr_lbl to 54
     do need_text of (expression of 0)
     do hex of "50"
-    do refer of "e8", 23
+    do refer of "e8", hdr_lbl
     do hex of "58 488b10 488d7008"
     do refer of "e8", 19
 
@@ -1525,12 +1815,42 @@ to give_sentence:
 
 to do_sentence:
     do take
-    set f to find_action of taken
-    if f is less than 0:
-        do fail of "there is no such action"
-    if item f of fnum is more than 0:
-        do expect of "of", "this action needs inputs"
-    do call_action of f
+    set mt to taken
+    if (accept of "on") is 1:
+        set ti to object of 0
+        set mf to find_method of ti, mt
+        if mf is less than 0:
+            do fail_name of "that thing has no such method", mt
+        do hex of "50"
+        set n to item mf of fnum
+        set p to item mf of fpar
+        set i to 1
+        if n is more than 1:
+            do expect of "with", "this method needs inputs"
+        while i is less than n:
+            if i is more than 1:
+                do expect of ",", "this method needs more inputs"
+            set wanted to item (p plus i) of ptype
+            set found to atom of 1
+            if wanted is 3 and (is_textual of found) is 1:
+                set found to 3
+            if wanted is 7 and found is 1:
+                do to_decimal
+                set found to 7
+            if found is not wanted:
+                do fail of "an input is the wrong kind"
+            do hex of "50"
+            increase i by 1
+        do refer of "e8", item mf of flab
+        do hex of "4881c4"
+        do emit_number of (n times 8), 4
+    otherwise:
+        set f to find_action of mt
+        if f is less than 0:
+            do fail of "there is no such action"
+        if item f of fnum is more than 0:
+            do expect of "of", "this action needs inputs"
+        do call_action of f
 
 to child with indent:
     do expect of ":", "expected ':'"
@@ -1557,7 +1877,9 @@ to otherwise_follows with indent:
         give back 0
     if item row of depth is not indent:
         give back 0
-    give back tok_is of (item row of first), "otherwise"
+    if (tok_is of (item row of first), "otherwise") is 1:
+        give back 1
+    give back tok_is of (item row of first), "else"
 
 to if_sentence with indent:
     do need of (expression of 0), 2
@@ -1638,8 +1960,9 @@ to statement with indent:
     set gave to 0
     do take
     set t to taken
-    if (tok_is of t, "set") is 1:
+    if (tok_is of t, "set") is 1 or (tok_is of t, "create") is 1:
         do set_sentence
+        do kir_add of 6, -1, -1, 0, -1, -1, 0
     otherwise if (tok_is of t, "increase") is 1:
         do change of 1
     otherwise if (tok_is of t, "decrease") is 1:
@@ -1651,47 +1974,82 @@ to statement with indent:
     otherwise if (tok_is of t, "subtract") is 1:
         do subtract_sentence
     otherwise if (tok_is of t, "run") is 1:
+        do check_rt_safe of 0
         do run_sentence
+        do kir_add of 11, -1, -1, 4, -1, -1, 0
     otherwise if (tok_is of t, "ask") is 1:
+        do check_rt_safe of 0
         do ask_sentence of 0
-    otherwise if (tok_is of t, "print") is 1:
+        do kir_add of 9, -1, -1, 2, -1, -1, 0
+    otherwise if (tok_is of t, "print") is 1 or (tok_is of t, "say") is 1 or (tok_is of t, "show") is 1:
         do show of 1
-    otherwise if (tok_is of t, "say") is 1:
-        do show of 1
+        do kir_add of 8, -1, -1, 1, -1, -1, 0
     otherwise if (tok_is of t, "complain") is 1:
         do show of 2
     otherwise if (tok_is of t, "send") is 1:
         do send_sentence
     otherwise if (tok_is of t, "write") is 1:
+        do check_rt_safe of 0
         do write_sentence
+        do kir_add of 10, -1, -1, 3, -1, -1, 0
     otherwise if (tok_is of t, "give") is 1:
         do give_sentence
+        do kir_add of 17, -1, -1, 0, -1, -1, 0
     otherwise if (tok_is of t, "do") is 1:
         do do_sentence
+        do kir_add of 16, -1, -1, 0, -1, -1, 0
     otherwise if (tok_is of t, "stop") is 1:
         do hex of "b83c000000 bf01000000 0f05"
+        do kir_add of 18, -1, -1, 0, -1, -1, 0
     otherwise if (tok_is of t, "if") is 1:
         do if_sentence of indent
+        do kir_add of 14, -1, -1, 0, -1, -1, 0
     otherwise if (tok_is of t, "while") is 1:
+        do check_rt_safe of 0
         do while_sentence of indent
+        do kir_add of 15, -1, -1, 0, -1, -1, 0
     otherwise if (tok_is of t, "for") is 1:
         do for_sentence of indent
+        do kir_add of 15, -1, -1, 0, -1, -1, 0
     otherwise if (tok_is of t, "repeat") is 1:
         do repeat_sentence of indent
+        do kir_add of 15, -1, -1, 0, -1, -1, 0
     otherwise if (tok_is of t, "leave") is 1:
         do leave_sentence
+    otherwise if (tok_is of t, "exit") is 1:
+        do expect of "loop", "expected 'exit loop'"
+        do leave_sentence
+    otherwise if (tok_is of t, "try") is 1:
+        do try_sentence of indent
     otherwise if (tok_is of t, "add") is 1:
         do add_sentence
     otherwise if (tok_is of t, "clear") is 1:
         do clear_sentence
     otherwise if (tok_is of t, "save") is 1:
+        do check_rt_safe of 0
         do save_sentence
+        do kir_add of 10, -1, -1, 3, -1, -1, 0
     otherwise if (tok_is of t, "load") is 1:
+        do check_rt_safe of 0
         do load_sentence
+        do kir_add of 10, -1, -1, 3, -1, -1, 0
+    otherwise if (tok_is of t, "insert") is 1:
+        do insert_sentence
+    otherwise if (tok_is of t, "select") is 1:
+        do select_sentence
+    otherwise if (tok_is of t, "matmul") is 1:
+        do matmul_sentence
+    otherwise if (tok_is of t, "realtime") is 1:
+        do realtime_sentence of indent
     otherwise if (tok_is of t, "serve") is 1:
+        do check_rt_safe of 0
         do serve_sentence of indent
+        do kir_add of 12, -1, -1, 5, -1, -1, 0
     otherwise if (tok_is of t, "reply") is 1:
         do reply_sentence
+        do kir_add of 13, -1, -1, 5, -1, -1, 0
+    otherwise if (tok_is of t, "ffi") is 1:
+        set fdum to ffi_call_expr of 0
     otherwise:
         do fail_name of "I don't know that word", t
     do finish
@@ -1700,8 +2058,36 @@ to statement with indent:
 to allow_line:
     if (accept of "screen") is 1:
         set screen_ok to 1
+        do kir_add of 1, -1, -1, 1, -1, -1, 0
     otherwise if (accept of "input") is 1:
         set input_ok to 1
+        do kir_add of 1, -1, -1, 2, -1, -1, 0
+    otherwise if (accept of "net") is 1:
+        set net_ok to 1
+        do kir_add of 1, -1, -1, 7, -1, -1, 0
+    otherwise if (accept of "ai") is 1:
+        set ai_ok to 1
+        do kir_add of 1, -1, -1, 8, -1, -1, 0
+    otherwise if (accept of "hw") is 1:
+        set hw_ok to 1
+        do kir_add of 1, -1, -1, 9, -1, -1, 0
+    otherwise if (accept of "quantum") is 1:
+        set quantum_ok to 1
+        do kir_add of 1, -1, -1, 10, -1, -1, 0
+    otherwise if (accept of "db") is 1:
+        do take
+        if item taken of kind is not 3:
+            do fail of "a db name must be in quotes"
+        set item dbs of db_tok to taken
+        increase dbs by 1
+        do kir_add of 1, taken, -1, 6, -1, -1, 0
+    otherwise if (accept of "ffi") is 1:
+        do take
+        if item taken of kind is not 3:
+            do fail of "an ffi path must be in quotes"
+        set item ffis of ffi_tok to taken
+        increase ffis by 1
+        do kir_add of 1, taken, -1, 11, -1, -1, 0
     otherwise if (accept of "port") is 1:
         do take
         if item taken of kind is not 2:
@@ -1711,19 +2097,22 @@ to allow_line:
             do fail of "that port is not allowed"
         set item ports of port_num to n
         increase ports by 1
+        do kir_add of 1, taken, -1, 5, n, -1, 0
     otherwise if (accept of "program") is 1:
         do take
         if item taken of kind is not 3:
             do fail of "the program name must be in quotes"
         set item progs of prog_tok to taken
         increase progs by 1
+        do kir_add of 1, taken, -1, 4, -1, -1, 0
     otherwise:
-        do expect of "file", "expected file, port or program"
+        do expect of "file", "expected screen, input, file, port, program, db, net, ai, hw, quantum or ffi"
         do take
         if item taken of kind is not 3:
             do fail of "a file name must be in quotes"
         set item files of file_token to taken
         increase files by 1
+        do kir_add of 1, taken, -1, 3, -1, -1, 0
     do finish
 
 to shared_line:
@@ -1734,6 +2123,12 @@ to shared_line:
         otherwise:
             do expect of "decimals", "expected 'growing list' or 'growing decimals'"
             set type to 10
+    otherwise if (accept of "map") is 1:
+        set type to 11
+    otherwise if (accept of "heap") is 1:
+        set type to 12
+    otherwise if (accept of "table") is 1:
+        set type to 13
     otherwise if (accept of "list") is 1:
         set type to 4
     otherwise if (accept of "decimals") is 1:
@@ -1755,7 +2150,37 @@ to shared_line:
         do fail of "a name is defined twice"
     set items to 1
     set sized to 0
-    if type is at least 4 and type is at most 10 and type is not 7:
+    if type is 11:
+        set items to 64
+    otherwise if type is 12:
+        set items to 4096
+        if (accept of "size") is 1:
+            do take
+            set items to item taken of value
+            if items is less than 64:
+                set items to 64
+    otherwise if type is 13:
+        set items to 200
+        do expect of "with", "expected 'with' columns for table"
+        set cs to tcolcount
+        set cn to 0
+        set tagain to 1
+        while tagain is 1:
+            set ct to 1
+            if (accept of "text") is 1:
+                set ct to 3
+            do take_name
+            set item tcolcount of tcol_tok to taken
+            set item tcolcount of tcol_type to ct
+            increase tcolcount by 1
+            increase cn by 1
+            set tagain to accept of ","
+        set item tblcount of tbl_gtok to gcount
+        set item tblcount of tbl_col_start to cs
+        set item tblcount of tbl_col_num to cn
+        do kir_add of 19, t, -1, 6, cs, cn, tblcount
+        increase tblcount by 1
+    otherwise if type is at least 4 and type is at most 10 and type is not 7:
         do expect of "size", "expected 'size'"
         set sized to 1
     otherwise if type is at least 100:
@@ -1778,6 +2203,10 @@ to shared_line:
         set amount to 8 plus items
     if type is 6:
         set amount to 16 plus items
+    if type is 11 or type is 12:
+        set amount to 32
+    if type is 13:
+        set amount to 16 plus (items times (item (tblcount minus 1) of tbl_col_num times 8))
     if type is at least 100:
         set amount to 8 plus (items times ((item (type remainder 100) of th_slots) times 8))
     if amount is more than 500000000:
@@ -1789,6 +2218,7 @@ to shared_line:
     set item gcount of gtype to type
     set item gcount of gaddr to spot
     set item gcount of gsize to items
+    do kir_add of 3, t, -1, 0, type, items, 0
     increase gcount by 1
     increase gbytes by amount
     while (gbytes remainder 8) is not 0:
@@ -1800,60 +2230,149 @@ to thing_line:
     set t to taken
     if (find_thing of t) is at least 0 or (find_action of t) is at least 0 or (find_shared of t) is at least 0:
         do fail of "a name is defined twice"
+    set parent_ti to -1
+    if (accept of "from") is 1:
+        do take_name
+        set parent_ti to find_thing of taken
+        if parent_ti is less than 0:
+            do fail_name of "unknown parent thing", taken
+    set trait_ti to -1
+    if (accept of "follows") is 1:
+        do take_name
+        set trait_ti to find_trait of taken
+        if trait_ti is less than 0:
+            do fail_name of "unknown trait", taken
     do expect of ":", "expected ':'"
     do finish
     set item thcount of th_tok to t
     set item thcount of th_first to fldcount
     set item thcount of th_num to 0
+    set item thcount of th_parent to parent_ti
+    set item thcount of th_trait to trait_ti
     set used to 0
     set n to 0
+    # Copy parent fields first for prefix-compatible structural inheritance
+    if parent_ti is at least 0:
+        set pf to item parent_ti of th_first
+        set pe to pf plus (item parent_ti of th_num)
+        while pf is less than pe:
+            set item fldcount of fld_tok to item pf of fld_tok
+            set item fldcount of fld_type to item pf of fld_type
+            set item fldcount of fld_off to item pf of fld_off
+            set item fldcount of fld_cap to item pf of fld_cap
+            increase fldcount by 1
+            increase n by 1
+            increase pf by 1
+        set used to item parent_ti of th_slots
+        set item thcount of th_num to n
     set r to row plus 1
     while r is less than lines and item r of depth is more than 0:
         set here to item r of line_no
         set pos to item r of first
         set limit to item r of last
-        set type to 1
-        set room to 0
-        if (accept of "text") is 1:
-            set type to 6
-        otherwise if (accept of "decimal") is 1:
-            set type to 7
-        do take_name
-        set f to taken
-        if (find_action of f) is at least 0:
-            do fail of "a field cannot share a name with an action"
-        if (find_field_in of thcount, f) is at least 0:
-            do fail of "a name is defined twice"
-        if type is 6:
-            do expect of "size", "a text field needs a size"
-            do take
-            if item taken of kind is not 2:
-                do fail of "a size must be a number"
-            set room to item taken of value
-            if room is less than 1 or room is more than 100000:
-                do fail of "that size is not allowed"
-        do finish
-        set item fldcount of fld_tok to f
-        set item fldcount of fld_type to type
-        set item fldcount of fld_off to used
-        set item fldcount of fld_cap to room
-        if type is 1 or type is 7:
-            increase used by 1
+        if (accept of "to") is 1:
+            set mdepth to item r of depth
+            set mret to 1
+            if (accept of "decimal") is 1:
+                set mret to 7
+            otherwise if (accept of "text") is 1:
+                set mret to 3
+            do take_name
+            set mt to taken
+            set item fcount of ftok to mt
+            set item fcount of fret to mret
+            set item fcount of frow to r
+            set item fcount of fpar to pcount
+            set mn to 0
+            if (accept of "with") is 1:
+                set magain to 1
+                while magain is 1:
+                    set mtype to 100 plus thcount
+                    if mn is more than 0:
+                        set mtype to 1
+                        if (accept of "text") is 1:
+                            set mtype to 3
+                        otherwise if (accept of "decimal") is 1:
+                            set mtype to 7
+                        otherwise if (accept of "list") is 1:
+                            set mtype to 4
+                        otherwise if (accept of "decimals") is 1:
+                            set mtype to 8
+                        otherwise if (accept of "bytes") is 1:
+                            set mtype to 5
+                        otherwise if pos is less than limit:
+                            set mti to find_thing of pos
+                            if mti is at least 0:
+                                increase pos by 1
+                                set mtype to 100 plus mti
+                    do take_name
+                    set item pcount of ptok to taken
+                    set item pcount of ptype to mtype
+                    increase pcount by 1
+                    increase mn by 1
+                    set magain to accept of ","
+            do expect of ":", "expected ':'"
+            do finish
+            set item fcount of fnum to mn
+            set mgives to 0
+            set mr to r plus 1
+            while mr is less than lines and item mr of depth is more than mdepth:
+                if (tok_is of (item mr of first), "give") is 1:
+                    set mgives to 1
+                increase mr by 1
+            set item fcount of fgives to mgives
+            set item fcount of flab to fresh of 1
+            set item mthcount of mth_th to thcount
+            set item mthcount of mth_tok to mt
+            set item mthcount of mth_fn to fcount
+            increase mthcount by 1
+            do kir_add of 5, mt, t, 0, mn, mret, mgives
+            increase fcount by 1
+            set r to mr
         otherwise:
-            increase used by 2 plus ((room plus 7) divided by 8)
-        increase fldcount by 1
-        increase n by 1
-        set item thcount of th_num to n
-        increase r by 1
+            set type to 1
+            set room to 0
+            if (accept of "text") is 1:
+                set type to 6
+            otherwise if (accept of "decimal") is 1:
+                set type to 7
+            do take_name
+            set f to taken
+            if (find_field_in of thcount, f) is at least 0:
+                do fail of "a name is defined twice"
+            if type is 6:
+                do expect of "size", "a text field needs a size"
+                do take
+                if item taken of kind is not 2:
+                    do fail of "a size must be a number"
+                set room to item taken of value
+                if room is less than 1 or room is more than 100000:
+                    do fail of "that size is not allowed"
+            do finish
+            set item fldcount of fld_tok to f
+            set item fldcount of fld_type to type
+            set item fldcount of fld_off to used
+            set item fldcount of fld_cap to room
+            if type is 1 or type is 7:
+                increase used by 1
+            otherwise:
+                increase used by 2 plus ((room plus 7) divided by 8)
+            increase fldcount by 1
+            increase n by 1
+            set item thcount of th_num to n
+            increase r by 1
     if n is 0:
         do fail of "a thing needs at least one field"
     set item thcount of th_slots to used
+    do kir_add of 4, t, -1, 0, n, parent_ti, trait_ti
     increase thcount by 1
 
 to action_line:
     set ret to 1
     if (accept of "decimal") is 1:
         set ret to 7
+    otherwise if (accept of "text") is 1:
+        set ret to 3
     set item fcount of fret to ret
     do take_name
     set t to taken
@@ -1902,10 +2421,9 @@ to action_line:
         if (tok_is of (item r of first), "give") is 1:
             set gives to 1
         increase r by 1
-    if gives is 1 and n is 0:
-        do fail of "an action that gives something back needs an input"
     set item fcount of fgives to gives
     set item fcount of flab to fresh of 1
+    do kir_add of 5, t, -1, 0, n, ret, gives
     increase fcount by 1
 
 to declare_answers:
@@ -1934,12 +2452,23 @@ to prescan:
             set limit to item row of last
             if (accept of "allow") is 1:
                 do allow_line
+            otherwise if (accept of "deny") is 1:
+                do deny_line
+            otherwise if (accept of "target") is 1:
+                do target_line
             otherwise if (accept of "shared") is 1:
                 do shared_line
             otherwise if (accept of "to") is 1:
                 do action_line
+            otherwise if (accept of "trait") is 1:
+                do trait_line
             otherwise if (accept of "thing") is 1:
                 do thing_line
+            otherwise if (accept of "chip") is 1:
+                do chip_block
+            otherwise if (accept of "ui") is 1:
+                if (accept of "page") is 1:
+                    do ui_block
         increase row by 1
     do declare_answers
 
@@ -1965,7 +2494,27 @@ to compile_main:
         set spot to item i of gaddr
         if type is 6 or type is 9 or type is 10:
             decrease spot by 8
-        if type is not 1 and type is not 7:
+        if type is 11:
+            do hex of "48bf"
+            do emit_number of spot, 8
+            do refer of "e8", 37
+        otherwise if type is 12:
+            do hex of "48b8"
+            do emit_number of item i of gsize, 8
+            do hex of "48a3"
+            do emit_number of spot, 8
+            do hex of "48bf"
+            do emit_number of item i of gsize, 8
+            do hex of "be03000000"
+            do refer of "e8", 33
+            do hex of "4885c0"
+            do refer of "0f88", 34
+            do hex of "48a3"
+            do emit_number of (spot plus 16), 8
+        otherwise if type is 13:
+            do hex of "48c7c000000000 48a3"
+            do emit_number of spot, 8
+        otherwise if type is not 1 and type is not 7:
             do hex of "48b8"
             do emit_number of item i of gsize, 8
             do hex of "48a3"
@@ -1983,12 +2532,15 @@ to compile_main:
             do fail of "unexpected indent"
         set pos to item row of first
         set limit to item row of last
-        if (sees of "allow") is 1 or (sees of "shared") is 1:
+        if (sees of "allow") is 1 or (sees of "deny") is 1 or (sees of "shared") is 1 or (sees of "target") is 1 or (sees of "use") is 1:
             increase row by 1
-        otherwise if (sees of "to") is 1 or (sees of "thing") is 1:
+        otherwise if (sees of "to") is 1 or (sees of "thing") is 1 or (sees of "trait") is 1 or (sees of "chip") is 1 or (sees of "ui") is 1:
             increase row by 1
             while row is less than lines and item row of depth is more than 0:
                 increase row by 1
+        otherwise if (sees of "quantum") is 1:
+            increase pos by 1
+            do quantum_block
         otherwise:
             do statement of 0
     do hex of "b83c000000 31ff 0f05"
@@ -2025,8 +2577,9 @@ to compile_action with f:
     set here to item row of line_no
     set limit to item row of last
     set pos to limit minus 1
+    set hdr_depth to item row of depth
     increase row by 1
-    do child of 0
+    do child of hdr_depth
     if item f of fgives is 1:
         if gave is 0:
             set here to item (item f of frow) of line_no
@@ -2043,7 +2596,7 @@ to trap with id, text message:
     do refer of "488d35", l
     do hex of "ba"
     do emit_number of size of message, 4
-    do hex of "b801000000 bf02000000 0f05 b83c000000 bf01000000 0f05"
+    do refer of "e9", 39
     set item l of label to clen
     set i to 0
     while i is less than size of message:
@@ -2074,6 +2627,11 @@ to runtime:
     do refer of "e8", 15
     do refer of "e9", over
     set item writeout of label to clen
+    do hex of "4983fa02"
+    set nl_keep to fresh of 1
+    do refer of "0f85", nl_keep
+    do hex of "48ffc2"
+    set item nl_keep of label to clen
     do hex of "4489cf b801000000 0f05"
     set item over of label to clen
     do hex of "4883c420 c3"
@@ -2122,6 +2680,7 @@ to runtime:
     do hex of "c3"
     do runtime_more
     do runtime_apps
+    do runtime_v4
     do trap of 22, "stopped: no more input\n"
     do trap of 27, "stopped: square root of a negative number\n"
     do trap of 28, "stopped: could not run the program\n"
@@ -2260,6 +2819,8 @@ to needs_library with x:
             if (tok_is of i, "ask") is 1 or (tok_is of i, "decimal") is 1 or (tok_is of i, "decimals") is 1:
                 give back 1
             if (tok_is of i, "whole") is 1 or (tok_is of i, "round") is 1 or (tok_is of i, "root") is 1:
+                give back 1
+            if (tok_is of i, "qprob") is 1 or (tok_is of i, "qprob1") is 1 or (tok_is of i, "dot") is 1 or (tok_is of i, "cosine") is 1 or (tok_is of i, "relu") is 1 or (tok_is of i, "sigmoid") is 1:
                 give back 1
         increase i by 1
     give back 0
@@ -2503,24 +3064,2084 @@ to header:
     do emit_number of 16, 8
     set clen to total
 
+# ================= v4: output buffer helpers =================
+to ob_byte with b:
+    if outlen is less than 300000:
+        set byte outlen of outbuf to b
+        increase outlen by 1
+
+to ob_str with text s:
+    set i to 0
+    while i is less than size of s:
+        do ob_byte of byte i of s
+        increase i by 1
+
+to ob_nl:
+    do ob_byte of 10
+
+to ob_tok with t:
+    if t is less than 0 or t is at least count:
+        do ob_str of "-"
+    otherwise:
+        set i to 0
+        set s to item t of begin
+        set n to item t of span
+        while i is less than n:
+            do ob_byte of byte (s plus i) of source
+            increase i by 1
+
+to ob_num with v:
+    if v is 0:
+        do ob_byte of 48
+    otherwise:
+        set x to v
+        if x is less than 0:
+            do ob_byte of 45
+            set x to 0 minus x
+        set d to 1
+        while (x divided by d) is at least 10:
+            set d to d times 10
+        while d is more than 0:
+            do ob_byte of (48 plus (x divided by d))
+            set x to x remainder d
+            set d to d divided by 10
+
+to ob_uleb with v:
+    set x to v
+    set keep_going to 1
+    while keep_going is 1:
+        set b to x remainder 128
+        set x to x divided by 128
+        if x is more than 0:
+            set b to b plus 128
+        otherwise:
+            set keep_going to 0
+        do ob_byte of b
+
+to ob_sleb with v:
+    set x to v
+    set keep_going to 1
+    while keep_going is 1:
+        set b to x remainder 128
+        if b is less than 0:
+            increase b by 128
+        set next to x divided by 128
+        if x is less than 0 and (x remainder 128) is not 0:
+            decrease next by 1
+        if (next is 0 and b is less than 64) or (next is -1 and b is at least 64):
+            set keep_going to 0
+        otherwise:
+            set b to b plus 128
+        do ob_byte of b
+        set x to next
+
+# ================= v4: Karaka-IR (K-IR) =================
+# dhatu: 1=CAP_ALLOW 2=CAP_DENY 3=DECL_SHARED 4=DECL_THING 5=DECL_ACTION
+#        6=BIND 7=UPDATE 8=IO_OUT 9=IO_IN 10=FILE_OP 11=PROC_EXEC
+#        12=HTTP_SERVE 13=HTTP_REPLY 14=BRANCH 15=LOOP 16=CALL 17=RETURN
+#        18=STOP 19=DB_TABLE 20=DB_INSERT 21=DB_SELECT 22=AI_OP 23=UI_NODE
+#        24=FFI_CALL 25=HW_MODULE 26=HW_RULE 27=RT_LOOP 28=Q_BLOCK
+#        29=Q_GATE 30=Q_MEASURE 31=TRY_BLOCK 32=TRAIT_DECL 33=MAP_OP
+#        34=HEAP_OP 35=TARGET_SEL 36=USE_IMPORT
+# karana (capability): 0=none 1=screen 2=input 3=file 4=program 5=port
+#                      6=db 7=net 8=ai 9=hw 10=quantum 11=ffi 12=heap
+to kir_add with d, k1, k2, kr, sp, ap, ad:
+    if kircount is less than 4000:
+        set item kircount of kir_dhatu to d
+        set item kircount of kir_kartr to k1
+        set item kircount of kir_karman to k2
+        set item kircount of kir_karana to kr
+        set item kircount of kir_samp to sp
+        set item kircount of kir_apad to ap
+        set item kircount of kir_adhi to ad
+        set item kircount of kir_line to here
+        increase kircount by 1
+
+to dhatu_name with d:
+    if d is 1:
+        do ob_str of "CAP_ALLOW"
+    otherwise if d is 2:
+        do ob_str of "CAP_DENY"
+    otherwise if d is 3:
+        do ob_str of "DECL_SHARED"
+    otherwise if d is 4:
+        do ob_str of "DECL_THING"
+    otherwise if d is 5:
+        do ob_str of "DECL_ACTION"
+    otherwise if d is 6:
+        do ob_str of "BIND"
+    otherwise if d is 7:
+        do ob_str of "UPDATE"
+    otherwise if d is 8:
+        do ob_str of "IO_OUT"
+    otherwise if d is 9:
+        do ob_str of "IO_IN"
+    otherwise if d is 10:
+        do ob_str of "FILE_OP"
+    otherwise if d is 11:
+        do ob_str of "PROC_EXEC"
+    otherwise if d is 12:
+        do ob_str of "HTTP_SERVE"
+    otherwise if d is 13:
+        do ob_str of "HTTP_REPLY"
+    otherwise if d is 14:
+        do ob_str of "BRANCH"
+    otherwise if d is 15:
+        do ob_str of "LOOP"
+    otherwise if d is 16:
+        do ob_str of "CALL"
+    otherwise if d is 17:
+        do ob_str of "RETURN"
+    otherwise if d is 18:
+        do ob_str of "STOP"
+    otherwise if d is 19:
+        do ob_str of "DB_TABLE"
+    otherwise if d is 20:
+        do ob_str of "DB_INSERT"
+    otherwise if d is 21:
+        do ob_str of "DB_SELECT"
+    otherwise if d is 22:
+        do ob_str of "AI_OP"
+    otherwise if d is 23:
+        do ob_str of "UI_NODE"
+    otherwise if d is 24:
+        do ob_str of "FFI_CALL"
+    otherwise if d is 25:
+        do ob_str of "HW_MODULE"
+    otherwise if d is 26:
+        do ob_str of "HW_RULE"
+    otherwise if d is 27:
+        do ob_str of "RT_LOOP"
+    otherwise if d is 28:
+        do ob_str of "Q_BLOCK"
+    otherwise if d is 29:
+        do ob_str of "Q_GATE"
+    otherwise if d is 30:
+        do ob_str of "Q_MEASURE"
+    otherwise if d is 31:
+        do ob_str of "TRY_BLOCK"
+    otherwise if d is 32:
+        do ob_str of "TRAIT_DECL"
+    otherwise if d is 33:
+        do ob_str of "MAP_OP"
+    otherwise if d is 34:
+        do ob_str of "HEAP_OP"
+    otherwise if d is 35:
+        do ob_str of "TARGET_SEL"
+    otherwise if d is 36:
+        do ob_str of "USE_IMPORT"
+    otherwise:
+        do ob_str of "OP"
+
+to karana_name with kr:
+    if kr is 1:
+        do ob_str of "cap:screen"
+    otherwise if kr is 2:
+        do ob_str of "cap:input"
+    otherwise if kr is 3:
+        do ob_str of "cap:file"
+    otherwise if kr is 4:
+        do ob_str of "cap:program"
+    otherwise if kr is 5:
+        do ob_str of "cap:port"
+    otherwise if kr is 6:
+        do ob_str of "cap:db"
+    otherwise if kr is 7:
+        do ob_str of "cap:net"
+    otherwise if kr is 8:
+        do ob_str of "cap:ai"
+    otherwise if kr is 9:
+        do ob_str of "cap:hw"
+    otherwise if kr is 10:
+        do ob_str of "cap:quantum"
+    otherwise if kr is 11:
+        do ob_str of "cap:ffi"
+    otherwise if kr is 12:
+        do ob_str of "cap:heap"
+    otherwise:
+        do ob_str of "none"
+
+to emit_kir_dump:
+    set outlen to 0
+    do ob_str of "# Sutra v4 Unified Karaka-IR (K-IR) Dump"
+    do ob_nl
+    set i to 0
+    while i is less than kircount:
+        do ob_str of "["
+        do ob_num of i
+        do ob_str of "] L"
+        do ob_num of item i of kir_line
+        do ob_str of " DHATU="
+        do dhatu_name of item i of kir_dhatu
+        do ob_str of " KARTR="
+        do ob_tok of item i of kir_kartr
+        do ob_str of " KARMAN="
+        do ob_tok of item i of kir_karman
+        do ob_str of " KARANA="
+        do karana_name of item i of kir_karana
+        do ob_str of " SAMPRADANA="
+        do ob_num of item i of kir_samp
+        do ob_str of " APADANA="
+        do ob_num of item i of kir_apad
+        do ob_str of " ADHIKARANA="
+        do ob_num of item i of kir_adhi
+        do ob_nl
+        increase i by 1
+
+# ================= v4: capability & policy checks =================
+to is_denied_file with t:
+    set i to 0
+    while i is less than deny_files:
+        if (same of item i of deny_file_tok, t) is 1:
+            give back 1
+        increase i by 1
+    give back 0
+
+to is_denied_program with t:
+    set i to 0
+    while i is less than deny_progs:
+        if (same of item i of deny_prog_tok, t) is 1:
+            give back 1
+        increase i by 1
+    give back 0
+
+to is_denied_port with n:
+    set i to 0
+    while i is less than deny_ports:
+        if item i of deny_port_num is n:
+            give back 1
+        increase i by 1
+    give back 0
+
+to is_denied_db with t:
+    set i to 0
+    while i is less than deny_dbs:
+        if (same of item i of deny_db_tok, t) is 1:
+            give back 1
+        increase i by 1
+    give back 0
+
+to allowed_db with t:
+    if (is_denied_db of t) is 1:
+        give back 0
+    set i to 0
+    while i is less than dbs:
+        if (same of item i of db_tok, t) is 1:
+            give back 1
+        increase i by 1
+    give back 0
+
+to allowed_ffi with t:
+    set i to 0
+    while i is less than ffis:
+        if (same of item i of ffi_tok, t) is 1:
+            give back 1
+        increase i by 1
+    give back 0
+
+to deny_line:
+    if (accept of "port") is 1:
+        do take
+        if item taken of kind is not 2:
+            do fail of "a port must be a number"
+        set item deny_ports of deny_port_num to item taken of value
+        increase deny_ports by 1
+        do kir_add of 2, taken, -1, 5, item taken of value, -1, 0
+    otherwise if (accept of "program") is 1:
+        do take
+        if item taken of kind is not 3:
+            do fail of "the program name must be in quotes"
+        set item deny_progs of deny_prog_tok to taken
+        increase deny_progs by 1
+        do kir_add of 2, taken, -1, 4, -1, -1, 0
+    otherwise if (accept of "db") is 1:
+        do take
+        if item taken of kind is not 3:
+            do fail of "a db name must be in quotes"
+        set item deny_dbs of deny_db_tok to taken
+        increase deny_dbs by 1
+        do kir_add of 2, taken, -1, 6, -1, -1, 0
+    otherwise:
+        do expect of "file", "expected file, port, program or db after deny"
+        do take
+        if item taken of kind is not 3:
+            do fail of "a file name must be in quotes"
+        set item deny_files of deny_file_tok to taken
+        increase deny_files by 1
+        do kir_add of 2, taken, -1, 3, -1, -1, 0
+    do finish
+
+to target_line:
+    do take
+    set t to taken
+    if (tok_is of t, "elf") is 1:
+        set out_target to 0
+    otherwise if (tok_is of t, "ir") is 1:
+        set out_target to 1
+    otherwise if (tok_is of t, "verilog") is 1:
+        set out_target to 2
+    otherwise if (tok_is of t, "qasm") is 1:
+        set out_target to 3
+    otherwise if (tok_is of t, "html") is 1:
+        set out_target to 4
+    otherwise if (tok_is of t, "sql") is 1:
+        set out_target to 5
+    otherwise if (tok_is of t, "wasm") is 1:
+        set out_target to 6
+    otherwise:
+        do fail_name of "unknown target", t
+    do kir_add of 35, t, -1, 0, out_target, -1, 0
+    do finish
+
+to check_rt_safe with what:
+    if in_rt is 1:
+        do fail of "BLOCKED: non-deterministic operation forbidden inside realtime loop"
+
+# ================= v4: multi-file use imports =================
+to already_used with t:
+    set s to item t of begin
+    set n to item t of span
+    set i to 0
+    while i is less than used_count:
+        if item i of used_len is n:
+            set off to item i of used_off
+            set j to 0
+            set ok to 1
+            while j is less than n:
+                if byte (off plus j) of used_names is not byte (s plus j) of source:
+                    set ok to 0
+                increase j by 1
+            if ok is 1:
+                give back 1
+        increase i by 1
+    give back 0
+
+to mark_used with t:
+    set s to item t of begin
+    set n to item t of span
+    set item used_count of used_off to used_bytes
+    set item used_count of used_len to n
+    set j to 0
+    while j is less than n:
+        set byte used_bytes of used_names to byte (s plus j) of source
+        increase used_bytes by 1
+        increase j by 1
+    increase used_count by 1
+
+to copy_path_c with t:
+    set s to item t of begin
+    set n to item t of span
+    if n is at least 510:
+        do fail of "import path too long"
+    clear use_path_txt
+    set j to 0
+    while j is less than n:
+        add letter byte (s plus j) of source to use_path_txt
+        increase j by 1
+
+to load_uses:
+    set r to 0
+    while r is less than lines:
+        if item r of depth is 0:
+            set f to item r of first
+            set e to item r of last
+            if (tok_is of f, "use") is 1 and (f plus 1) is less than e:
+                set pt to f plus 1
+                if item pt of kind is not 3:
+                    set here to item r of line_no
+                    do fail of "use expects a quoted file path"
+                if (already_used of pt) is 0:
+                    do mark_used of pt
+                    do kir_add of 36, pt, -1, 3, -1, -1, 0
+                    do copy_path_c of pt
+                    set got to readfile use_path_txt into use_scratch
+                    if got is less than 0:
+                        set here to item r of line_no
+                        do fail_name of "could not read imported file", pt
+                    if (length plus got plus 2) is at least 500000:
+                        do fail of "combined source files are too big"
+                    set byte length of source to 10
+                    increase length by 1
+                    set j to 0
+                    while j is less than got:
+                        set byte length of source to byte j of use_scratch
+                        increase length by 1
+                        increase j by 1
+                    set byte length of source to 10
+                    increase length by 1
+                    set count to 0
+                    set lines to 0
+                    do split
+        increase r by 1
+
+# ================= v4: OOP traits & methods =================
+to find_trait with t:
+    set i to 0
+    while i is less than trcount:
+        if (same of item i of tr_tok, t) is 1:
+            give back i
+        increase i by 1
+    give back -1
+
+to find_method with ti, t:
+    set i to 0
+    while i is less than mthcount:
+        if item i of mth_th is ti and (same of item i of mth_tok, t) is 1:
+            give back item i of mth_fn
+        increase i by 1
+    set p to item ti of th_parent
+    if p is at least 0:
+        give back find_method of p, t
+    give back -1
+
+to trait_line:
+    do take_name
+    set t to taken
+    if (find_trait of t) is at least 0:
+        do fail of "a trait is defined twice"
+    do expect of ":", "expected ':'"
+    do finish
+    set item trcount of tr_tok to t
+    set item trcount of tr_first to trmcount
+    set n to 0
+    set r to row plus 1
+    while r is less than lines and item r of depth is more than 0:
+        set here to item r of line_no
+        set pos to item r of first
+        set limit to item r of last
+        do expect of "needs", "expected 'needs' inside trait"
+        do take_name
+        set item trmcount of trm_tok to taken
+        increase trmcount by 1
+        increase n by 1
+        do finish
+        increase r by 1
+    set item trcount of tr_num to n
+    do kir_add of 32, t, -1, 0, n, -1, 0
+    increase trcount by 1
+
+to check_traits with x:
+    set ti to 0
+    while ti is less than thcount:
+        set tr to item ti of th_trait
+        if tr is at least 0:
+            set s to item tr of tr_first
+            set e to s plus (item tr of tr_num)
+            while s is less than e:
+                set req to item s of trm_tok
+                if (find_method of ti, req) is less than 0:
+                    do fail_name of "BLOCKED: thing is missing required trait method", req
+                increase s by 1
+        increase ti by 1
+
+# ================= v4: SQL/Table DB =================
+to find_table_idx with g:
+    set i to 0
+    while i is less than tblcount:
+        if item i of tbl_gtok is g:
+            give back i
+        increase i by 1
+    give back -1
+
+to insert_sentence:
+    do check_rt_safe of 0
+    do expect of "into", "expected 'into' after insert"
+    do take
+    set tbl_tok to taken
+    set g to find_shared of tbl_tok
+    if g is less than 0 or item g of gtype is not 13:
+        do fail_name of "expected a shared table", tbl_tok
+    set ti to find_table_idx of g
+    do expect of "values", "expected 'values'"
+    set col_start to item ti of tbl_col_start
+    set col_num to item ti of tbl_col_num
+    set row_start to tvalcount
+    set i to 0
+    while i is less than col_num:
+        if i is more than 0:
+            do expect of ",", "expected ',' between table values"
+        do take
+        set vt to taken
+        set item tvalcount of tval_row to vt
+        increase tvalcount by 1
+        increase i by 1
+    do kir_add of 20, tbl_tok, -1, 6, row_start, col_num, ti
+    # Also store numeric row fields into native runtime table buffer (cap=rows, row_stride=col_num*8)
+    # Table memory at gaddr: [row_count:8][col_num:8][cells...]
+    set base to item g of gaddr
+    do hex of "48b8"
+    do emit_number of base, 8
+    do hex of "488b08 4989c2"
+    # check row < max_rows (gsize)
+    do hex of "4881f9"
+    do emit_number of item g of gsize, 4
+    do refer of "0f83", 4
+    # rdx = base + 16 + row * (col_num * 8)
+    do hex of "4869d1"
+    do emit_number of (col_num times 8), 4
+    do hex of "498d541210"
+    set i to 0
+    while i is less than col_num:
+        set vt to item (row_start plus i) of tval_row
+        if item vt of kind is 2:
+            do hex of "48b8"
+            do emit_number of item vt of value, 8
+        otherwise if item vt of kind is 3:
+            set l to keep_string of vt, 0
+            do refer of "488d05", l
+        otherwise:
+            set fnd to use_name of vt
+        do hex of "488982"
+        do emit_number of (i times 8), 4
+        increase i by 1
+    do hex of "49ff02"
+
+to select_sentence:
+    do expect of "from", "expected 'from' after select"
+    do take
+    set tbl_tok to taken
+    set g to find_shared of tbl_tok
+    if g is less than 0 or item g of gtype is not 13:
+        do fail_name of "expected a shared table", tbl_tok
+    set ti to find_table_idx of g
+    set col_start to item ti of tbl_col_start
+    set col_num to item ti of tbl_col_num
+    set wcol to -1
+    set wop to 0
+    set wval to 0
+    set wtok to -1
+    if (accept of "where") is 1:
+        do take_name
+        set wtok to taken
+        set j to 0
+        while j is less than col_num:
+            if (same of item (col_start plus j) of tcol_tok, wtok) is 1:
+                set wcol to j
+            increase j by 1
+        if wcol is less than 0:
+            do fail_name of "unknown table column", wtok
+        do expect of "is", "expected 'is' in where clause"
+        if (accept of "at") is 1:
+            if (accept of "least") is 1:
+                set wop to 1
+            otherwise:
+                do expect of "most", "expected 'least' or 'most'"
+                set wop to 2
+        otherwise if (accept of "more") is 1:
+            do expect of "than", "expected 'than'"
+            set wop to 3
+        otherwise if (accept of "less") is 1:
+            do expect of "than", "expected 'than'"
+            set wop to 4
+        otherwise if (accept of "not") is 1:
+            set wop to 5
+        otherwise:
+            set wop to 6
+        do take
+        set wval to taken
+    do kir_add of 21, tbl_tok, wtok, 6, wop, wcol, wval
+    # Native x86-64 scan and print matching rows
+    set base to item g of gaddr
+    set rslot to hidden of 0
+    set cslot to hidden of 0
+    do hex of "48c7c000000000"
+    do save_slot of rslot
+    set top to fresh of 3
+    set skip to top plus 1
+    set done to top plus 2
+    set item top of label to clen
+    do load_slot of rslot
+    do hex of "48b9"
+    do emit_number of base, 8
+    do hex of "483b01"
+    do refer of "0f83", done
+    do hex of "4869d0"
+    do emit_number of (col_num times 8), 4
+    do hex of "488d541110 4889d0"
+    do save_slot of cslot
+    if wcol is at least 0:
+        do hex of "488b82"
+        do emit_number of (wcol times 8), 4
+        do hex of "48b9"
+        do emit_number of item wval of value, 8
+        do hex of "4839c8"
+        if wop is 1:
+            do refer of "0f8c", skip
+        otherwise if wop is 2:
+            do refer of "0f8f", skip
+        otherwise if wop is 3:
+            do refer of "0f8e", skip
+        otherwise if wop is 4:
+            do refer of "0f8d", skip
+        otherwise if wop is 5:
+            do refer of "0f84", skip
+        otherwise:
+            do refer of "0f85", skip
+    set i to 0
+    while i is less than col_num:
+        do load_slot of cslot
+        do hex of "488b80"
+        do emit_number of (i times 8), 4
+        set ct to item (col_start plus i) of tcol_type
+        if i is more than 0:
+            do hex of "50"
+            do refer of "e8", 31
+            do hex of "58"
+        if ct is 3:
+            do hex of "41b901000000"
+            do refer of "e8", 8
+        otherwise:
+            do hex of "41b901000000 41ba02000000"
+            do refer of "e8", 7
+        increase i by 1
+    do refer of "e8", 9
+    set item skip of label to clen
+    do load_slot of rslot
+    do hex of "48ffc0"
+    do save_slot of rslot
+    do refer of "e9", top
+    set item done of label to clen
+
+# ================= v4: AI/Tensor, FFI, UI, Chip, RT, Quantum =================
+to matmul_sentence:
+    if ai_ok is 0:
+        do fail of "BLOCKED: add 'allow ai' at the top"
+    do take
+    set ta to taken
+    set fa to use_name of ta
+    if fa is not 8 and fa is not 10:
+        do fail of "matmul needs decimals lists"
+    do hex of "50"
+    do expect of ",", "expected ',' in matmul"
+    do take
+    set tb to taken
+    set fb to use_name of tb
+    if fb is not 8 and fb is not 10:
+        do fail of "matmul needs decimals lists"
+    do hex of "50"
+    do expect of "into", "expected 'into' in matmul"
+    do take
+    set tc to taken
+    set fc to use_name of tc
+    if fc is not 8 and fc is not 10:
+        do fail of "matmul needs decimals output list"
+    do hex of "50"
+    do expect of "size", "expected 'size r, k, n' in matmul"
+    do need of (atom of 1), 1
+    do hex of "50"
+    do expect of ",", "expected ','"
+    do need of (atom of 1), 1
+    do hex of "50"
+    do expect of ",", "expected ','"
+    do need of (atom of 1), 1
+    do hex of "4989c1 4158 59 5a 5e 5f"
+    do refer of "e8", 43
+    do kir_add of 22, ta, tb, 8, tc, -1, 1
+
+to try_sentence with indent:
+    set fail_lbl to fresh of 2
+    set end_lbl to fail_lbl plus 1
+    # Save trap frame into 0x100101e0 (trap_depth) / +24 + depth*32
+    do hex of "49c7c2e0010110 498b02 4883f810"
+    do refer of "0f83", 2
+    do hex of "4889c1 48c1e105 4d8d5c0a18"
+    do hex of "498923 49896b08 4d897b10 50"
+    do refer of "488d05", fail_lbl
+    do hex of "49894318 58 48ffc0 498902"
+    do kir_add of 31, -1, -1, 0, fail_lbl, -1, 0
+    set mark to trails
+    set base to keeps
+    do child of indent
+    set i to mark
+    while i is less than trails:
+        set item keeps of keep to item i of trail
+        increase keeps by 1
+        increase i by 1
+    do forget of mark
+    # Normal exit: decrement trap_depth, jump over handler
+    do hex of "49c7c2e0010110 49ff0a"
+    do refer of "e9", end_lbl
+    set item fail_lbl of label to clen
+    if row is less than lines and item row of depth is indent:
+        set f to item row of first
+        if (tok_is of f, "if") is 1:
+            set here to item row of line_no
+            set pos to f
+            set limit to item row of last
+            increase row by 1
+            do expect of "if", "expected 'if it fails:'"
+            do expect of "it", "expected 'if it fails:'"
+            do expect of "fails", "expected 'if it fails:'"
+            do child of indent
+        otherwise:
+            do fail of "expected 'if it fails:' after 'try:'"
+    otherwise:
+        do fail of "expected 'if it fails:' after 'try:'"
+    set item end_lbl of label to clen
+    set m to base
+    set i to base
+    while i is less than keeps:
+        set v to item i of keep
+        if item v of vset is 1:
+            set item m of keep to v
+            increase m by 1
+        increase i by 1
+    do forget of mark
+    set i to base
+    while i is less than m:
+        do mark_set of item i of keep
+        increase i by 1
+    set keeps to base
+    set gave to 0
+
+to ui_block:
+    do take
+    set ptok_ui to taken
+    if item ptok_ui of kind is not 3:
+        do fail of "ui page title must be in quotes"
+    do expect of ":", "expected ':'"
+    do finish
+    set ui_page_tok to ptok_ui
+    set ui_has_page to 1
+    do kir_add of 23, ptok_ui, -1, 0, 1, -1, 0
+    set r to row plus 1
+    while r is less than lines and item r of depth is more than 0:
+        set here to item r of line_no
+        set pos to item r of first
+        set limit to item r of last
+        do expect of "ui", "expected 'ui' inside ui page"
+        if (accept of "heading") is 1:
+            do take
+            do kir_add of 23, taken, -1, 0, 2, -1, 0
+        otherwise if (accept of "text") is 1:
+            do take
+            do kir_add of 23, taken, -1, 0, 3, -1, 0
+        otherwise if (accept of "state") is 1:
+            do take_name
+            set st to taken
+            do expect of "to", "expected 'to'"
+            do take
+            do kir_add of 23, st, taken, 0, 4, item taken of value, 0
+        otherwise if (accept of "button") is 1:
+            do take
+            set bt to taken
+            do expect of "adds", "expected 'adds'"
+            do take
+            set amt to taken
+            do expect of "to", "expected 'to'"
+            do take_name
+            do kir_add of 23, bt, taken, 0, 5, item amt of value, 0
+        otherwise:
+            do fail of "unknown ui element"
+        do finish
+        increase r by 1
+
+to chip_block:
+    if hw_ok is 0:
+        do fail of "BLOCKED: add 'allow hw' at the top"
+    do take_name
+    set ct to taken
+    do expect of ":", "expected ':'"
+    do finish
+    set item chipcount of chip_tok to ct
+    set item chipcount of chip_row to row
+    increase chipcount by 1
+    do kir_add of 25, ct, -1, 9, row, -1, 0
+
+to realtime_sentence with indent:
+    if hw_ok is 0:
+        do fail of "BLOCKED: add 'allow hw' at the top"
+    do expect of "every", "expected 'every <ms> ms for <n> cycles:'"
+    do take
+    if item taken of kind is not 2:
+        do fail of "period must be a whole number of ms"
+    set period_ms to item taken of value
+    if period_ms is less than 1:
+        do fail of "period must be at least 1 ms"
+    do expect of "ms", "expected 'ms'"
+    do expect of "for", "expected 'for'"
+    do take
+    if item taken of kind is not 2:
+        do fail of "cycle count must be a whole number"
+    set ncycles to item taken of value
+    do expect of "cycles", "expected 'cycles'"
+    do kir_add of 27, -1, -1, 9, period_ms, ncycles, 0
+    # Record t0 via clock_gettime(CLOCK_MONOTONIC) into 0x100103f0 (sec), 0x100103f8 (nsec)
+    do hex of "48bf f003011000000000 48be f803011000000000"
+    do refer of "e8", 60
+    # rt_cycle at 0x10010408 = 0
+    set cslot to hidden of 0
+    do hex of "31c0"
+    do save_slot of cslot
+    set top to fresh of 2
+    set done to top plus 1
+    set item top of label to clen
+    do load_slot of cslot
+    do hex of "483d"
+    do emit_number of ncycles, 4
+    do refer of "0f8d", done
+    do hex of "48a3 0804011000000000"
+    set prev_rt to in_rt
+    set in_rt to 1
+    set mark to trails
+    do loop_body of indent, done
+    do forget of mark
+    set in_rt to prev_rt
+    # Advance cycle, sleep until t0 + cycle * period_ms * 1000000 ns
+    do load_slot of cslot
+    do hex of "48ffc0"
+    do save_slot of cslot
+    do hex of "4869c0"
+    do emit_number of (period_ms times 1000000), 4
+    # Load t0_nsec + delta into rsi, carry into rdi = t0_sec
+    do hex of "4889c1 48b8 f003011000000000 488b38 488b7008 4801ce"
+    # Carry loop while rsi >= 1000000000
+    set norm to fresh of 2
+    set slept to norm plus 1
+    set item norm of label to clen
+    do hex of "4881fe 00ca9a3b"
+    do refer of "0f8c", slept
+    do hex of "4881ee 00ca9a3b 48ffc7"
+    do refer of "e9", norm
+    set item slept of label to clen
+    do refer of "e8", 45
+    do refer of "e9", top
+    set item done of label to clen
+    set gave to 0
+
+to quantum_block:
+    if quantum_ok is 0:
+        do fail of "BLOCKED: add 'allow quantum' at the top"
+    do take
+    if item taken of kind is not 2:
+        do fail of "quantum needs a whole number of qubits"
+    set nq to item taken of value
+    if nq is less than 1 or nq is more than 8:
+        do fail of "native quantum simulator supports 1 to 8 qubits"
+    do expect of "qubits", "expected 'qubits:'"
+    do expect of ":", "expected ':'"
+    do finish
+    do kir_add of 28, -1, -1, 10, nq, -1, 0
+    # Init state vector via label 46
+    do hex of "48bf"
+    do emit_number of nq, 8
+    do refer of "e8", 46
+    set r to row plus 1
+    while r is less than lines and item r of depth is more than 0:
+        set here to item r of line_no
+        set pos to item r of first
+        set limit to item r of last
+        do take
+        set gt to taken
+        if (tok_is of gt, "h") is 1 or (tok_is of gt, "x") is 1 or (tok_is of gt, "y") is 1 or (tok_is of gt, "z") is 1:
+            do take
+            if item taken of kind is not 2:
+                do fail of "qubit index must be a number"
+            set qi to item taken of value
+            if qi is less than 0 or qi is at least nq:
+                do fail of "qubit index out of range"
+            do hex of "48bf"
+            do emit_number of qi, 8
+            if (tok_is of gt, "h") is 1:
+                do refer of "e8", 47
+                do kir_add of 29, gt, -1, 10, qi, -1, 1
+            otherwise if (tok_is of gt, "x") is 1:
+                do refer of "e8", 48
+                do kir_add of 29, gt, -1, 10, qi, -1, 2
+            otherwise if (tok_is of gt, "y") is 1:
+                do refer of "e8", 49
+                do kir_add of 29, gt, -1, 10, qi, -1, 3
+            otherwise:
+                do refer of "e8", 50
+                do kir_add of 29, gt, -1, 10, qi, -1, 4
+        otherwise if (tok_is of gt, "cnot") is 1:
+            do take
+            set qc to item taken of value
+            do expect of ",", "expected ',' in cnot"
+            do take
+            set qt to item taken of value
+            if qc is less than 0 or qc is at least nq or qt is less than 0 or qt is at least nq or qc is qt:
+                do fail of "invalid cnot qubit indices"
+            do hex of "48bf"
+            do emit_number of qc, 8
+            do hex of "48be"
+            do emit_number of qt, 8
+            do refer of "e8", 51
+            do kir_add of 29, gt, -1, 10, qc, qt, 5
+        otherwise if (tok_is of gt, "measure") is 1:
+            do take
+            set qm to item taken of value
+            if qm is less than 0 or qm is at least nq:
+                do fail of "qubit index out of range"
+            do kir_add of 30, gt, -1, 10, qm, -1, 0
+        otherwise:
+            do fail_name of "unknown quantum gate", gt
+        do finish
+        increase r by 1
+    set row to r
+
+to ffi_call_expr with x:
+    do take
+    set lib_t to taken
+    if item lib_t of kind is not 3:
+        do fail of "ffi path must be in quotes"
+    if (allowed_ffi of lib_t) is 0:
+        do fail of "BLOCKED: add 'allow ffi' for that binary"
+    do check_rt_safe of 0
+    # Copy path into 0x10010450, load executable bytes via mmap(PROT_RWX=7)
+    set l to keep_string of lib_t, 1
+    do refer of "488d3d", l
+    do hex of "48be 5004011000000000"
+    # Read up to 65536 bytes into PROT_RWX mmap page
+    do hex of "57 48bf0000010000000000 be07000000"
+    do refer of "e8", 33
+    do hex of "4885c0"
+    do refer of "0f88", 56
+    do hex of "4889c3 5f 4889de ba00000100 53"
+    do refer of "e8", 38
+    do hex of "5b 4885c0"
+    do refer of "0f88", 56
+    do hex of "53"
+    set nargs to 0
+    if (accept of "with") is 1:
+        set keep_going to 1
+        while keep_going is 1 and nargs is less than 4:
+            do need of (atom of 1), 1
+            do hex of "50"
+            increase nargs by 1
+            set keep_going to accept of ","
+    # Pop args into rdi, rsi, rdx, rcx in reverse order, restore fn_ptr via rbx -> r11
+    if nargs is 4:
+        do hex of "59 5a 5e 5f"
+    otherwise if nargs is 3:
+        do hex of "5a 5e 5f"
+    otherwise if nargs is 2:
+        do hex of "5e 5f"
+    otherwise if nargs is 1:
+        do hex of "5f"
+    do hex of "415b 55 4889e5 4883e4f0 41ffd3 4889ec 5d"
+    do kir_add of 24, lib_t, -1, 11, nargs, -1, 0
+    give back 1
+
+# ================= v4: target emitters (from unified K-IR) =================
+to emit_verilog:
+    set outlen to 0
+    do ob_str of "// Generated by Sutra v4 unified Karaka-IR -> Verilog-2001"
+    do ob_nl
+    set ci to 0
+    while ci is less than chipcount:
+        set r to item ci of chip_row
+        set here to item r of line_no
+        set pos to (item r of first) plus 1
+        set limit to item r of last
+        set ct to pos
+        do ob_str of "module "
+        do ob_tok of ct
+        do ob_str of "("
+        set out_ports to 0
+        set rr to r plus 1
+        while rr is less than lines and item rr of depth is more than 0:
+            set f to item rr of first
+            if (tok_is of f, "input") is 1 or (tok_is of f, "output") is 1:
+                if out_ports is more than 0:
+                    do ob_str of ", "
+                do ob_tok of (f plus 1)
+                increase out_ports by 1
+            increase rr by 1
+        do ob_str of ");"
+        do ob_nl
+        set rr to r plus 1
+        while rr is less than lines and item rr of depth is more than 0:
+            set pos to item rr of first
+            set limit to item rr of last
+            if (accept of "input") is 1:
+                do take_name
+                set sname to taken
+                set bits to 1
+                if (accept of "size") is 1:
+                    do take
+                    set bits to item taken of value
+                do ob_str of "  input wire "
+                if bits is more than 1:
+                    do ob_str of "["
+                    do ob_num of (bits minus 1)
+                    do ob_str of ":0] "
+                do ob_tok of sname
+                do ob_str of ";"
+                do ob_nl
+            otherwise if (accept of "output") is 1:
+                do take_name
+                set sname to taken
+                set bits to 1
+                if (accept of "size") is 1:
+                    do take
+                    set bits to item taken of value
+                do ob_str of "  output reg "
+                if bits is more than 1:
+                    do ob_str of "["
+                    do ob_num of (bits minus 1)
+                    do ob_str of ":0] "
+                do ob_tok of sname
+                do ob_str of ";"
+                do ob_nl
+            otherwise if (accept of "register") is 1:
+                do take_name
+                set sname to taken
+                set bits to 1
+                if (accept of "size") is 1:
+                    do take
+                    set bits to item taken of value
+                do ob_str of "  reg "
+                if bits is more than 1:
+                    do ob_str of "["
+                    do ob_num of (bits minus 1)
+                    do ob_str of ":0] "
+                do ob_tok of sname
+                do ob_str of ";"
+                do ob_nl
+            otherwise if (accept of "wire") is 1:
+                do take_name
+                set sname to taken
+                do expect of "is", "expected 'is'"
+                do ob_str of "  wire "
+                do ob_tok of sname
+                do ob_str of " = "
+                while pos is less than limit:
+                    if (accept of "and") is 1:
+                        do ob_str of " & "
+                    otherwise if (accept of "or") is 1:
+                        do ob_str of " | "
+                    otherwise if (accept of "xor") is 1:
+                        do ob_str of " ^ "
+                    otherwise if (accept of "not") is 1:
+                        do ob_str of "~"
+                    otherwise if (accept of "plus") is 1:
+                        do ob_str of " + "
+                    otherwise if (accept of "minus") is 1:
+                        do ob_str of " - "
+                    otherwise:
+                        do take
+                        do ob_tok of taken
+                do ob_str of ";"
+                do ob_nl
+            otherwise if (accept of "on") is 1:
+                do expect of "clock", "expected 'on clock:'"
+                do ob_str of "  always @(posedge clk) begin"
+                do ob_nl
+                set cd to item rr of depth
+                increase rr by 1
+                while rr is less than lines and item rr of depth is more than cd:
+                    set pos to item rr of first
+                    set limit to item rr of last
+                    if (accept of "if") is 1:
+                        do ob_str of "    if ("
+                        while pos is less than limit and (sees of ":") is 0:
+                            if (accept of "is") is 1:
+                                do ob_str of " == "
+                            otherwise:
+                                do take
+                                do ob_tok of taken
+                        do ob_str of ") begin"
+                        do ob_nl
+                        set idd to item rr of depth
+                        increase rr by 1
+                        while rr is less than lines and item rr of depth is more than idd:
+                            set pos to item rr of first
+                            set limit to item rr of last
+                            do expect of "set", "expected 'set'"
+                            do take_name
+                            set lhs to taken
+                            do expect of "to", "expected 'to'"
+                            do ob_str of "      "
+                            do ob_tok of lhs
+                            do ob_str of " <= "
+                            while pos is less than limit:
+                                if (accept of "plus") is 1:
+                                    do ob_str of " + "
+                                otherwise if (accept of "minus") is 1:
+                                    do ob_str of " - "
+                                otherwise:
+                                    do take
+                                    do ob_tok of taken
+                            do ob_str of ";"
+                            do ob_nl
+                            increase rr by 1
+                        do ob_str of "    end"
+                        do ob_nl
+                        decrease rr by 1
+                    otherwise if (accept of "otherwise") is 1:
+                        do ob_str of "    else begin"
+                        do ob_nl
+                        set idd to item rr of depth
+                        increase rr by 1
+                        while rr is less than lines and item rr of depth is more than idd:
+                            set pos to item rr of first
+                            set limit to item rr of last
+                            do expect of "set", "expected 'set'"
+                            do take_name
+                            set lhs to taken
+                            do expect of "to", "expected 'to'"
+                            do ob_str of "      "
+                            do ob_tok of lhs
+                            do ob_str of " <= "
+                            while pos is less than limit:
+                                if (accept of "plus") is 1:
+                                    do ob_str of " + "
+                                otherwise if (accept of "minus") is 1:
+                                    do ob_str of " - "
+                                otherwise:
+                                    do take
+                                    do ob_tok of taken
+                            do ob_str of ";"
+                            do ob_nl
+                            increase rr by 1
+                        do ob_str of "    end"
+                        do ob_nl
+                        decrease rr by 1
+                    increase rr by 1
+                do ob_str of "  end"
+                do ob_nl
+                decrease rr by 1
+            increase rr by 1
+        do ob_str of "endmodule"
+        do ob_nl
+        increase ci by 1
+
+to emit_qasm:
+    set outlen to 0
+    do ob_str of "OPENQASM 3.0;"
+    do ob_nl
+    do ob_str of "include \"stdgates.inc\";"
+    do ob_nl
+    set i to 0
+    while i is less than kircount:
+        set d to item i of kir_dhatu
+        if d is 28:
+            set nq to item i of kir_samp
+            do ob_str of "qubit["
+            do ob_num of nq
+            do ob_str of "] q;"
+            do ob_nl
+            do ob_str of "bit["
+            do ob_num of nq
+            do ob_str of "] c;"
+            do ob_nl
+        otherwise if d is 29:
+            set gcode to item i of kir_adhi
+            if gcode is 1:
+                do ob_str of "h q["
+                do ob_num of item i of kir_samp
+                do ob_str of "];"
+            otherwise if gcode is 2:
+                do ob_str of "x q["
+                do ob_num of item i of kir_samp
+                do ob_str of "];"
+            otherwise if gcode is 3:
+                do ob_str of "y q["
+                do ob_num of item i of kir_samp
+                do ob_str of "];"
+            otherwise if gcode is 4:
+                do ob_str of "z q["
+                do ob_num of item i of kir_samp
+                do ob_str of "];"
+            otherwise if gcode is 5:
+                do ob_str of "cx q["
+                do ob_num of item i of kir_samp
+                do ob_str of "], q["
+                do ob_num of item i of kir_apad
+                do ob_str of "];"
+            do ob_nl
+        otherwise if d is 30:
+            set qm to item i of kir_samp
+            do ob_str of "c["
+            do ob_num of qm
+            do ob_str of "] = measure q["
+            do ob_num of qm
+            do ob_str of "];"
+            do ob_nl
+        increase i by 1
+
+to emit_html:
+    set outlen to 0
+    do ob_str of "<!doctype html><html><head><meta charset=\"utf-8\"><title>"
+    if ui_has_page is 1:
+        do ob_tok of ui_page_tok
+    otherwise:
+        do ob_str of "Sutra App"
+    do ob_str of "</title><style>body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:1rem;background:#0f172a;color:#f8fafc}button{background:#38bdf8;color:#0f172a;border:0;padding:.6rem 1.2rem;border-radius:8px;font-weight:700;cursor:pointer}.card{background:#1e293b;padding:1.5rem;border-radius:12px}</style></head><body><div class=\"card\">"
+    do ob_nl
+    set i to 0
+    while i is less than kircount:
+        if item i of kir_dhatu is 23:
+            set kind_ui to item i of kir_samp
+            if kind_ui is 2:
+                do ob_str of "<h1>"
+                do ob_tok of item i of kir_kartr
+                do ob_str of "</h1>"
+                do ob_nl
+            otherwise if kind_ui is 3:
+                do ob_str of "<p>"
+                do ob_tok of item i of kir_kartr
+                do ob_str of "</p>"
+                do ob_nl
+            otherwise if kind_ui is 4:
+                do ob_str of "<div id=\"st_"
+                do ob_tok of item i of kir_kartr
+                do ob_str of "\">"
+                do ob_num of item i of kir_apad
+                do ob_str of "</div>"
+                do ob_nl
+            otherwise if kind_ui is 5:
+                do ob_str of "<button onclick=\"sutraAdd('"
+                do ob_tok of item i of kir_karman
+                do ob_str of "',"
+                do ob_num of item i of kir_apad
+                do ob_str of ")\">"
+                do ob_tok of item i of kir_kartr
+                do ob_str of "</button>"
+                do ob_nl
+        increase i by 1
+    do ob_str of "</div><script>const state={"
+    set first_st to 1
+    set i to 0
+    while i is less than kircount:
+        if item i of kir_dhatu is 23 and item i of kir_samp is 4:
+            if first_st is 0:
+                do ob_str of ","
+            do ob_tok of item i of kir_kartr
+            do ob_str of ":"
+            do ob_num of item i of kir_apad
+            set first_st to 0
+        increase i by 1
+    do ob_str of "};function sutraAdd(k,n){state[k]=(state[k]||0)+n;const el=document.getElementById('st_'+k);if(el)el.textContent=state[k];}</script></body></html>"
+    do ob_nl
+
+to emit_sql:
+    set outlen to 0
+    do ob_str of "-- Generated by Sutra v4 unified Karaka-IR -> SQL"
+    do ob_nl
+    set i to 0
+    while i is less than kircount:
+        set d to item i of kir_dhatu
+        if d is 19:
+            set ti to item i of kir_adhi
+            set cs to item ti of tbl_col_start
+            set cn to item ti of tbl_col_num
+            do ob_str of "CREATE TABLE "
+            do ob_tok of item i of kir_kartr
+            do ob_str of " ("
+            set j to 0
+            while j is less than cn:
+                if j is more than 0:
+                    do ob_str of ", "
+                do ob_tok of item (cs plus j) of tcol_tok
+                if item (cs plus j) of tcol_type is 3:
+                    do ob_str of " TEXT"
+                otherwise:
+                    do ob_str of " INTEGER"
+                increase j by 1
+            do ob_str of ");"
+            do ob_nl
+        otherwise if d is 20:
+            set rs to item i of kir_samp
+            set cn to item i of kir_apad
+            do ob_str of "INSERT INTO "
+            do ob_tok of item i of kir_kartr
+            do ob_str of " VALUES ("
+            set j to 0
+            while j is less than cn:
+                if j is more than 0:
+                    do ob_str of ", "
+                set vt to item (rs plus j) of tval_row
+                if item vt of kind is 3:
+                    do ob_str of "'"
+                    do ob_tok of vt
+                    do ob_str of "'"
+                otherwise:
+                    do ob_tok of vt
+                increase j by 1
+            do ob_str of ");"
+            do ob_nl
+        otherwise if d is 21:
+            do ob_str of "SELECT * FROM "
+            do ob_tok of item i of kir_kartr
+            if item i of kir_karman is at least 0:
+                do ob_str of " WHERE "
+                do ob_tok of item i of kir_karman
+                set op to item i of kir_samp
+                if op is 1:
+                    do ob_str of " >= "
+                otherwise if op is 2:
+                    do ob_str of " <= "
+                otherwise if op is 3:
+                    do ob_str of " > "
+                otherwise if op is 4:
+                    do ob_str of " < "
+                otherwise if op is 5:
+                    do ob_str of " != "
+                otherwise:
+                    do ob_str of " = "
+                do ob_tok of item i of kir_adhi
+            do ob_str of ";"
+            do ob_nl
+        increase i by 1
+
+# Minimal spec-compliant binary WebAssembly emitter for integer Sutra actions
+to ob_wasm_sec with id, body_len:
+    do ob_byte of id
+    do ob_uleb of body_len
+
+to emit_wasm_expr:
+    # Emits simple left-to-right integer expression using local.get / i64.const / i64.add/sub/mul/div_s/rem_s
+    do emit_wasm_atom
+    while (sees of "plus") is 1 or (sees of "minus") is 1 or (sees of "times") is 1 or (sees of "divided") is 1 or (sees of "remainder") is 1:
+        set op to 124
+        if (accept of "plus") is 1:
+            set op to 124
+        otherwise if (accept of "minus") is 1:
+            set op to 125
+        otherwise if (accept of "times") is 1:
+            set op to 126
+        otherwise if (accept of "divided") is 1:
+            do expect of "by", "expected 'by'"
+            set op to 127
+        otherwise if (accept of "remainder") is 1:
+            set op to 129
+        do emit_wasm_atom
+        do ob_byte of op
+
+to emit_wasm_atom:
+    do take
+    set t to taken
+    if item t of kind is 2:
+        do ob_byte of 66
+        do ob_sleb of item t of value
+    otherwise if (tok_is of t, "(") is 1:
+        do emit_wasm_expr
+        do expect of ")", "expected ')'"
+    otherwise:
+        set idx to 0
+        set found to -1
+        while idx is less than w_pnum:
+            if (same of item (w_pbase plus idx) of ptok, t) is 1:
+                set found to idx
+            increase idx by 1
+        if found is less than 0:
+            do fail_name of "wasm target supports action inputs and integer math", t
+        do ob_byte of 32
+        do ob_uleb of found
+
+shared w_pbase
+shared w_pnum
+shared bytes w_body size 20000
+shared w_blen
+
+to wb_byte with b:
+    set byte w_blen of w_body to b
+    increase w_blen by 1
+
+to emit_wasm:
+    set outlen to 0
+    # Magic \0asm + version 1
+    do ob_byte of 0
+    do ob_byte of 97
+    do ob_byte of 115
+    do ob_byte of 109
+    do ob_byte of 1
+    do ob_byte of 0
+    do ob_byte of 0
+    do ob_byte of 0
+    if fcount is 0:
+        do fail of "wasm target needs at least one 'to' action"
+    # Type section (id=1): 1 func type per action, all i64 -> i64
+    set saved to outlen
+    do ob_byte of 0
+    set tsec_len to 1
+    set i to 0
+    while i is less than fcount:
+        increase tsec_len by (4 plus (item i of fnum))
+        increase i by 1
+    set outlen to saved
+    do ob_byte of 1
+    do ob_uleb of tsec_len
+    do ob_uleb of fcount
+    set i to 0
+    while i is less than fcount:
+        do ob_byte of 96
+        do ob_uleb of item i of fnum
+        set j to 0
+        while j is less than item i of fnum:
+            do ob_byte of 126
+            increase j by 1
+        do ob_byte of 1
+        do ob_byte of 126
+        increase i by 1
+    # Function section (id=3)
+    do ob_byte of 3
+    do ob_uleb of (1 plus fcount)
+    do ob_uleb of fcount
+    set i to 0
+    while i is less than fcount:
+        do ob_uleb of i
+        increase i by 1
+    # Export section (id=7)
+    set exp_len to 1
+    set i to 0
+    while i is less than fcount:
+        set ft to item i of ftok
+        increase exp_len by (3 plus (item ft of span))
+        increase i by 1
+    do ob_byte of 7
+    do ob_uleb of exp_len
+    do ob_uleb of fcount
+    set i to 0
+    while i is less than fcount:
+        set ft to item i of ftok
+        do ob_uleb of item ft of span
+        do ob_tok of ft
+        do ob_byte of 0
+        do ob_uleb of i
+        increase i by 1
+    # Code section (id=10) — encode each function body into temporary buffer first
+    set cbuf_start to outlen
+    # First write bodies to outbuf at offset +200000? Use a simpler two-pass: write count + bodies using clen scratch!
+    set saved_code to clen
+    set clen to 0
+    set code_sec_start to outlen
+    do ob_byte of 10
+    set w_blen to 0
+    # Encode into w_body
+    # Count header
+    set i to 0
+    # Save outbuf after exports, build section body in w_body by swapping via code[0..]
+    set old_out to outlen
+    do ob_uleb of fcount
+    set hdr_bytes to outlen minus old_out
+    set j to 0
+    while j is less than hdr_bytes:
+        set byte w_blen of w_body to byte (old_out plus j) of outbuf
+        increase w_blen by 1
+        increase j by 1
+    set outlen to old_out
+    set i to 0
+    while i is less than fcount:
+        set w_pbase to item i of fpar
+        set w_pnum to item i of fnum
+        set r to (item i of frow) plus 1
+        set body_tmp_start to outlen
+        do ob_byte of 0
+        set here to item r of line_no
+        set pos to item r of first
+        set limit to item r of last
+        do expect of "give", "wasm target expects 'give back <expr>' inside action"
+        do expect of "back", "expected 'back'"
+        do emit_wasm_expr
+        do ob_byte of 11
+        set fn_bytes to outlen minus body_tmp_start
+        # Write uleb(fn_bytes) + bytes into w_body
+        set save_o to outlen
+        do ob_uleb of fn_bytes
+        set sz_len to outlen minus save_o
+        set j to 0
+        while j is less than sz_len:
+            set byte w_blen of w_body to byte (save_o plus j) of outbuf
+            increase w_blen by 1
+            increase j by 1
+        set j to 0
+        while j is less than fn_bytes:
+            set byte w_blen of w_body to byte (body_tmp_start plus j) of outbuf
+            increase w_blen by 1
+            increase j by 1
+        set outlen to body_tmp_start
+        increase i by 1
+    do ob_uleb of w_blen
+    set j to 0
+    while j is less than w_blen:
+        do ob_byte of byte j of w_body
+        increase j by 1
+    set clen to saved_code
+
+# ================= v4: native x86-64 runtime routines =================
+to emit_f64 with bits:
+    do emit_number of bits, 8
+
+to runtime_v4:
+    # label 32: rt_alloc (rdi=size -> rax=ptr, 8-byte aligned, 1MB mmap chunks)
+    set item 32 of label to clen
+    set ok_lbl to fresh of 3
+    set big_lbl to ok_lbl plus 1
+    set oom_lbl to ok_lbl plus 2
+    do hex of "4883c707 4883e7f8 49c7c2d0010110 498b02 4889c1 4801f9 493b4a08"
+    do refer of "0f86", ok_lbl
+    do hex of "57 4889fe 4881fe00001000"
+    do refer of "0f83", big_lbl
+    do hex of "48c7c600001000"
+    set item big_lbl of label to clen
+    do hex of "4881c6ff0f0000 4881e600f0ffff 56 31ff ba03000000 41ba22000000 49c7c0ffffffff 4531c9 b809000000 0f05 5e 5f 4885c0"
+    do refer of "0f88", 34
+    do hex of "49c7c2d0010110 498902 4801c6 49897208 4889c1 4801f9"
+    set item ok_lbl of label to clen
+    do hex of "49890a c3"
+
+    # label 33: rt_mmap_raw (rdi=size, rsi=prot -> rax=ptr or negative)
+    set item 33 of label to clen
+    do hex of "4881c7ff0f0000 4881e700f0ffff 4889f2 4889fe 31ff b809000000 41ba22000000 49c7c0ffffffff 4531c9 0f05 4885c0 c3"
+
+    # label 37: rt_map_init (rdi=map_hdr: [count:8][cap:8][buckets_ptr:8])
+    set item 37 of label to clen
+    do hex of "57 48c70700000000 48c7470840000000 48bf0008000000000000"
+    do refer of "e8", 32
+    do hex of "5f 48894710 c3"
+
+    # label 35: rt_map_set (rdi=hdr, rsi=key_text([len][bytes]), rdx=val)
+    set item 35 of label to clen
+    set re_ok to fresh of 6
+    set re_lp to re_ok plus 1
+    set re_skip to re_ok plus 2
+    set re_in to re_ok plus 3
+    set ins_lp to re_ok plus 4
+    set ins_new to re_ok plus 5
+    set ins_eq to fresh of 2
+    set ins_next to ins_eq plus 1
+    do hex of "53 4154 4155 4156 4157 4889fb 4989f4 4989d5"
+    # Check load factor: (count+1)*2 > cap -> rehash
+    do hex of "488b03 48ffc0 48d1e0 483b4308"
+    do refer of "0f86", re_ok
+    # Rehash: new_cap = cap * 2 (preserve r13=val across rehash)
+    do hex of "4155 4c8b7308 4d89f7 49d1e7 4c89ff 48c1e705"
+    do refer of "e8", 32
+    # r8 = new_buckets, r9 = old_buckets, r10 = old_cap, r11 = 0
+    do hex of "4989c0 4c8b4b10 4d89f2 4531db"
+    set item re_lp of label to clen
+    do hex of "4d39d3"
+    do refer of "0f83", re_in
+    do hex of "4d89de 49c1e605 4d01ce 49833e00"
+    do refer of "0f84", re_skip
+    # hash in rax, mask = new_cap - 1 (r15)
+    do hex of "498b4608 4d89fd 49ffcd"
+    set re_probe to fresh of 1
+    set item re_probe of label to clen
+    do hex of "4c21e8 4889c1 48c1e105 4c01c1 48833900"
+    set re_put to fresh of 1
+    do refer of "0f84", re_put
+    do hex of "48ffc0"
+    do refer of "e9", re_probe
+    set item re_put of label to clen
+    do hex of "48c70101000000 498b5608 48895108 498b5610 48895110 498b5618 48895118"
+    set item re_skip of label to clen
+    do hex of "49ffc3"
+    do refer of "e9", re_lp
+    set item re_in of label to clen
+    do hex of "4c897b08 4c894310 415d"
+    set item re_ok of label to clen
+    # Compute FNV-1a of r12 (key_text) into r14
+    do hex of "498b0c24 4d8d442408 48b825232284e49cf2cb 49b9b301000000010000"
+    set h_lp to fresh of 2
+    set h_dn to h_lp plus 1
+    set item h_lp of label to clen
+    do hex of "4885c9"
+    do refer of "0f84", h_dn
+    do hex of "450fb610 4c31d0 490fafc1 49ffc0 48ffc9"
+    do refer of "e9", h_lp
+    set item h_dn of label to clen
+    do hex of "4989c6 488b4b08 48ffc9 4989c7 488b5310"
+    # Probe: r15 = idx, rcx = mask, rdx = buckets
+    set item ins_lp of label to clen
+    do hex of "4921cf 4d89f8 49c1e005 4901d0 49833800"
+    do refer of "0f84", ins_new
+    do hex of "4d397008"
+    do refer of "0f85", ins_next
+    # Compare key bytes: r8+24 -> [len][bytes] vs r12 -> [len][bytes]
+    do hex of "4d8b4818 498b3424 493b31"
+    do refer of "0f85", ins_next
+    do hex of "51 52 56 57 4889f1 498d742408 498d7908 f3a6 5f 5e 5a 59"
+    do refer of "0f84", ins_eq
+    set item ins_next of label to clen
+    do hex of "49ffc7"
+    do refer of "e9", ins_lp
+    set item ins_eq of label to clen
+    do hex of "4d896810"
+    set ins_end to fresh of 1
+    do refer of "e9", ins_end
+    set item ins_new of label to clen
+    # Allocate copy of key: 8 + len
+    do hex of "4150 498b3c24 4883c708"
+    do refer of "e8", 32
+    do hex of "4158 498b0c24 4883c108 4c89e6 4889c7 4989c1 f3a4"
+    do hex of "49c70001000000 4d897008 4d896810 4d894818 48ff03"
+    set item ins_end of label to clen
+    do hex of "415f 415e 415d 415c 5b c3"
+
+    # label 36: rt_map_get (rdi=hdr, rsi=key_text -> rax=val, rdx=found)
+    set item 36 of label to clen
+    set gh_lp to fresh of 4
+    set gh_dn to gh_lp plus 1
+    set g_lp to gh_lp plus 2
+    set g_miss to gh_lp plus 3
+    set g_hit to fresh of 2
+    set g_next to g_hit plus 1
+    do hex of "53 4154 4155 4889fb 4989f4"
+    do hex of "498b0c24 4d8d442408 48b825232284e49cf2cb 49b9b301000000010000"
+    set item gh_lp of label to clen
+    do hex of "4885c9"
+    do refer of "0f84", gh_dn
+    do hex of "450fb610 4c31d0 490fafc1 49ffc0 48ffc9"
+    do refer of "e9", gh_lp
+    set item gh_dn of label to clen
+    do hex of "4989c5 488b4b08 48ffc9 4989c2 488b5310"
+    set item g_lp of label to clen
+    do hex of "4921ca 4d89d0 49c1e005 4901d0 49833800"
+    do refer of "0f84", g_miss
+    do hex of "4d396808"
+    do refer of "0f85", g_next
+    do hex of "4d8b4818 498b3424 493b31"
+    do refer of "0f85", g_next
+    do hex of "51 52 56 57 4889f1 498d742408 498d7908 f3a6 5f 5e 5a 59"
+    do refer of "0f84", g_hit
+    set item g_next of label to clen
+    do hex of "49ffc2"
+    do refer of "e9", g_lp
+    set item g_hit of label to clen
+    do hex of "498b4010 ba01000000 415d 415c 5b c3"
+    set item g_miss of label to clen
+    do hex of "31c0 31d2 415d 415c 5b c3"
+
+    # label 38: rt_load_path (rdi=cpath, rsi=buf, rdx=max -> rax=len or -1)
+    set item 38 of label to clen
+    set lp_loop to fresh of 3
+    set lp_close to lp_loop plus 1
+    set lp_fail to lp_loop plus 2
+    do hex of "56 52 4889fe 48c7c79cffffff 31d2 4531d2 b801010000 0f05 5a 5e 4885c0"
+    do refer of "0f88", lp_fail
+    do hex of "4889c7 4531c0"
+    set item lp_loop of label to clen
+    do hex of "4885d2"
+    do refer of "0f84", lp_close
+    do hex of "31c0 0f05 4885c0"
+    do refer of "0f8e", lp_close
+    do hex of "4801c6 4829c2 4901c0"
+    do refer of "e9", lp_loop
+    set item lp_close of label to clen
+    do hex of "b803000000 0f05 4c89c0 c3"
+    set item lp_fail of label to clen
+    do hex of "48c7c0ffffffff c3"
+
+    # label 39: rt_trap_fire (rsi=msg_ptr, rdx=msg_len)
+    set item 39 of label to clen
+    set tf_rec to fresh of 1
+    do hex of "49c7c2e0010110 498b02 4885c0"
+    do refer of "0f85", tf_rec
+    do hex of "b801000000 bf02000000 0f05 b83c000000 bf01000000 0f05"
+    set item tf_rec of label to clen
+    do hex of "48ffc8 498902 49897208 49895210 48c1e005 4d8d5c0218 498b23 498b6b08 4d8b7b10 41ff6318"
+
+    # label 40: rt_exp (xmm0=x -> xmm0=exp(x))
+    set item 40 of label to clen
+    set ex_lo to fresh of 2
+    set ex_ok to ex_lo plus 1
+    do hex of "48b8"
+    do emit_f64 of 4609176140021203710
+    do hex of "66480f6ec8 f20f59c8 f2480f2dc1 483dfc030000"
+    do refer of "0f8e", ex_lo
+    do hex of "48c7c0fc030000"
+    set item ex_lo of label to clen
+    do hex of "483d04fcffff"
+    do refer of "0f8d", ex_ok
+    do hex of "48c7c004fcffff"
+    set item ex_ok of label to clen
+    do hex of "f2480f2ac8 48b9"
+    do emit_f64 of 4604418534313441775
+    do hex of "66480f6ed1 f20f59ca f20f5cc1 660f28d0"
+    # Horner deg 7: ((((((c7*r+c6)*r+c5)*r+c4)*r+c3)*r+c2)*r+c1)*r+c0
+    do hex of "48b9"
+    do emit_f64 of 4551452160554016794
+    do hex of "66480f6ed9 f20f59da 48b9"
+    do emit_f64 of 4564047942368979991
+    do hex of "66480f6ee1 f20f58dc f20f59da 48b9"
+    do emit_f64 of 4575957461383581969
+    do hex of "66480f6ee1 f20f58dc f20f59da 48b9"
+    do emit_f64 of 4586165620538955093
+    do hex of "66480f6ee1 f20f58dc f20f59da 48b9"
+    do emit_f64 of 4595172819793696085
+    do hex of "66480f6ee1 f20f58dc f20f59da 48b9"
+    do emit_f64 of 4602678819172646912
+    do hex of "66480f6ee1 f20f58dc f20f59da 48b9"
+    do emit_f64 of 4607182418800017408
+    do hex of "66480f6ee1 f20f58dc f20f59da f20f58dc"
+    do hex of "4805ff030000 48c1e034 66480f6ee0 f20f59dc 660f28c3 c3"
+
+    # label 41: rt_dot (rdi=vecA, rsi=vecB -> rax=f64 bits)
+    set item 41 of label to clen
+    set dt_lp to fresh of 2
+    set dt_dn to dt_lp plus 1
+    do hex of "488b0f 483b0e"
+    do refer of "0f85", 57
+    do hex of "4883c708 4883c608 660f57c0"
+    set item dt_lp of label to clen
+    do hex of "4885c9"
+    do refer of "0f84", dt_dn
+    do hex of "f20f100f f20f590e f20f58c1 4883c708 4883c608 48ffc9"
+    do refer of "e9", dt_lp
+    set item dt_dn of label to clen
+    do hex of "66480f7ec0 c3"
+
+    # label 42: rt_cosine (rdi=vecA, rsi=vecB -> rax=f64 bits)
+    set item 42 of label to clen
+    set cs_lp to fresh of 3
+    set cs_dn to cs_lp plus 1
+    set cs_zero to cs_lp plus 2
+    do hex of "488b0f 483b0e"
+    do refer of "0f85", 57
+    do hex of "4883c708 4883c608 660f57c0 660f57c9 660f57d2"
+    set item cs_lp of label to clen
+    do hex of "4885c9"
+    do refer of "0f84", cs_dn
+    do hex of "f20f101f f20f1026 660f28eb f20f59ec f20f58c5"
+    do hex of "660f28eb f20f59eb f20f58cd"
+    do hex of "660f28ec f20f59ec f20f58d5"
+    do hex of "4883c708 4883c608 48ffc9"
+    do refer of "e9", cs_lp
+    set item cs_dn of label to clen
+    do hex of "f20f51c9 f20f51d2 f20f59ca 660f57db 660f2ecb"
+    do refer of "0f84", cs_zero
+    do hex of "f20f5ec1 66480f7ec0 c3"
+    set item cs_zero of label to clen
+    do hex of "31c0 c3"
+
+    # label 43: rt_matmul (rdi=A, rsi=B, rdx=C, rcx=r, r8=k, r9=n)
+    set item 43 of label to clen
+    set mm_i to fresh of 6
+    set mm_j to mm_i plus 1
+    set mm_p to mm_i plus 2
+    set mm_pd to mm_i plus 3
+    set mm_jd to mm_i plus 4
+    set mm_id to mm_i plus 5
+    do hex of "4154 4155 4156 4157 53 4883c708 4883c608 4883c208"
+    # r12=r, r13=k, r14=n, rbx=i
+    do hex of "4989cc 4d89c5 4d89ce 31db"
+    set item mm_i of label to clen
+    do hex of "4c39e3"
+    do refer of "0f8d", mm_id
+    # r10=j=0
+    do hex of "4531d2"
+    set item mm_j of label to clen
+    do hex of "4d39f2"
+    do refer of "0f8d", mm_jd
+    # xmm0=sum=0, r11=p=0
+    do hex of "660f57c0 4531db"
+    set item mm_p of label to clen
+    do hex of "4d39eb"
+    do refer of "0f8d", mm_pd
+    # A[i*k+p]
+    do hex of "4889d8 490fafc5 4c01d8 f20f100cc7"
+    # B[p*n+j]
+    do hex of "4c89d8 490fafc6 4c01d0 f20f590cc6 f20f58c1 49ffc3"
+    do refer of "e9", mm_p
+    set item mm_pd of label to clen
+    # C[i*n+j] = xmm0
+    do hex of "4889d8 490fafc6 4c01d0 f20f1104c2 49ffc2"
+    do refer of "e9", mm_j
+    set item mm_jd of label to clen
+    do hex of "48ffc3"
+    do refer of "e9", mm_i
+    set item mm_id of label to clen
+    do hex of "5b 415f 415e 415d 415c c3"
+
+    # label 44: rt_nearest (rdi=query, rsi=matrix, rdx=m, rcx=d -> rax=best_idx)
+    set item 44 of label to clen
+    set nr_lp to fresh of 4
+    set nr_dot to nr_lp plus 1
+    set nr_dn to nr_lp plus 2
+    set nr_skip to nr_lp plus 3
+    do hex of "4883c708 4883c608 4531c0 4531c9"
+    # best_score xmm7 = -1.0e9 (0xc1cdcd6500000000)
+    do hex of "48b8"
+    do emit_f64 of -4481699238922682368
+    do hex of "66480f6ef8 4531c0 4531c9"
+    set item nr_lp of label to clen
+    do hex of "4939d0"
+    do refer of "0f8d", nr_dn
+    do hex of "660f57c0 660f57c9 660f57d2 4531d2"
+    set item nr_dot of label to clen
+    do hex of "4939ca"
+    set nr_dot_done to fresh of 1
+    do refer of "0f8d", nr_dot_done
+    do hex of "f2420f101cd7"
+    do hex of "4c89c0 480fafc1 4c01d0 f20f1024c6"
+    do hex of "660f28eb f20f59ec f20f58c5"
+    do hex of "660f28eb f20f59eb f20f58cd"
+    do hex of "660f28ec f20f59ec f20f58d5"
+    do hex of "49ffc2"
+    do refer of "e9", nr_dot
+    set item nr_dot_done of label to clen
+    do hex of "f20f51c9 f20f51d2 f20f59ca 660f57db 660f2ecb"
+    do refer of "0f84", nr_skip
+    do hex of "f20f5ec1 660f2ec7"
+    do refer of "0f86", nr_skip
+    do hex of "660f28f8 4d89c1"
+    set item nr_skip of label to clen
+    do hex of "49ffc0"
+    do refer of "e9", nr_lp
+    set item nr_dn of label to clen
+    do hex of "4c89c8 c3"
+
+    # label 45: rt_sleep_until (rdi=abs_sec, rsi=abs_nsec)
+    set item 45 of label to clen
+    do hex of "4883ec10 48893c24 4889742408 4889e2 b8e6000000 bf01000000 be01000000 4531d2 0f05 4883c410 c3"
+
+    # label 60: rt_now (rdi=sec_ptr, rsi=nsec_ptr)
+    set item 60 of label to clen
+    do hex of "57 56 4883ec10 4889e6 bf01000000 b8e4000000 0f05 488b0424 488b4c2408 4883c410 5e 5f 488907 48890e c3"
+
+    # label 46: rt_q_init (rdi=nqubits) -> static 256*16=4096 bytes at 0x10010850
+    set item 46 of label to clen
+    do hex of "48a3 3804011000000000"
+    do hex of "48bf 5008011000000000 48b9 0002000000000000 31c0 f348ab"
+    do hex of "48bf 5008011000000000 48b8"
+    do emit_f64 of 4607182418800017408
+    do hex of "488907 c3"
+
+    # label 47: rt_q_h (rdi=qubit)
+    set item 47 of label to clen
+    set qh_lp to fresh of 3
+    set qh_sk to qh_lp plus 1
+    set qh_dn to qh_lp plus 2
+    do hex of "49ba 5008011000000000 48a1 3804011000000000 4889c1 49b90100000000000000 49d3e1"
+    do hex of "4889f9 48c7c201000000 48d3e2"
+    do hex of "48b8"
+    do emit_f64 of 4604544271217802189
+    do hex of "66480f6ee8 4531c0"
+    set item qh_lp of label to clen
+    do hex of "4d39c8"
+    do refer of "0f8d", qh_dn
+    do hex of "4985d0"
+    do refer of "0f85", qh_sk
+    do hex of "51"
+    do hex of "4c89c6 48c1e604 4c89c7 4831d7 48c1e704"
+    do hex of "f2410f100432 f2410f104c3208 f2410f10143a f2410f105c3a08"
+    do hex of "660f28e0 f20f58e2 f20f59e5 f2410f112432"
+    do hex of "660f28e1 f20f58e3 f20f59e5 f2410f11643208"
+    do hex of "f20f5cc2 f20f59c5 f2410f11043a"
+    do hex of "f20f5ccb f20f59cd f2410f114c3a08"
+    do hex of "59"
+    set item qh_sk of label to clen
+    do hex of "49ffc0"
+    do refer of "e9", qh_lp
+    set item qh_dn of label to clen
+    do hex of "c3"
+
+    # label 48: rt_q_x (rdi=qubit)
+    set item 48 of label to clen
+    set qx_lp to fresh of 3
+    set qx_sk to qx_lp plus 1
+    set qx_dn to qx_lp plus 2
+    do hex of "49ba 5008011000000000 48a1 3804011000000000 4889c1 49b90100000000000000 49d3e1"
+    do hex of "4889f9 48c7c201000000 48d3e2 4531c0"
+    set item qx_lp of label to clen
+    do hex of "4d39c8"
+    do refer of "0f8d", qx_dn
+    do hex of "4985d0"
+    do refer of "0f85", qx_sk
+    do hex of "4c89c6 48c1e604 4c89c7 4831d7 48c1e704"
+    do hex of "498b0432 498b0c3a 49890c32 4989043a"
+    do hex of "498b443208 498b4c3a08 49894c3208 4989443a08"
+    set item qx_sk of label to clen
+    do hex of "49ffc0"
+    do refer of "e9", qx_lp
+    set item qx_dn of label to clen
+    do hex of "c3"
+
+    # label 49: rt_q_y (rdi=qubit)
+    set item 49 of label to clen
+    set qy_lp to fresh of 3
+    set qy_sk to qy_lp plus 1
+    set qy_dn to qy_lp plus 2
+    do hex of "49ba 5008011000000000 48a1 3804011000000000 4889c1 49b90100000000000000 49d3e1"
+    do hex of "4889f9 48c7c201000000 48d3e2 4531c0"
+    set item qy_lp of label to clen
+    do hex of "4d39c8"
+    do refer of "0f8d", qy_dn
+    do hex of "4985d0"
+    do refer of "0f85", qy_sk
+    do hex of "4c89c6 48c1e604 4c89c7 4831d7 48c1e704"
+    # (a0+ib0, a1+ib1) -> (b1 - ia1, -b0 + ia0)
+    do hex of "f2410f100432 f2410f104c3208 f2410f10143a f2410f105c3a08"
+    do hex of "f2410f111c32 660f57e4 f20f5ce2 f2410f11643208"
+    do hex of "660f57e4 f20f5ce1 f2410f11243a f2410f11443a08"
+    set item qy_sk of label to clen
+    do hex of "49ffc0"
+    do refer of "e9", qy_lp
+    set item qy_dn of label to clen
+    do hex of "c3"
+
+    # label 50: rt_q_z (rdi=qubit)
+    set item 50 of label to clen
+    set qz_lp to fresh of 3
+    set qz_sk to qz_lp plus 1
+    set qz_dn to qz_lp plus 2
+    do hex of "49ba 5008011000000000 48a1 3804011000000000 4889c1 49b90100000000000000 49d3e1"
+    do hex of "4889f9 48c7c201000000 48d3e2 4531c0"
+    set item qz_lp of label to clen
+    do hex of "4d39c8"
+    do refer of "0f8d", qz_dn
+    do hex of "4985d0"
+    do refer of "0f84", qz_sk
+    do hex of "4c89c6 48c1e604 660f57c0 f2410f100c32 f20f5cc1 f2410f110432"
+    do hex of "660f57c0 f2410f104c3208 f20f5cc1 f2410f11443208"
+    set item qz_sk of label to clen
+    do hex of "49ffc0"
+    do refer of "e9", qz_lp
+    set item qz_dn of label to clen
+    do hex of "c3"
+
+    # label 51: rt_q_cnot (rdi=ctrl, rsi=tgt)
+    set item 51 of label to clen
+    set qc_lp to fresh of 3
+    set qc_sk to qc_lp plus 1
+    set qc_dn to qc_lp plus 2
+    do hex of "49ba 5008011000000000 48a1 3804011000000000 4889c1 49b90100000000000000 49d3e1"
+    do hex of "4889f9 48c7c201000000 48d3e2 4889f1 49bb0100000000000000 49d3e3 4531c0"
+    set item qc_lp of label to clen
+    do hex of "4d39c8"
+    do refer of "0f8d", qc_dn
+    do hex of "4985d0"
+    do refer of "0f84", qc_sk
+    do hex of "4d85d8"
+    do refer of "0f85", qc_sk
+    do hex of "4c89c6 48c1e604 4c89c7 4c31df 48c1e704"
+    do hex of "498b0432 498b0c3a 49890c32 4989043a"
+    do hex of "498b443208 498b4c3a08 49894c3208 4989443a08"
+    set item qc_sk of label to clen
+    do hex of "49ffc0"
+    do refer of "e9", qc_lp
+    set item qc_dn of label to clen
+    do hex of "c3"
+
+    # label 52: rt_q_prob (rdi=basis_idx -> rax=f64 bits of |amp|^2)
+    set item 52 of label to clen
+    do hex of "49ba 5008011000000000 48c1e704 f2410f10043a f20f59c0 f2410f104c3a08 f20f59c9 f20f58c1 66480f7ec0 c3"
+
+    # label 53: rt_q_prob1 (rdi=qubit -> rax=f64 bits of P(q=1))
+    set item 53 of label to clen
+    set qp_lp to fresh of 3
+    set qp_sk to qp_lp plus 1
+    set qp_dn to qp_lp plus 2
+    do hex of "49ba 5008011000000000 48a1 3804011000000000 4889c1 49b90100000000000000 49d3e1"
+    do hex of "4889f9 48c7c201000000 48d3e2 660f57c0 4531c0"
+    set item qp_lp of label to clen
+    do hex of "4d39c8"
+    do refer of "0f8d", qp_dn
+    do hex of "4985d0"
+    do refer of "0f84", qp_sk
+    do hex of "4c89c6 48c1e604 f2410f100c32 f20f59c9 f2410f10543208 f20f59d2 f20f58ca f20f58c1"
+    set item qp_sk of label to clen
+    do hex of "49ffc0"
+    do refer of "e9", qp_lp
+    set item qp_dn of label to clen
+    do hex of "66480f7ec0 c3"
+
+    # label 54: HTTP 200 text/plain
+    set wp_at to fresh of 2
+    set wp_done to wp_at plus 1
+    set item wp_at of label to clen
+    set began to clen
+    do crlf of "HTTP/1.0 200 OK\nContent-Type: text/plain; charset=utf-8\n\n"
+    set wide to clen minus began
+    set item 54 of label to clen
+    do hex of "4d85ed"
+    do refer of "0f85", wp_done
+    do hex of "41bd01000000"
+    do refer of "488d35", wp_at
+    do hex of "ba"
+    do emit_number of wide, 4
+    do refer of "e9", 19
+    set item wp_done of label to clen
+    do hex of "c3"
+
+    # label 55: HTTP 200 application/json
+    set wj_at to fresh of 2
+    set wj_done to wj_at plus 1
+    set item wj_at of label to clen
+    set began to clen
+    do crlf of "HTTP/1.0 200 OK\nContent-Type: application/json; charset=utf-8\n\n"
+    set wide to clen minus began
+    set item 55 of label to clen
+    do hex of "4d85ed"
+    do refer of "0f85", wj_done
+    do hex of "41bd01000000"
+    do refer of "488d35", wj_at
+    do hex of "ba"
+    do emit_number of wide, 4
+    do refer of "e9", 19
+    set item wj_done of label to clen
+    do hex of "c3"
+
+    # label 59: rt_heap_append (rdi=hdr([cap][len][ptr]), rsi=src, rdx=add_len)
+    set item 59 of label to clen
+    set ha_fit to fresh of 2
+    set ha_grow to ha_fit plus 1
+    do hex of "53 4154 4155 4156 4157 4889fb 4989f4 4989d5"
+    do hex of "4c8b33 4c8b7b08 488b4310 4d89f9 4d01e9 4d39f1"
+    do refer of "0f86", ha_fit
+    set item ha_grow of label to clen
+    do hex of "49d1e6 4d39f1"
+    do refer of "0f87", ha_grow
+    do hex of "4c89f7 be03000000"
+    do refer of "e8", 33
+    do hex of "4885c0"
+    do refer of "0f88", 34
+    # Copy old bytes (r15) from [rbx+16] to rax
+    do hex of "4889c7 488b7310 4c89f9 f3a4 4c8933 48894310"
+    set item ha_fit of label to clen
+    do hex of "488b7b10 4c01ff 4c89e6 4c89e9 f3a4"
+    do hex of "4d01ef 4c897b08 415f 415e 415d 415c 5b c3"
+
+    # Traps 34, 56, 57, 58
+    do trap of 34, "stopped: out of memory\n"
+    do trap of 56, "stopped: ffi binary load failed\n"
+    do trap of 57, "stopped: matrix or vector size mismatch\n"
+    do trap of 58, "stopped: qubit index out of range\n"
+
 # ================= start =================
 set length to read into source
 do split
+do load_uses
 if (needs_library of 0) is 1:
     do add_library
     set count to 0
     set lines to 0
     do split
-set labels to 40
-set gbytes to 66000
+set labels to 64
+set gbytes to 72000
 set clen to 232
 do prescan
+do check_traits of 0
 do compile_main
 set i to 0
 while i is less than fcount:
     do compile_action of i
     increase i by 1
-do runtime
-do link
-do header
-send clen bytes of code
+if out_target is 0:
+    do runtime
+    do link
+    do header
+    send clen bytes of code
+otherwise if out_target is 1:
+    do emit_kir_dump
+    send outlen bytes of outbuf
+otherwise if out_target is 2:
+    do emit_verilog
+    send outlen bytes of outbuf
+otherwise if out_target is 3:
+    do emit_qasm
+    send outlen bytes of outbuf
+otherwise if out_target is 4:
+    do emit_html
+    send outlen bytes of outbuf
+otherwise if out_target is 5:
+    do emit_sql
+    send outlen bytes of outbuf
+otherwise if out_target is 6:
+    do emit_wasm
+    send outlen bytes of outbuf
+

@@ -1,0 +1,10 @@
+# Sutra Standard Library — Text helpers (written in Sutra)
+
+to count_byte with text s, target_b:
+    set total to 0
+    set i to 0
+    while i is less than size of s:
+        if byte i of s is target_b:
+            increase total by 1
+        increase i by 1
+    give back total
