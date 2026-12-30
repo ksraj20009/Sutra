@@ -1,0 +1,18 @@
+# Showcase 05b: Grover 2-Qubit Search exported to OpenQASM 3.0
+target qasm
+allow quantum
+quantum 2 qubits:
+    h 0
+    h 1
+    cz 0, 1
+    h 0
+    h 1
+    x 0
+    x 1
+    cz 0, 1
+    x 0
+    x 1
+    h 0
+    h 1
+    measure 0
+    measure 1

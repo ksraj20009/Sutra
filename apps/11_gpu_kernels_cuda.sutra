@@ -1,0 +1,10 @@
+# Showcase 11a: GPU Kernel Synthesis -> CUDA C++ (for nvcc on NVIDIA GPUs)
+target cuda
+allow ai
+
+shared decimals a size 4
+shared decimals b size 4
+shared decimals c size 4
+matmul a, b into c size 2, 2, 2
+say relu of -2.5
+say sigmoid of 1.0

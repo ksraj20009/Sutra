@@ -1,0 +1,5 @@
+# Showcase 12: Standalone Statically Linked Linux AArch64 (ARM64) ELF64 Binary
+target arm64
+
+say "Namaste from ARM64 Sutra!"
+say "Zero libc, zero dependencies, pure ELF64."

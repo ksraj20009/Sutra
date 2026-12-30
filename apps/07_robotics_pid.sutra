@@ -1,0 +1,23 @@
+# Showcase 07: Real-Time Deterministic Robotics PID Controller (clock_nanosleep)
+allow hw
+
+set setpoint to 100.0
+set pos to 0.0
+set vel to 0.0
+set integral to 0.0
+set prev_err to 0.0
+set kp to 0.35
+set ki to 0.04
+set kd to 0.12
+
+show "=== Sutra Real-Time PID Controller (5 ms period, 25 cycles) ==="
+realtime every 5 ms for 25 cycles:
+    set err to setpoint minus pos
+    set integral to integral plus err
+    set deriv to err minus prev_err
+    set force to (kp times err) plus (ki times integral) plus (kd times deriv)
+    set vel to (vel times 0.65) plus (force times 0.35)
+    set pos to pos plus vel
+    set prev_err to err
+    set cyc to rt_cycle
+    show "cycle={cyc} pos={pos} err={err}"

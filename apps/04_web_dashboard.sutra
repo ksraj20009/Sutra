@@ -1,0 +1,15 @@
+# Showcase 04: Multi-Route Concurrent HTTP Server (forking parallel workers)
+allow port 8084
+shared text req size 4096
+shared hits
+
+serve parallel on port 8084 into req:
+    increase hits by 1
+    if req starts with "GET /api/status":
+        reply json "{\"engine\":\"Sutra v5\",\"mode\":\"parallel\",\"status\":\"ok\"}"
+    otherwise if req starts with "GET /api/health":
+        reply json "{\"healthy\":true,\"zero_deps\":true}"
+    otherwise if req starts with "GET / ":
+        reply "Sutra v5 Parallel Dashboard: try /api/status or /api/health"
+    otherwise:
+        reply missing "404: route not found in Sutra v5 server"

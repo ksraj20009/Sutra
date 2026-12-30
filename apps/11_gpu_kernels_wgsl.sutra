@@ -1,0 +1,6 @@
+# Showcase 11b: GPU Kernel Synthesis -> WebGPU WGSL Compute Shader
+target wgsl
+allow ai
+
+say relu of -2.5
+say sigmoid of 1.0

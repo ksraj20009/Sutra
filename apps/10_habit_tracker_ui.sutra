@@ -1,0 +1,12 @@
+# Showcase 10: Reactive Single-File HTML Web UI Habit Tracker
+target html
+
+ui page "Sutra Habit Tracker":
+    ui heading "Daily Habit Tracker"
+    ui text "Built from one Sutra source file — zero JS frameworks."
+    ui state water to 0
+    ui button "Drink Water (+1)" adds 1 to water
+    ui state pages to 0
+    ui button "Read 10 Pages (+10)" adds 10 to pages
+    ui state focus to 0
+    ui button "Deep Work (+25m)" adds 25 to focus

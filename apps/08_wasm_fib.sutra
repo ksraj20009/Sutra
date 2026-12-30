@@ -1,0 +1,15 @@
+# Showcase 08: Binary WebAssembly Module (compiled directly from K-IR, no LLVM/Emscripten)
+target wasm
+
+to fib with n:
+    if n is at most 1:
+        give back n
+    give back (fib of (n minus 1)) plus (fib of (n minus 2))
+
+to fact with n:
+    if n is at most 1:
+        give back 1
+    give back n times (fact of (n minus 1))
+
+to quad_plus_one with x:
+    give back (x times 4) plus 1

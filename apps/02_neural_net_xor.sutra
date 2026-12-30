@@ -1,0 +1,114 @@
+# Showcase 02: Native SSE2 2-4-1 Neural Network (MLP) learning XOR via backprop
+allow ai
+
+shared decimals x0 size 4
+shared decimals x1 size 4
+shared decimals yt size 4
+set item 0 of x0 to 0.0
+set item 0 of x1 to 0.0
+set item 0 of yt to 0.0
+set item 1 of x0 to 0.0
+set item 1 of x1 to 1.0
+set item 1 of yt to 1.0
+set item 2 of x0 to 1.0
+set item 2 of x1 to 0.0
+set item 2 of yt to 1.0
+set item 3 of x0 to 1.0
+set item 3 of x1 to 1.0
+set item 3 of yt to 0.0
+
+# Input->Hidden (4x2 = 8 weights), hidden bias (4), Hidden->Out (4), out bias (1)
+shared decimals wih size 8
+shared decimals bh size 4
+shared decimals who size 4
+shared decimal bo
+shared decimals h size 4
+shared decimals dh size 4
+
+# Deterministic non-symmetric initialization
+set item 0 of wih to 0.8
+set item 1 of wih to -0.7
+set item 2 of wih to -0.9
+set item 3 of wih to 0.6
+set item 4 of wih to 0.5
+set item 5 of wih to 0.8
+set item 6 of wih to -0.6
+set item 7 of wih to -0.5
+set item 0 of bh to -0.2
+set item 1 of bh to 0.3
+set item 2 of bh to -0.4
+set item 3 of bh to 0.2
+set item 0 of who to 0.9
+set item 1 of who to -0.8
+set item 2 of who to 0.7
+set item 3 of who to -0.6
+set bo to 0.1
+
+set lr to 0.8
+set epoch to 0
+while epoch is less than 2500:
+    set s to 0
+    while s is less than 4:
+        set a0 to item s of x0
+        set a1 to item s of x1
+        set tgt to item s of yt
+        # Forward hidden layer
+        set j to 0
+        while j is less than 4:
+            set w0 to item (j times 2) of wih
+            set w1 to item ((j times 2) plus 1) of wih
+            set z to (w0 times a0) plus (w1 times a1) plus (item j of bh)
+            set item j of h to sigmoid of z
+            increase j by 1
+        # Forward output neuron
+        set oz to bo
+        set j to 0
+        while j is less than 4:
+            set oz to oz plus ((item j of h) times (item j of who))
+            increase j by 1
+        set pred to sigmoid of oz
+        # Backprop output error
+        set err to tgt minus pred
+        set d_out to err times pred times (1.0 minus pred)
+        # Hidden deltas & output weight updates
+        set j to 0
+        while j is less than 4:
+            set hj to item j of h
+            set old_w to item j of who
+            set item j of dh to (d_out times old_w) times hj times (1.0 minus hj)
+            set item j of who to old_w plus (lr times d_out times hj)
+            increase j by 1
+        set bo to bo plus (lr times d_out)
+        # Input->hidden updates
+        set j to 0
+        while j is less than 4:
+            set dj to item j of dh
+            set i0 to j times 2
+            set i1 to i0 plus 1
+            set item i0 of wih to (item i0 of wih) plus (lr times dj times a0)
+            set item i1 of wih to (item i1 of wih) plus (lr times dj times a1)
+            set item j of bh to (item j of bh) plus (lr times dj)
+            increase j by 1
+        increase s by 1
+    increase epoch by 1
+
+show "=== Sutra Native SSE2 XOR Neural Network (2500 epochs) ==="
+set s to 0
+while s is less than 4:
+    set a0 to item s of x0
+    set a1 to item s of x1
+    set j to 0
+    while j is less than 4:
+        set w0 to item (j times 2) of wih
+        set w1 to item ((j times 2) plus 1) of wih
+        set z to (w0 times a0) plus (w1 times a1) plus (item j of bh)
+        set item j of h to sigmoid of z
+        increase j by 1
+    set oz to bo
+    set j to 0
+    while j is less than 4:
+        set oz to oz plus ((item j of h) times (item j of who))
+        increase j by 1
+    set pred to sigmoid of oz
+    show "XOR({a0}, {a1}) = {pred}"
+    increase s by 1

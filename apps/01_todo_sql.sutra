@@ -1,0 +1,11 @@
+# Showcase 01b: Todo Database lowered to standard SQL (sqlite3 / PostgreSQL)
+target sql
+allow db "todos.db"
+
+shared table todos with id, text task, done
+insert into todos values 1, "Write Sutra v5 compiler", 1
+insert into todos values 2, "Test quantum Grover search", 1
+insert into todos values 3, "Ship 12 showcase apps", 0
+insert into todos values 4, "Celebrate zero deps", 0
+delete from todos where id is 4
+select from todos where done is 0

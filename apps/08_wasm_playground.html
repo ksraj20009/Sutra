@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sutra v5 WebAssembly Playground</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; max-width: 680px; margin: 2.5rem auto; padding: 0 1.25rem; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 1.5rem; }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    .sub { color: #94a3b8; font-size: 0.92rem; margin-bottom: 1.25rem; }
+    .row { display: flex; gap: 0.75rem; align-items: center; margin: 0.75rem 0; flex-wrap: wrap; }
+    select, input, button { font-size: 1rem; border-radius: 8px; padding: 0.5rem 0.85rem; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
+    button { background: #38bdf8; color: #0f172a; border: 0; font-weight: 700; cursor: pointer; }
+    button:hover { background: #7dd3fc; }
+    .out { margin-top: 1rem; padding: 0.9rem 1rem; background: #020617; border-radius: 10px; font-family: ui-monospace, monospace; font-size: 1.05rem; color: #4ade80; }
+    .meta { margin-top: 1rem; color: #94a3b8; font-size: 0.82rem; font-family: ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Sutra v5 WebAssembly Playground</h1>
+    <p class="sub">Running a 131-byte binary WebAssembly module emitted directly from <code>apps/08_wasm_fib.sutra</code> by Sutra's self-hosted Kāraka-IR compiler — zero LLVM, zero Emscripten.</p>
+    <div class="row">
+      <select id="fn">
+        <option value="fib">fib(n)</option>
+        <option value="fact">fact(n)</option>
+        <option value="quad_plus_one">quad_plus_one(n)</option>
+      </select>
+      <input id="arg" type="number" value="20" min="0" max="35" style="width: 6rem">
+      <button id="run">Run WASM</button>
+    </div>
+    <div class="out" id="out">Loading embedded WebAssembly module...</div>
+    <div class="meta" id="meta"></div>
+  </div>
+  <script>
+    const WASM_B64 = "AGFzbQEAAAABEANgAX4BfmABfgF+YAF+AX4DBAMAAQIHHgMDZmliAAAEZmFjdAABDXF1YWRfcGx1c19vbmUAAgpBAxwAIABCAVcEfiAABSAAQgF9EAAgAEICfRAAfAsLFwAgAEIBVwR+QgEFIAAgAEIBfRABfgsLCgAgAEIEfkIBfAs=";
+    const raw = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
+    WebAssembly.instantiate(raw).then(({ instance }) => {
+      const out = document.getElementById("out");
+      const meta = document.getElementById("meta");
+      const fnSel = document.getElementById("fn");
+      const argEl = document.getElementById("arg");
+      function exec() {
+        const name = fnSel.value;
+        const n = BigInt(parseInt(argEl.value || "0", 10));
+        const t0 = performance.now();
+        const res = instance.exports[name](n);
+        const dt = (performance.now() - t0).toFixed(3);
+        out.textContent = `${name}(${n}) = ${res}  (${dt} ms)`;
+      }
+      document.getElementById("run").onclick = exec;
+      argEl.onkeydown = e => { if (e.key === "Enter") exec(); };
+      fnSel.onchange = exec;
+      meta.textContent = `Module size: ${raw.length} bytes | Exports: ${Object.keys(instance.exports).join(", ")}`;
+      exec();
+    }).catch(err => {
+      document.getElementById("out").textContent = "Error: " + err;
+    });
+  </script>
+</body>
+</html>

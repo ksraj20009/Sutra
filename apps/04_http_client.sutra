@@ -1,0 +1,5 @@
+# Showcase 04b: Native TCP/HTTP Client (zero curl, zero libc)
+allow net
+shared text resp size 4096
+fetch "127.0.0.1" port 8084 path "/api/status" into resp
+show resp

@@ -1,0 +1,69 @@
+# Showcase 05: Native SSE2 Quantum Lab (Bell, GHZ, Phase, SWAP, Grover, Collapse)
+allow quantum
+
+show "=== 1. Bell State (|00> + |11>)/sqrt(2) ==="
+quantum 2 qubits:
+    h 0
+    cnot 0, 1
+set b0 to qprob of 0
+set b3 to qprob of 3
+set bp1 to qprob1 of 0
+show "P(|00>)={b0} P(|11>)={b3} P(q0=1)={bp1}"
+set m0 to qmeas of 0
+set m1 to qmeas of 1
+show "Collapsed Bell measurement: q0={m0} q1={m1}"
+
+show "=== 2. 3-Qubit GHZ State ==="
+quantum 3 qubits:
+    h 0
+    cnot 0, 1
+    cnot 1, 2
+set g0 to qprob of 0
+set g7 to qprob of 7
+show "P(|000>)={g0} P(|111>)={g7}"
+
+show "=== 3. Phase & Gate Identities ==="
+quantum 1 qubits:
+    h 0
+    s 0
+    s 0
+    h 0
+set s_id to qprob of 1
+show "H-S-S-H -> P(|1>)={s_id}"
+
+quantum 1 qubits:
+    h 0
+    t 0
+    t 0
+    t 0
+    t 0
+    h 0
+set t_id to qprob of 1
+show "H-T^4-H -> P(|1>)={t_id}"
+
+quantum 2 qubits:
+    x 0
+    swap 0, 1
+set sw1 to qprob of 1
+set sw2 to qprob of 2
+show "SWAP |01> -> P(|01>)={sw1} P(|10>)={sw2}"
+
+show "=== 4. Grover 2-Qubit Search (oracle marks |11>) ==="
+quantum 2 qubits:
+    h 0
+    h 1
+    cz 0, 1
+    h 0
+    h 1
+    x 0
+    x 1
+    cz 0, 1
+    x 0
+    x 1
+    h 0
+    h 1
+set gr3 to qprob of 3
+show "Grover P(|11>)={gr3}"
+set gm0 to qmeas of 0
+set gm1 to qmeas of 1
+show "Grover measured bits: q0={gm0} q1={gm1}"

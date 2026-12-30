@@ -1,0 +1,64 @@
+# Showcase 03: Local Semantic Vector RAG Search (cosine similarity + nearest)
+allow ai
+
+# 4 documents x 4-dim topic embeddings: [systems, web, quantum, ai]
+shared decimals corpus size 16
+# Doc 0: Native compiler & bare-metal ELF
+set item 0 of corpus to 0.95
+set item 1 of corpus to 0.10
+set item 2 of corpus to 0.05
+set item 3 of corpus to 0.15
+# Doc 1: HTTP servers & HTML UI
+set item 4 of corpus to 0.10
+set item 5 of corpus to 0.95
+set item 6 of corpus to 0.00
+set item 7 of corpus to 0.10
+# Doc 2: Qubits, entanglement & OpenQASM
+set item 8 of corpus to 0.05
+set item 9 of corpus to 0.00
+set item 10 of corpus to 0.98
+set item 11 of corpus to 0.20
+# Doc 3: Neural networks, tensors & dot products
+set item 12 of corpus to 0.20
+set item 13 of corpus to 0.05
+set item 14 of corpus to 0.15
+set item 15 of corpus to 0.96
+
+shared decimals query size 4
+# Query A: "quantum entanglement circuit"
+set item 0 of query to 0.00
+set item 1 of query to 0.00
+set item 2 of query to 1.00
+set item 3 of query to 0.10
+set hit_a to nearest query in corpus count 4 dims 4
+show "Query A (quantum) -> Doc {hit_a}"
+
+# Query B: "deep learning matrix multiply"
+set item 0 of query to 0.15
+set item 1 of query to 0.00
+set item 2 of query to 0.10
+set item 3 of query to 0.95
+set hit_b to nearest query in corpus count 4 dims 4
+show "Query B (AI/ML) -> Doc {hit_b}"
+
+# Query C: "HTTP web dashboard"
+set item 0 of query to 0.10
+set item 1 of query to 0.90
+set item 2 of query to 0.00
+set item 3 of query to 0.05
+set hit_c to nearest query in corpus count 4 dims 4
+show "Query C (web) -> Doc {hit_c}"
+
+# Compute cosine similarity of two vectors
+shared decimals va size 4
+shared decimals vb size 4
+set item 0 of va to 0.20
+set item 1 of va to 0.05
+set item 2 of va to 0.15
+set item 3 of va to 0.96
+set item 0 of vb to 0.15
+set item 1 of vb to 0.00
+set item 2 of vb to 0.10
+set item 3 of vb to 0.95
+set sim to cosine of va, vb
+show "Cosine similarity(Doc3, QueryB) = {sim}"

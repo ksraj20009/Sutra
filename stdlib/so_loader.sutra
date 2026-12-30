@@ -1,0 +1,174 @@
+# Sutra Standard Library — Pure-Sutra ELF64 Shared Library (.so) Loader
+# Requires: allow file "<path>.so" (or read access) and allow ffi "<path>.so"
+# Parses ELF64 header, PT_LOAD segments, and PT_DYNAMIC / SHT_DYNSYM symbols
+# entirely in Sutra, maps the laid-out image RWX via map_exec, and resolves
+# exported function addresses for invocation via call_addr.
+
+shared bytes so_raw size 65536
+shared bytes so_img size 65536
+shared so_loaded_len
+shared so_base_addr
+shared so_symtab_off
+shared so_strtab_off
+shared so_syment
+shared so_symcount
+shared so_max_end
+
+to so_u16 with idx:
+    set b0 to byte idx of so_raw
+    set b1 to byte (idx plus 1) of so_raw
+    give back b0 plus (b1 times 256)
+
+to so_u32 with idx:
+    set lo to so_u16 of idx
+    set hi to so_u16 of (idx plus 2)
+    give back lo plus (hi times 65536)
+
+to so_u64 with idx:
+    set lo to so_u32 of idx
+    set hi to so_u32 of (idx plus 4)
+    give back lo plus (hi times 4294967296)
+
+to so_vaddr_to_off with va:
+    set e_phoff to so_u64 of 32
+    set e_phentsize to so_u16 of 54
+    set e_phnum to so_u16 of 56
+    set pi to 0
+    while pi is less than e_phnum:
+        set ph to e_phoff plus (pi times e_phentsize)
+        set p_type to so_u32 of ph
+        if p_type is 1:
+            set p_off to so_u64 of (ph plus 8)
+            set p_va to so_u64 of (ph plus 16)
+            set p_fsz to so_u64 of (ph plus 32)
+            if va is at least p_va and va is less than (p_va plus p_fsz):
+                give back p_off plus (va minus p_va)
+        increase pi by 1
+    give back -1
+
+to so_name_eq with str_off, text target:
+    set tlen to size of target
+    set i to 0
+    while i is less than tlen:
+        set sb to byte (str_off plus i) of so_raw
+        set tb to byte i of target
+        if sb is not tb:
+            give back 0
+        increase i by 1
+    if (byte (str_off plus tlen) of so_raw) is 0:
+        give back 1
+    give back 0
+
+to so_load with text path:
+    set so_base_addr to 0
+    set so_symtab_off to -1
+    set so_strtab_off to -1
+    set so_syment to 24
+    set so_symcount to 0
+    set so_max_end to 0
+    set so_loaded_len to readfile path into so_raw
+    if so_loaded_len is less than 64:
+        give back -1
+    # Verify ELF64 little-endian magic: 0x7f 'E' 'L' 'F', class=2, data=1
+    if (byte 0 of so_raw) is not 127 or (byte 1 of so_raw) is not 69:
+        give back -2
+    if (byte 2 of so_raw) is not 76 or (byte 3 of so_raw) is not 70:
+        give back -2
+    if (byte 4 of so_raw) is not 2 or (byte 5 of so_raw) is not 1:
+        give back -2
+    # Zero image buffer
+    set zi to 0
+    while zi is less than 65536:
+        set byte zi of so_img to 0
+        increase zi by 1
+    # Map PT_LOAD segments into so_img at their p_vaddr offsets
+    set e_phoff to so_u64 of 32
+    set e_phentsize to so_u16 of 54
+    set e_phnum to so_u16 of 56
+    set dyn_off to -1
+    set dyn_sz to 0
+    set pi to 0
+    while pi is less than e_phnum:
+        set ph to e_phoff plus (pi times e_phentsize)
+        set p_type to so_u32 of ph
+        if p_type is 1:
+            set p_off to so_u64 of (ph plus 8)
+            set p_va to so_u64 of (ph plus 16)
+            set p_fsz to so_u64 of (ph plus 32)
+            set p_msz to so_u64 of (ph plus 40)
+            set seg_end to p_va plus p_msz
+            if seg_end is more than 65536:
+                give back -3
+            if seg_end is more than so_max_end:
+                set so_max_end to seg_end
+            set ci to 0
+            while ci is less than p_fsz:
+                set byte (p_va plus ci) of so_img to byte (p_off plus ci) of so_raw
+                increase ci by 1
+        otherwise if p_type is 2:
+            set dyn_off to so_u64 of (ph plus 8)
+            set dyn_sz to so_u64 of (ph plus 32)
+        increase pi by 1
+    # Parse PT_DYNAMIC for DT_STRTAB(5), DT_SYMTAB(6), DT_SYMENT(11)
+    set dt_sym_va to -1
+    set dt_str_va to -1
+    if dyn_off is at least 0:
+        set di to 0
+        set done_dyn to 0
+        while di is less than dyn_sz and done_dyn is 0:
+            set d_tag to so_u64 of (dyn_off plus di)
+            set d_val to so_u64 of (dyn_off plus di plus 8)
+            if d_tag is 0:
+                set done_dyn to 1
+            otherwise if d_tag is 5:
+                set dt_str_va to d_val
+            otherwise if d_tag is 6:
+                set dt_sym_va to d_val
+            otherwise if d_tag is 11:
+                set so_syment to d_val
+            increase di by 16
+    if dt_sym_va is at least 0 and dt_str_va is at least 0:
+        set so_symtab_off to so_vaddr_to_off of dt_sym_va
+        set so_strtab_off to so_vaddr_to_off of dt_str_va
+        if so_strtab_off is more than so_symtab_off and so_syment is more than 0:
+            set so_symcount to (so_strtab_off minus so_symtab_off) divided by so_syment
+    # Prefer exact count from SHT_DYNSYM (11) when section headers are present
+    set e_shoff to so_u64 of 40
+    set e_shentsize to so_u16 of 58
+    set e_shnum to so_u16 of 60
+    if e_shoff is more than 0 and e_shnum is more than 0:
+        set si to 0
+        while si is less than e_shnum:
+            set sh to e_shoff plus (si times e_shentsize)
+            set sh_type to so_u32 of (sh plus 4)
+            if sh_type is 11:
+                set sh_off to so_u64 of (sh plus 24)
+                set sh_sz to so_u64 of (sh plus 32)
+                set sh_link to so_u32 of (sh plus 40)
+                set sh_ent to so_u64 of (sh plus 56)
+                if sh_ent is more than 0:
+                    set so_symtab_off to sh_off
+                    set so_syment to sh_ent
+                    set so_symcount to sh_sz divided by sh_ent
+                    set str_sh to e_shoff plus (sh_link times e_shentsize)
+                    set so_strtab_off to so_u64 of (str_sh plus 24)
+            increase si by 1
+    if so_symtab_off is less than 0 or so_strtab_off is less than 0:
+        give back -4
+    set so_base_addr to map_exec of so_img
+    give back so_base_addr
+
+to so_sym with text sym_name:
+    if so_base_addr is 0:
+        give back 0
+    set i to 0
+    while i is less than so_symcount:
+        set ent to so_symtab_off plus (i times so_syment)
+        set st_name to so_u32 of ent
+        set st_shndx to so_u16 of (ent plus 6)
+        set st_value to so_u64 of (ent plus 8)
+        if st_shndx is not 0 and st_value is more than 0:
+            if (so_name_eq of (so_strtab_off plus st_name), sym_name) is 1:
+                give back so_base_addr plus st_value
+        increase i by 1
+    give back 0

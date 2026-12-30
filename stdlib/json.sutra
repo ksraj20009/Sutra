@@ -1,0 +1,49 @@
+# Sutra Standard Library — Minimal JSON Field Extractor (written in Sutra)
+# Extracts flat string, number, or boolean/null fields by key into json_val.
+
+shared text json_val size 512
+
+to json_get with text doc, text kname:
+    clear json_val
+    set dlen to size of doc
+    set klen to size of kname
+    set i to 0
+    while i is less than dlen:
+        if (byte i of doc) is 34:
+            # Check if quoted key matches kname
+            set start_k to i plus 1
+            if (start_k plus klen) is less than dlen:
+                set ok to 1
+                set j to 0
+                while j is less than klen and ok is 1:
+                    if (byte (start_k plus j) of doc) is not (byte j of kname):
+                        set ok to 0
+                    increase j by 1
+                if ok is 1 and (byte (start_k plus klen) of doc) is 34:
+                    set p to start_k plus klen plus 1
+                    while p is less than dlen and ((byte p of doc) is 32 or (byte p of doc) is 9 or (byte p of doc) is 10 or (byte p of doc) is 13):
+                        increase p by 1
+                    if p is less than dlen and (byte p of doc) is 58:
+                        increase p by 1
+                        while p is less than dlen and ((byte p of doc) is 32 or (byte p of doc) is 9 or (byte p of doc) is 10 or (byte p of doc) is 13):
+                            increase p by 1
+                        if p is less than dlen and (byte p of doc) is 34:
+                            increase p by 1
+                            while p is less than dlen and (byte p of doc) is not 34:
+                                if (byte p of doc) is 92 and (p plus 1) is less than dlen:
+                                    increase p by 1
+                                add letter (byte p of doc) to json_val
+                                increase p by 1
+                            give back 1
+                        otherwise:
+                            set go_num to 1
+                            while p is less than dlen and go_num is 1:
+                                set ch to byte p of doc
+                                if ch is 44 or ch is 125 or ch is 93 or ch is 32 or ch is 10 or ch is 13 or ch is 9:
+                                    set go_num to 0
+                                otherwise:
+                                    add letter ch to json_val
+                                    increase p by 1
+                            give back 1
+        increase i by 1
+    give back 0

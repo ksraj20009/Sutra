@@ -1,0 +1,14 @@
+# Showcase 06: Hardware 8-bit Counter / Accumulator Chip -> Verilog-2001 RTL
+target verilog
+allow hw
+
+chip sutra_alu_counter:
+    input clk
+    input rst
+    input en
+    output acc size 8
+    on clock:
+        if rst:
+            set acc to 0
+        otherwise:
+            set acc to acc plus 1

@@ -1,4 +1,4 @@
-# Sutra Standard Library — Math helpers (written in Sutra)
+# Sutra Standard Library — Math Helpers (written in Sutra)
 
 to abs_of with n:
     if n is less than 0:
@@ -15,6 +15,20 @@ to max_of with a, b:
         give back a
     give back b
 
+to clamp_val with x, lo, hi:
+    if x is less than lo:
+        give back lo
+    if x is more than hi:
+        give back hi
+    give back x
+
+to sign_of with n:
+    if n is less than 0:
+        give back -1
+    if n is more than 0:
+        give back 1
+    give back 0
+
 to power_of with base, exp:
     set result to 1
     set i to 0
@@ -22,3 +36,94 @@ to power_of with base, exp:
         set result to result times base
         increase i by 1
     give back result
+
+to gcd_of with a, b:
+    set x to abs_of of a
+    set y to abs_of of b
+    while y is not 0:
+        set r to x remainder y
+        set x to y
+        set y to r
+    give back x
+
+to lcm_of with a, b:
+    if a is 0 or b is 0:
+        give back 0
+    set g to gcd_of of a, b
+    give back abs_of of ((a divided by g) times b)
+
+to is_prime with n:
+    if n is less than 2:
+        give back 0
+    if n is 2:
+        give back 1
+    if (n remainder 2) is 0:
+        give back 0
+    set d to 3
+    while (d times d) is at most n:
+        if (n remainder d) is 0:
+            give back 0
+        increase d by 2
+    give back 1
+
+to factorial_of with n:
+    set acc to 1
+    set i to 2
+    while i is at most n:
+        set acc to acc times i
+        increase i by 1
+    give back acc
+
+to fib_of with n:
+    if n is at most 0:
+        give back 0
+    if n is 1:
+        give back 1
+    set a to 0
+    set b to 1
+    set i to 2
+    while i is at most n:
+        set c to a plus b
+        set a to b
+        set b to c
+        increase i by 1
+    give back b
+
+to decimal sin_of with decimal x:
+    # Reduce x to [-pi, pi] and evaluate 7-term Taylor series
+    set pi to 3.14159265
+    set twopi to 6.28318531
+    set v to x
+    while v is more than pi:
+        set v to v minus twopi
+    while v is less than (0.0 minus pi):
+        set v to v plus twopi
+    set term to v
+    set total to v
+    set x2 to v times v
+    set k to 1
+    while k is at most 7:
+        set denom to (2.0 times k) times ((2.0 times k) plus 1.0)
+        set term to ((0.0 minus term) times x2) divided by denom
+        set total to total plus term
+        increase k by 1
+    give back total
+
+to decimal cos_of with decimal x:
+    set pi to 3.14159265
+    set twopi to 6.28318531
+    set v to x
+    while v is more than pi:
+        set v to v minus twopi
+    while v is less than (0.0 minus pi):
+        set v to v plus twopi
+    set term to 1.0
+    set total to 1.0
+    set x2 to v times v
+    set k to 1
+    while k is at most 7:
+        set denom to ((2.0 times k) minus 1.0) times (2.0 times k)
+        set term to ((0.0 minus term) times x2) divided by denom
+        set total to total plus term
+        increase k by 1
+    give back total

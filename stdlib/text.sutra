@@ -1,4 +1,6 @@
-# Sutra Standard Library — Text helpers (written in Sutra)
+# Sutra Standard Library — Text Helpers (written in Sutra)
+
+shared text txt_out size 512
 
 to count_byte with text s, target_b:
     set total to 0
@@ -8,3 +10,88 @@ to count_byte with text s, target_b:
             increase total by 1
         increase i by 1
     give back total
+
+to contains_text with text hay, text needle:
+    set hlen to size of hay
+    set nlen to size of needle
+    if nlen is 0:
+        give back 1
+    if nlen is more than hlen:
+        give back 0
+    set i to 0
+    set lim to hlen minus nlen
+    while i is at most lim:
+        set j to 0
+        set matched to 1
+        while j is less than nlen and matched is 1:
+            if (byte (i plus j) of hay) is not (byte j of needle):
+                set matched to 0
+            increase j by 1
+        if matched is 1:
+            give back 1
+        increase i by 1
+    give back 0
+
+to uppercase_into with text s:
+    clear txt_out
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        set ch to byte i of s
+        if ch is at least 97 and ch is at most 122:
+            set ch to ch minus 32
+        add letter ch to txt_out
+        increase i by 1
+
+to lowercase_into with text s:
+    clear txt_out
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        set ch to byte i of s
+        if ch is at least 65 and ch is at most 90:
+            set ch to ch plus 32
+        add letter ch to txt_out
+        increase i by 1
+
+to trim_into with text s:
+    clear txt_out
+    set n to size of s
+    set lo to 0
+    set go_lo to 1
+    while lo is less than n and go_lo is 1:
+        set c to byte lo of s
+        if c is 32 or c is 9 or c is 10 or c is 13:
+            increase lo by 1
+        otherwise:
+            set go_lo to 0
+    set hi to n
+    set go_hi to 1
+    while hi is more than lo and go_hi is 1:
+        set c to byte (hi minus 1) of s
+        if c is 32 or c is 9 or c is 10 or c is 13:
+            decrease hi by 1
+        otherwise:
+            set go_hi to 0
+    set i to lo
+    while i is less than hi:
+        add letter (byte i of s) to txt_out
+        increase i by 1
+
+to equals_ic with text a, text b:
+    set na to size of a
+    set nb to size of b
+    if na is not nb:
+        give back 0
+    set i to 0
+    while i is less than na:
+        set ca to byte i of a
+        set cb to byte i of b
+        if ca is at least 65 and ca is at most 90:
+            set ca to ca plus 32
+        if cb is at least 65 and cb is at most 90:
+            set cb to cb plus 32
+        if ca is not cb:
+            give back 0
+        increase i by 1
+    give back 1

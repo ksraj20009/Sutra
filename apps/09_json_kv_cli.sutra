@@ -1,0 +1,39 @@
+# Showcase 09: In-Memory KV Store + Heap Log + JSON Field Extraction CLI
+use "../stdlib/text.sutra"
+use "../stdlib/json.sutra"
+
+shared map kv
+shared heap audit size 128
+shared text tmp_name size 128
+
+set payload1 to "{\"user\":\"  Asha  \",\"score\":98}"
+set payload2 to "{\"user\":\"Ravi\",\"score\":87}"
+
+set ok1 to json_get of payload1, "user"
+do trim_into of json_val
+clear tmp_name
+add txt_out to tmp_name
+do uppercase_into of tmp_name
+set entry txt_out of kv to 98
+add "SET " to audit
+add txt_out to audit
+add "=98; " to audit
+
+set ok2 to json_get of payload2, "user"
+do uppercase_into of json_val
+set entry txt_out of kv to 87
+add "SET " to audit
+add txt_out to audit
+add "=87;" to audit
+
+set asha_score to entry "ASHA" of kv
+set ravi_score to entry "RAVI" of kv
+set kv_count to size of kv
+set alen to size of audit
+shared text log_out size 128
+set bi to 0
+while bi is less than alen:
+    add letter (byte bi of audit) to log_out
+    increase bi by 1
+show "Entries={kv_count} ASHA={asha_score} RAVI={ravi_score}"
+show "Audit log ({alen} bytes): {log_out}"

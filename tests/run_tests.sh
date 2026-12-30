@@ -467,6 +467,254 @@ RT_MS="$(python3 -c 'import subprocess, time; t0=time.monotonic(); subprocess.ch
 (cd "$ROOT" && ./sutractl emit examples/08_karaka_ir.sutra "$TMP/e8.kir" >/dev/null && grep -q "DHATU=Q_GATE" "$TMP/e8.kir") && pass "example 08_karaka_ir.sutra" || fail "example 08_karaka_ir.sutra"
 
 echo ""
+echo "=== 18. Sutra v5 Features (Interpolation, Persistent .sdb, Parallel HTTP, TCP Fetch, WASM Recursion, ARM64, GPU, Quantum v5, Pure-Sutra .so Loader, Stdlib) ==="
+expect_output "string interpolation {var} + untouched JSON literal" '
+set who to "Raj"
+set score to 95
+set gpa to 9.5
+show "Hello {who}, score={score}, gpa={gpa}!"
+show "{\"ok\":true}"
+' $'Hello Raj, score=95, gpa=9.5!\n{"ok":true}'
+
+# Persistent .sdb across two separate OS processes + delete from
+cat > "$TMP/db_write.sutra" << 'EOF'
+allow db "persist.sdb"
+allow file "persist.sdb"
+shared table students with id, text name, score
+insert into students values 1, "Asha", 92
+insert into students values 2, "Ravi", 74
+insert into students values 3, "Meena", 85
+delete from students where id is 2
+save table students to file "persist.sdb"
+EOF
+cat > "$TMP/db_read.sutra" << 'EOF'
+allow db "persist.sdb"
+allow file "persist.sdb"
+shared table students with id, text name, score
+load table students from file "persist.sdb"
+select from students
+EOF
+(cd "$TMP" && "$SUTRA" < db_write.sutra > dbw && chmod +x dbw && ./dbw && "$SUTRA" < db_read.sutra > dbr && chmod +x dbr && [ "$(./dbr)" = $'1 Asha 92\n3 Meena 85' ]) && pass "v5 persistent .sdb across 2 processes + delete from" || fail "v5 persistent .sdb across 2 processes + delete from"
+
+# Deny db blocks save/load table
+expect_compile_fail "deny db blocks save table" $'allow db "p.sdb"\ndeny db "p.sdb"\nshared table t with id\nsave table t to file "p.sdb"' "BLOCKED:"
+
+# Concurrent HTTP serve parallel (12 concurrent requests) + 404 + native TCP fetch
+cat > "$TMP/par_srv.sutra" << 'EOF'
+allow port 8082
+shared text req size 2000
+serve parallel on port 8082 into req:
+    if req starts with "GET /api":
+        reply json "{\"v\":5}"
+    otherwise if req starts with "GET /ok":
+        reply "ok-parallel"
+    otherwise:
+        reply missing "not found"
+EOF
+cat > "$TMP/tcp_cli.sutra" << 'EOF'
+allow net
+shared text out size 2000
+fetch "127.0.0.1" port 8082 path "/api" into out
+show out
+EOF
+"$SUTRA" < "$TMP/par_srv.sutra" > "$TMP/par_srv" && chmod +x "$TMP/par_srv"
+"$SUTRA" < "$TMP/tcp_cli.sutra" > "$TMP/tcp_cli" && chmod +x "$TMP/tcp_cli"
+"$TMP/par_srv" &
+PPID_SRV=$!
+sleep 0.3
+PAR_RES="$(python3 -c '
+import concurrent.futures, urllib.request, urllib.error
+def hit(i):
+    return urllib.request.urlopen("http://127.0.0.1:8082/api", timeout=3).read().decode()
+with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
+    vals = list(ex.map(hit, range(12)))
+code404 = 0
+try:
+    urllib.request.urlopen("http://127.0.0.1:8082/missing", timeout=2)
+except urllib.error.HTTPError as e:
+    code404 = e.code
+print(len([v for v in vals if "\"v\":5" in v]), code404)
+' 2>&1 || true)"
+FETCH_RES="$("$TMP/tcp_cli" 2>&1 || true)"
+kill "$PPID_SRV" 2>/dev/null || true
+wait "$PPID_SRV" 2>/dev/null || true
+[ "$PAR_RES" = "12 404" ] && pass "v5 serve parallel (12 concurrent + 404)" || { echo "  got: $PAR_RES"; fail "v5 serve parallel (12 concurrent + 404)"; }
+[[ "$FETCH_RES" == *"200 OK"* && "$FETCH_RES" == *'{"v":5}'* ]] && pass "v5 native TCP/HTTP fetch client" || { echo "  got: $FETCH_RES"; fail "v5 native TCP/HTTP fetch client"; }
+expect_compile_fail "fetch blocked without allow net" $'shared text r size 100\nfetch "127.0.0.1" port 80 path "/" into r' "BLOCKED:"
+
+# Quantum v5: cz, swap, s, t, Grover 2-qubit search, qmeas Bell collapse, OpenQASM v5
+expect_output "v5 quantum cz/swap/s/t + Grover 2-qubit search" '
+allow quantum
+quantum 2 qubits:
+    x 0
+    swap 0, 1
+say qprob of 2
+quantum 1 qubits:
+    h 0
+    s 0
+    s 0
+    h 0
+say qprob of 1
+quantum 1 qubits:
+    h 0
+    t 0
+    t 0
+    t 0
+    t 0
+    h 0
+say qprob of 1
+quantum 2 qubits:
+    h 0
+    h 1
+    cz 0, 1
+    h 0
+    h 1
+    x 0
+    x 1
+    cz 0, 1
+    x 0
+    x 1
+    h 0
+    h 1
+say qprob of 3
+set gm0 to qmeas of 0
+set gm1 to qmeas of 1
+say gm0
+say gm1
+' $'1\n1\n1\n1\n1\n1'
+
+expect_output "v5 quantum Bell collapse preserves entanglement across shots" '
+allow quantum
+quantum 2 qubits:
+    h 0
+    cnot 0, 1
+set a0 to qmeas of 0
+set a1 to qmeas of 1
+if a0 is a1:
+    say "ok1"
+quantum 2 qubits:
+    h 0
+    cnot 0, 1
+set b0 to qmeas of 0
+set b1 to qmeas of 1
+if b0 is b1:
+    say "ok2"
+quantum 2 qubits:
+    h 0
+    cnot 0, 1
+set c0 to qmeas of 0
+set c1 to qmeas of 1
+if c0 is c1:
+    say "ok3"
+quantum 2 qubits:
+    h 0
+    cnot 0, 1
+set d0 to qmeas of 0
+set d1 to qmeas of 1
+if d0 is d1:
+    say "ok4"
+' $'ok1\nok2\nok3\nok4'
+
+# Pure-Sutra ELF64 .so dynamic loader (stdlib/so_loader.sutra)
+cat > "$TMP/dynlib.c" << 'EOF'
+static const long W[4] = {2, 3, 5, 7};
+static long add2(long x, long y) { return x + y; }
+long sutra_poly(long a, long b, long c) { return add2(a * W[0], b * W[1]) + c * W[2] + W[3]; }
+long sutra_fact(long n) { long r = 1; for (long i = 2; i <= n; i++) r *= i; return r; }
+EOF
+gcc -O2 -shared -fPIC -nostdlib "$TMP/dynlib.c" -o "$TMP/libdyn.so"
+cat > "$TMP/so_test.sutra" << EOF
+allow ffi "$TMP/libdyn.so"
+use "$ROOT/stdlib/so_loader.sutra"
+set base to so_load of "$TMP/libdyn.so"
+set fp to so_sym of "sutra_poly"
+set ff to so_sym of "sutra_fact"
+say call_addr fp with 10, 20, 3
+say call_addr ff with 6
+EOF
+(cd "$TMP" && "$SUTRA" < so_test.sutra > so_test && chmod +x so_test && [ "$(./so_test)" = $'102\n720' ]) && pass "v5 pure-Sutra ELF64 .so loader (PT_LOAD + SHT_DYNSYM + call_addr)" || fail "v5 pure-Sutra ELF64 .so loader"
+expect_compile_fail "map_exec blocked without allow ffi" $'shared bytes b size 16\nsay map_exec of b' "BLOCKED:"
+
+# Expanded stdlib tests (math, text, json)
+cat > "$TMP/std_test.sutra" << EOF
+use "$ROOT/stdlib/math.sutra"
+use "$ROOT/stdlib/text.sutra"
+use "$ROOT/stdlib/json.sutra"
+say gcd_of of 48, 18
+say lcm_of of 12, 18
+say is_prime of 97
+say is_prime of 99
+say factorial_of of 6
+say clamp_val of 150, 0, 100
+say sign_of of -42
+say fib_of of 10
+say sin_of of 1.570796
+say cos_of of 0.0
+say contains_text of "hello sutra world", "sutra"
+do uppercase_into of "Sutra v5!"
+say txt_out
+do lowercase_into of "SUTRA V5!"
+say txt_out
+do trim_into of "   namaste   "
+say txt_out
+say equals_ic of "Sutra", "sUtRa"
+set jf to json_get of "{\"lang\":\"Sutra\",\"v\":5}", "lang"
+say json_val
+set jf to json_get of "{\"lang\":\"Sutra\",\"v\":5}", "v"
+say json_val
+EOF
+(cd "$TMP" && "$SUTRA" < std_test.sutra > std_test && chmod +x std_test && [ "$(./std_test)" = $'6\n36\n1\n0\n720\n100\n-1\n55\n1\n1\n1\nSUTRA V5!\nsutra v5!\nnamaste\n1\nSutra\n5' ]) && pass "v5 stdlib math, text, and json helpers" || fail "v5 stdlib math, text, and json helpers"
+
+# ARM64 ELF64 header + opcode verification
+"$SUTRA" < "$ROOT/apps/12_arm64_hello.sutra" > "$TMP/a12.arm64"
+python3 -c '
+import struct
+b = open("'"$TMP/a12.arm64"'", "rb").read()
+assert b[:4] == b"\x7fELF" and b[4] == 2 and b[5] == 1
+e_machine, = struct.unpack_from("<H", b, 18)
+e_entry, = struct.unpack_from("<Q", b, 24)
+assert e_machine == 183 and e_entry == 0x400078
+mov_x0_1, adr_x1, mov_x2, mov_x8_64, svc0 = struct.unpack_from("<5I", b, 0x78)
+assert mov_x0_1 == 0xd2800020 and mov_x8_64 == 0xd2800808 and svc0 == 0xd4000001
+assert (adr_x1 & 0x9f00001f) == 0x10000001
+off = (((adr_x1 >> 5) & 0x7ffff) << 2) | ((adr_x1 >> 29) & 3)
+assert b[0x7c + off : 0x7c + off + 12] == b"Namaste from"
+' && pass "v5 target arm64 ELF64 header & AArch64 opcodes" || fail "v5 target arm64"
+
+echo ""
+echo "=== 19. All 12 Showcase Apps Verification ==="
+(cd "$TMP" && "$SUTRA" < "$ROOT/apps/01_todo_db.sutra" > a01 && chmod +x a01 && ./a01 | grep -q "3 Ship 12 showcase apps 0") && pass "app 01_todo_db.sutra" || fail "app 01_todo_db.sutra"
+("$SUTRA" < "$ROOT/apps/01_todo_sql.sutra" > "$TMP/a01.sql" && [ "$(sqlite3 :memory: < "$TMP/a01.sql")" = "3|Ship 12 showcase apps|0" ]) && pass "app 01_todo_sql.sutra (sqlite3)" || fail "app 01_todo_sql.sutra"
+XOR_OUT="$(cd "$TMP" && "$SUTRA" < "$ROOT/apps/02_neural_net_xor.sutra" > a02 && chmod +x a02 && ./a02)"
+python3 -c '
+import re, sys
+txt = sys.stdin.read()
+vals = [float(x) for x in re.findall(r"= ([0-9.]+)", txt)]
+assert len(vals) == 4 and vals[0] < 0.1 and vals[1] > 0.9 and vals[2] > 0.9 and vals[3] < 0.1, vals
+' <<< "$XOR_OUT" && pass "app 02_neural_net_xor.sutra (SSE2 MLP converges)" || { echo "$XOR_OUT"; fail "app 02_neural_net_xor.sutra"; }
+(cd "$TMP" && "$SUTRA" < "$ROOT/apps/03_vector_rag.sutra" > a03 && chmod +x a03 && RAG="$(./a03)" && [[ "$RAG" == *"Doc 2"* && "$RAG" == *"Doc 3"* && "$RAG" == *"Doc 1"* ]]) && pass "app 03_vector_rag.sutra" || fail "app 03_vector_rag.sutra"
+"$SUTRA" < "$ROOT/apps/04_web_dashboard.sutra" > "$TMP/a04s" && chmod +x "$TMP/a04s"
+"$SUTRA" < "$ROOT/apps/04_http_client.sutra" > "$TMP/a04c" && chmod +x "$TMP/a04c"
+"$TMP/a04s" & SPID=$!; sleep 0.3
+C04="$("$TMP/a04c" 2>&1 || true)"
+kill "$SPID" 2>/dev/null || true; wait "$SPID" 2>/dev/null || true
+[[ "$C04" == *"\"engine\":\"Sutra v5\""* ]] && pass "app 04_web_dashboard + 04_http_client" || { echo "  got: $C04"; fail "app 04_web_dashboard + 04_http_client"; }
+(cd "$TMP" && "$SUTRA" < "$ROOT/apps/05_quantum_lab.sutra" > a05 && chmod +x a05 && ./a05 | grep -q "Grover P(|11>)=1") && pass "app 05_quantum_lab.sutra" || fail "app 05_quantum_lab.sutra"
+("$SUTRA" < "$ROOT/apps/05_quantum_grover_qasm.sutra" | grep -q "cz q\[0\], q\[1\];") && pass "app 05_quantum_grover_qasm.sutra" || fail "app 05_quantum_grover_qasm.sutra"
+("$SUTRA" < "$ROOT/apps/06_cpu_alu_chip.sutra" | grep -q "module sutra_alu_counter") && pass "app 06_cpu_alu_chip.sutra" || fail "app 06_cpu_alu_chip.sutra"
+PID_OUT="$(cd "$TMP" && "$SUTRA" < "$ROOT/apps/07_robotics_pid.sutra" > a07 && chmod +x a07 && ./a07)"
+[[ "$PID_OUT" == *"cycle=24 pos=99."* ]] && pass "app 07_robotics_pid.sutra (converges to 100)" || { echo "$PID_OUT" | tail -n 5; fail "app 07_robotics_pid.sutra"; }
+"$SUTRA" < "$ROOT/apps/08_wasm_fib.sutra" > "$TMP/a08.wasm"
+W08="$(node -e 'const fs=require("fs");const b=fs.readFileSync(process.argv[1]);if(!WebAssembly.validate(b))process.exit(1);const i=new WebAssembly.Instance(new WebAssembly.Module(b));console.log(i.exports.fib(20n).toString(),i.exports.fact(10n).toString(),i.exports.quad_plus_one(10n).toString());' "$TMP/a08.wasm" 2>&1 || true)"
+[ "$W08" = "6765 3628800 41" ] && pass "app 08_wasm_fib.sutra (fib/fact/quad in Node.js)" || { echo "  got: $W08"; fail "app 08_wasm_fib.sutra"; }
+KV_OUT="$(cd "$ROOT/apps" && "$SUTRA" < 09_json_kv_cli.sutra > "$TMP/a09" && chmod +x "$TMP/a09" && "$TMP/a09")"
+[[ "$KV_OUT" == *"Entries=2 ASHA=98 RAVI=87"* && "$KV_OUT" == *"SET ASHA=98; SET RAVI=87;"* ]] && pass "app 09_json_kv_cli.sutra" || { echo "  got: $KV_OUT"; fail "app 09_json_kv_cli.sutra"; }
+("$SUTRA" < "$ROOT/apps/10_habit_tracker_ui.sutra" | grep -q "sutraAdd('focus',25)") && pass "app 10_habit_tracker_ui.sutra" || fail "app 10_habit_tracker_ui.sutra"
+("$SUTRA" < "$ROOT/apps/11_gpu_kernels_cuda.sutra" | grep -q "__global__ void sutra_matmul") && pass "app 11_gpu_kernels_cuda.sutra" || fail "app 11_gpu_kernels_cuda.sutra"
+("$SUTRA" < "$ROOT/apps/11_gpu_kernels_wgsl.sutra" | grep -q "fn sutra_sigmoid") && pass "app 11_gpu_kernels_wgsl.sutra" || fail "app 11_gpu_kernels_wgsl.sutra"
+(file "$TMP/a12.arm64" | grep -q "ARM aarch64") && pass "app 12_arm64_hello.sutra" || fail "app 12_arm64_hello.sutra"
+
+echo ""
 echo "======================================"
 echo "TOTAL: $PASS passed, $FAIL failed"
 echo "======================================"
