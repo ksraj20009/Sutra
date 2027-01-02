@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export HOME="${HOME:-/tmp}"
+export HOME="${HOME:-${TMPDIR:-/tmp}}"
 
 # Portable helpers when optional host tools (sqlite3, node, file, curl) are absent
 run_sql_check() {
@@ -163,17 +163,19 @@ cmp "$SUTRA" "$TMP/sutra_s2" && cmp "$TMP/sutra_s2" "$TMP/sutra_s3" && pass "sel
 
 echo "=== 2. Original v3 Examples Regression ==="
 (cd "$TMP" && "$SUTRA" < "$ROOT/examples/v3/hello.sutra" > hello && chmod +x hello && [ "$(./hello)" = $'namaste\n6765\n81' ] && [ "$(cat note.txt)" = "written by Sutra" ]) && pass "v3 hello.sutra" || fail "v3 hello.sutra"
-(cd "$TMP" && "$SUTRA" < "$ROOT/examples/v3/greet.sutra" > greet && chmod +x greet && printf 'Asha\n20\n' | ./greet | grep -q "Hello Asha, next year you will be 21") && pass "v3 greet.sutra" || fail "v3 greet.sutra"
-(cd "$TMP" && "$SUTRA" < "$ROOT/examples/v3/ai.sutra" > ai && chmod +x ai && ./ai | tail -n 1 | grep -qx "21") && pass "v3 ai.sutra" || fail "v3 ai.sutra"
-(cd "$TMP" && "$SUTRA" < "$ROOT/examples/v3/school.sutra" > school && chmod +x school && ./school | tail -n 1 | grep -qx "83" && grep -q "Asha 92" school.html) && pass "v3 school.sutra" || fail "v3 school.sutra"
+(cd "$TMP" && "$SUTRA" < "$ROOT/examples/v3/greet.sutra" > greet && chmod +x greet && printf 'Asha\n20\n' | ./greet > greet.out && [ "$(grep -c "Hello Asha, next year you will be 21" greet.out)" -ge 1 ]) && pass "v3 greet.sutra" || fail "v3 greet.sutra"
+(cd "$TMP" && "$SUTRA" < "$ROOT/examples/v3/ai.sutra" > ai && chmod +x ai && ./ai > ai.out && [ "$(tail -n 1 ai.out)" = "21" ]) && pass "v3 ai.sutra" || fail "v3 ai.sutra"
+(cd "$TMP" && "$SUTRA" < "$ROOT/examples/v3/school.sutra" > school && chmod +x school && ./school > school.out && [ "$(tail -n 1 school.out)" = "83" ] && [ "$(grep -c "Asha 92" school.html)" -ge 1 ]) && pass "v3 school.sutra" || fail "v3 school.sutra"
 APPS_OUT="$(cd "$TMP" && "$SUTRA" < "$ROOT/examples/v3/apps.sutra" > apps && chmod +x apps && ./apps)" && [[ "$APPS_OUT" == *"Linux"* ]] && pass "v3 apps.sutra (uname/date)" || fail "v3 apps.sutra"
 
 echo "=== 3. HTTP Server (website.sutra + reply json/plain) ==="
-"$SUTRA" < "$ROOT/examples/v3/website.sutra" > "$TMP/web" && chmod +x "$TMP/web"
+WEB_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+sed "s/8080/$WEB_PORT/g" "$ROOT/examples/v3/website.sutra" > "$TMP/website.sutra"
+"$SUTRA" < "$TMP/website.sutra" > "$TMP/web" && chmod +x "$TMP/web"
 "$TMP/web" &
 WPID=$!
 sleep 0.3
-BODY="$(python3 -c 'import urllib.request; print(urllib.request.urlopen("http://127.0.0.1:8080/about", timeout=2).read().decode())' 2>&1 || true)"
+BODY="$(python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:${WEB_PORT}/about', timeout=2).read().decode())" 2>&1 || true)"
 kill "$WPID" 2>/dev/null || true
 wait "$WPID" 2>/dev/null || true
 [[ "$BODY" == *"About"* && "$BODY" == *"visit 1"* ]] && pass "v3 website.sutra HTTP serve" || { echo "  got: $BODY"; fail "v3 website.sutra HTTP serve"; }
@@ -394,19 +396,23 @@ else
 fi
 
 echo "=== 11. C-ABI FFI (System V AMD64 raw compiled C function) ==="
-cat > "$TMP/cfunc.c" << 'EOF'
+if command -v gcc >/dev/null 2>&1 && command -v objcopy >/dev/null 2>&1; then
+    cat > "$TMP/cfunc.c" << 'EOF'
 long sutra_c_calc(long a, long b, long c) {
     return (a + b) * c;
 }
 EOF
-gcc -O2 -nostdlib -fPIC -c "$TMP/cfunc.c" -o "$TMP/cfunc.o"
-objcopy -O binary -j .text "$TMP/cfunc.o" "$TMP/cfunc.bin"
-(cd "$TMP" && "$SUTRA" > ffi_test << 'EOF'
+    gcc -O2 -nostdlib -fPIC -c "$TMP/cfunc.c" -o "$TMP/cfunc.o"
+    objcopy -O binary -j .text "$TMP/cfunc.o" "$TMP/cfunc.bin"
+    (cd "$TMP" && "$SUTRA" > ffi_test << 'EOF'
 allow ffi "cfunc.bin"
 set r to ffi "cfunc.bin" with 6, 4, 7
 say r
 EOF
-chmod +x ffi_test && [ "$(./ffi_test)" = "70" ]) && pass "C-ABI FFI native SysV call" || fail "C-ABI FFI native SysV call"
+    chmod +x ffi_test && [ "$(./ffi_test)" = "70" ]) && pass "C-ABI FFI native SysV call" || fail "C-ABI FFI native SysV call"
+else
+    echo "SKIP: gcc not installed (C-ABI FFI native SysV call)"
+fi
 
 echo "=== 12. Hardware/Verilog (target verilog) ==="
 cat > "$TMP/chip_prog.sutra" << 'EOF'
@@ -544,12 +550,12 @@ wait "$JPID" 2>/dev/null || true
 RT_MS="$(python3 -c 'import subprocess, time; t0=time.monotonic(); subprocess.check_call(["'"$TMP/rt_t"'"], stdout=subprocess.DEVNULL); print(int((time.monotonic()-t0)*1000))')"
 [ "$RT_MS" -ge 35 ] && pass "realtime monotonic sleep elapsed ${RT_MS}ms >= 35ms" || fail "realtime sleep too short (${RT_MS}ms)"
 
-(cd "$ROOT" && ./sutractl run examples/01_core_v4.sutra | grep -q "Recovered cleanly") && pass "example 01_core_v4.sutra" || fail "example 01_core_v4.sutra"
-(cd "$ROOT" && ./sutractl run examples/02_oop_db_ai.sutra | grep -q "Asha 95") && pass "example 02_oop_db_ai.sutra" || fail "example 02_oop_db_ai.sutra"
+(cd "$ROOT" && ./sutractl run examples/01_core_v4.sutra > "$TMP/e1.out" && [ "$(grep -c "Recovered cleanly" "$TMP/e1.out")" -ge 1 ]) && pass "example 01_core_v4.sutra" || fail "example 01_core_v4.sutra"
+(cd "$ROOT" && ./sutractl run examples/02_oop_db_ai.sutra > "$TMP/e2.out" && [ "$(grep -c "Asha 95" "$TMP/e2.out")" -ge 1 ]) && pass "example 02_oop_db_ai.sutra" || fail "example 02_oop_db_ai.sutra"
 (cd "$ROOT" && ./sutractl emit examples/03_web_ui.sutra "$TMP/e3.html" >/dev/null && grep -q "<h1>Sutra Counter</h1>" "$TMP/e3.html") && pass "example 03_web_ui.sutra" || fail "example 03_web_ui.sutra"
 (cd "$ROOT" && ./sutractl emit examples/04_wasm_math.sutra "$TMP/e4.wasm" >/dev/null && check_wasm_module "$TMP/e4.wasm" >/dev/null) && pass "example 04_wasm_math.sutra" || fail "example 04_wasm_math.sutra"
 (cd "$ROOT" && ./sutractl emit examples/05_chip_counter.sutra "$TMP/e5.v" >/dev/null && grep -q "module counter" "$TMP/e5.v") && pass "example 05_chip_counter.sutra" || fail "example 05_chip_counter.sutra"
-(cd "$ROOT" && ./sutractl run examples/06_quantum_bell.sutra | grep -q "0.5") && pass "example 06_quantum_bell.sutra" || fail "example 06_quantum_bell.sutra"
+(cd "$ROOT" && ./sutractl run examples/06_quantum_bell.sutra > "$TMP/e6.out" && [ "$(grep -c "0.5" "$TMP/e6.out")" -ge 1 ]) && pass "example 06_quantum_bell.sutra" || fail "example 06_quantum_bell.sutra"
 (cd "$ROOT" && ./sutractl emit examples/08_karaka_ir.sutra "$TMP/e8.kir" >/dev/null && grep -q "DHATU=Q_GATE" "$TMP/e8.kir") && pass "example 08_karaka_ir.sutra" || fail "example 08_karaka_ir.sutra"
 
 echo ""
@@ -708,8 +714,9 @@ static long add2(long x, long y) { return x + y; }
 long sutra_poly(long a, long b, long c) { return add2(a * W[0], b * W[1]) + c * W[2] + W[3]; }
 long sutra_fact(long n) { long r = 1; for (long i = 2; i <= n; i++) r *= i; return r; }
 EOF
-gcc -O2 -shared -fPIC -nostdlib "$TMP/dynlib.c" -o "$TMP/libdyn.so"
-cat > "$TMP/so_test.sutra" << EOF
+if command -v gcc >/dev/null 2>&1; then
+    gcc -O2 -shared -fPIC -nostdlib "$TMP/dynlib.c" -o "$TMP/libdyn.so"
+    cat > "$TMP/so_test.sutra" << EOF
 allow ffi "$TMP/libdyn.so"
 use "$ROOT/stdlib/so_loader.sutra"
 set base to so_load of "$TMP/libdyn.so"
@@ -718,7 +725,10 @@ set ff to so_sym of "sutra_fact"
 say call_addr fp with 10, 20, 3
 say call_addr ff with 6
 EOF
-(cd "$TMP" && "$SUTRA" < so_test.sutra > so_test && chmod +x so_test && [ "$(./so_test)" = $'102\n720' ]) && pass "v5 pure-Sutra ELF64 .so loader (PT_LOAD + SHT_DYNSYM + call_addr)" || fail "v5 pure-Sutra ELF64 .so loader"
+    (cd "$TMP" && "$SUTRA" < so_test.sutra > so_test && chmod +x so_test && [ "$(./so_test)" = $'102\n720' ]) && pass "v5 pure-Sutra ELF64 .so loader (PT_LOAD + SHT_DYNSYM + call_addr)" || fail "v5 pure-Sutra ELF64 .so loader"
+else
+    echo "SKIP: gcc not installed (v5 pure-Sutra ELF64 .so loader)"
+fi
 expect_compile_fail "map_exec blocked without allow ffi" $'shared bytes b size 16\nsay map_exec of b' "BLOCKED:"
 
 # Expanded stdlib tests (math, text, json)
@@ -770,7 +780,7 @@ assert b[0x80 + off : 0x80 + off + 12] == b"Namaste from"
 
 echo ""
 echo "=== 19. All 12 Showcase Apps Verification ==="
-(cd "$TMP" && "$SUTRA" < "$ROOT/apps/01_todo_db.sutra" > a01 && chmod +x a01 && ./a01 | grep -q "3 Ship 12 showcase apps 0") && pass "app 01_todo_db.sutra" || fail "app 01_todo_db.sutra"
+(cd "$TMP" && "$SUTRA" < "$ROOT/apps/01_todo_db.sutra" > a01 && chmod +x a01 && ./a01 > a01.out && [ "$(grep -c "3 Ship 12 showcase apps 0" a01.out)" -ge 1 ]) && pass "app 01_todo_db.sutra" || fail "app 01_todo_db.sutra"
 ("$SUTRA" < "$ROOT/apps/01_todo_sql.sutra" > "$TMP/a01.sql" && [ "$(run_sql_check "$TMP/a01.sql")" = "3|Ship 12 showcase apps|0" ]) && pass "app 01_todo_sql.sutra (sqlite3)" || fail "app 01_todo_sql.sutra"
 XOR_OUT="$(cd "$TMP" && "$SUTRA" < "$ROOT/apps/02_neural_net_xor.sutra" > a02 && chmod +x a02 && ./a02)"
 python3 -c '
@@ -786,9 +796,9 @@ assert len(vals) == 4 and vals[0] < 0.1 and vals[1] > 0.9 and vals[2] > 0.9 and 
 C04="$("$TMP/a04c" 2>&1 || true)"
 kill "$SPID" 2>/dev/null || true; wait "$SPID" 2>/dev/null || true
 [[ "$C04" == *"\"engine\":\"Sutra v5\""* ]] && pass "app 04_web_dashboard + 04_http_client" || { echo "  got: $C04"; fail "app 04_web_dashboard + 04_http_client"; }
-(cd "$TMP" && "$SUTRA" < "$ROOT/apps/05_quantum_lab.sutra" > a05 && chmod +x a05 && ./a05 | grep -q "Grover P(|11>)=1") && pass "app 05_quantum_lab.sutra" || fail "app 05_quantum_lab.sutra"
-("$SUTRA" < "$ROOT/apps/05_quantum_grover_qasm.sutra" | grep -q "cz q\[0\], q\[1\];") && pass "app 05_quantum_grover_qasm.sutra" || fail "app 05_quantum_grover_qasm.sutra"
-("$SUTRA" < "$ROOT/apps/06_cpu_alu_chip.sutra" | grep -q "module sutra_alu_counter") && pass "app 06_cpu_alu_chip.sutra" || fail "app 06_cpu_alu_chip.sutra"
+(cd "$TMP" && "$SUTRA" < "$ROOT/apps/05_quantum_lab.sutra" > a05 && chmod +x a05 && ./a05 > a05.out && [ "$(grep -c "Grover P(|11>)=1" a05.out)" -ge 1 ]) && pass "app 05_quantum_lab.sutra" || fail "app 05_quantum_lab.sutra"
+("$SUTRA" < "$ROOT/apps/05_quantum_grover_qasm.sutra" > "$TMP/a05q.qasm" && [ "$(grep -c "cz q\[0\], q\[1\];" "$TMP/a05q.qasm")" -ge 1 ]) && pass "app 05_quantum_grover_qasm.sutra" || fail "app 05_quantum_grover_qasm.sutra"
+("$SUTRA" < "$ROOT/apps/06_cpu_alu_chip.sutra" > "$TMP/a06.v" && [ "$(grep -c "module sutra_alu_counter" "$TMP/a06.v")" -ge 1 ]) && pass "app 06_cpu_alu_chip.sutra" || fail "app 06_cpu_alu_chip.sutra"
 PID_OUT="$(cd "$TMP" && "$SUTRA" < "$ROOT/apps/07_robotics_pid.sutra" > a07 && chmod +x a07 && ./a07)"
 [[ "$PID_OUT" == *"cycle=24 pos=99."* ]] && pass "app 07_robotics_pid.sutra (converges to 100)" || { echo "$PID_OUT" | tail -n 5; fail "app 07_robotics_pid.sutra"; }
 "$SUTRA" < "$ROOT/apps/08_wasm_fib.sutra" > "$TMP/a08.wasm"
@@ -800,15 +810,15 @@ else
 fi
 KV_OUT="$(cd "$ROOT/apps" && "$SUTRA" < 09_json_kv_cli.sutra > "$TMP/a09" && chmod +x "$TMP/a09" && "$TMP/a09")"
 [[ "$KV_OUT" == *"Entries=2 ASHA=98 RAVI=87"* && "$KV_OUT" == *"SET ASHA=98; SET RAVI=87;"* ]] && pass "app 09_json_kv_cli.sutra" || { echo "  got: $KV_OUT"; fail "app 09_json_kv_cli.sutra"; }
-("$SUTRA" < "$ROOT/apps/10_habit_tracker_ui.sutra" | grep -q "sutraAdd('focus',25)") && pass "app 10_habit_tracker_ui.sutra" || fail "app 10_habit_tracker_ui.sutra"
-("$SUTRA" < "$ROOT/apps/11_gpu_kernels_cuda.sutra" | grep -q "__global__ void sutra_matmul") && pass "app 11_gpu_kernels_cuda.sutra" || fail "app 11_gpu_kernels_cuda.sutra"
-("$SUTRA" < "$ROOT/apps/11_gpu_kernels_wgsl.sutra" | grep -q "fn sutra_sigmoid") && pass "app 11_gpu_kernels_wgsl.sutra" || fail "app 11_gpu_kernels_wgsl.sutra"
+("$SUTRA" < "$ROOT/apps/10_habit_tracker_ui.sutra" > "$TMP/a10.html" && [ "$(grep -c "sutraAdd('focus',25)" "$TMP/a10.html")" -ge 1 ]) && pass "app 10_habit_tracker_ui.sutra" || fail "app 10_habit_tracker_ui.sutra"
+("$SUTRA" < "$ROOT/apps/11_gpu_kernels_cuda.sutra" > "$TMP/a11.cu" && [ "$(grep -c "__global__ void sutra_matmul" "$TMP/a11.cu")" -ge 1 ]) && pass "app 11_gpu_kernels_cuda.sutra" || fail "app 11_gpu_kernels_cuda.sutra"
+("$SUTRA" < "$ROOT/apps/11_gpu_kernels_wgsl.sutra" > "$TMP/a11.wgsl" && [ "$(grep -c "fn sutra_sigmoid" "$TMP/a11.wgsl")" -ge 1 ]) && pass "app 11_gpu_kernels_wgsl.sutra" || fail "app 11_gpu_kernels_wgsl.sutra"
 check_elf_arm64 "$TMP/a12.arm64" && pass "app 12_arm64_hello.sutra (ELF64 EM_AARCH64=183)" || fail "app 12_arm64_hello.sutra"
 
 echo ""
 echo "=== 20. Sutra v6 Core, Diagnostics, Defs, Aliases, OS Syscalls & CLI ==="
 VER_OUT="$("$SUTRA" --version 2>&1 || true)"
-[ "$VER_OUT" = "Sutra v7.2.0" ] && pass "v7.2 --version prints Sutra v7.2.0" || { echo "  got: [$VER_OUT]"; fail "v7.2 --version prints Sutra v7.2.0"; }
+[ "$VER_OUT" = "Sutra v8.0.0" ] && pass "v8.0 --version prints Sutra v8.0.0" || { echo "  got: [$VER_OUT]"; fail "v8.0 --version prints Sutra v8.0.0"; }
 HELP_RC=0
 HELP_OUT="$("$SUTRA" --help 2>&1)" || HELP_RC=$?
 [ "$HELP_RC" -eq 0 ] && [[ "$HELP_OUT" == *"Usage:"* && "$HELP_OUT" == *"--check-json"* ]] && pass "v6 --help prints usage and flags" || { echo "  rc=$HELP_RC out=$HELP_OUT"; fail "v6 --help prints usage and flags"; }
@@ -935,9 +945,9 @@ EOF
 
 # Utsarga-Apavada capability denials for v6 OS/env/folder & '..' path escape
 expect_compile_fail "v6 deny env overrides allow os and allow env" $'allow os\nallow env\ndeny env\nshared text e size 64\nenv "HOME" into e' "BLOCKED:"
-expect_compile_fail "v6 deny folder overrides allow folder" $'allow folder "/tmp/sutra_deny_d"\ndeny folder "/tmp/sutra_deny_d"\nmake folder "/tmp/sutra_deny_d"' "BLOCKED:"
-expect_compile_fail "v6 deny os overrides allow os" $'allow os\ndeny os\nshared text d size 64\nadd "/tmp/x" to d\nmake folder d' "BLOCKED:"
-expect_compile_fail "v6 .. path escape blocked under allow folder" $'allow folder "/tmp/sutra_safe_d"\nwrite "x" to file "/tmp/sutra_safe_d/../evil.txt"' "BLOCKED:"
+expect_compile_fail "v6 deny folder overrides allow folder" $'allow folder "${TMPDIR:-/tmp}/sutra_deny_d"\ndeny folder "${TMPDIR:-/tmp}/sutra_deny_d"\nmake folder "${TMPDIR:-/tmp}/sutra_deny_d"' "BLOCKED:"
+expect_compile_fail "v6 deny os overrides allow os" $'allow os\ndeny os\nshared text d size 64\nadd "${TMPDIR:-/tmp}/x" to d\nmake folder d' "BLOCKED:"
+expect_compile_fail "v6 .. path escape blocked under allow folder" $'allow folder "${TMPDIR:-/tmp}/sutra_safe_d"\nwrite "x" to file "${TMPDIR:-/tmp}/sutra_safe_d/../evil.txt"' "BLOCKED:"
 
 # stdlib/os.sutra harness
 cat > "$TMP/v6_stdlib_os.sutra" << EOF
@@ -1373,7 +1383,7 @@ PY
 
 # ./sutra --libs from /tmp (no stdlib/) fails cleanly with exit 1 and stderr
 LIBS_MISS_RC=0
-LIBS_MISS_ERR="$(cd /tmp && "$SUTRA" --libs 2>&1 >/dev/null)" || LIBS_MISS_RC=$?
+LIBS_MISS_ERR="$(cd "${TMPDIR:-/tmp}" && "$SUTRA" --libs 2>&1 >/dev/null)" || LIBS_MISS_RC=$?
 [ "$LIBS_MISS_RC" -eq 1 ] && [ -n "$LIBS_MISS_ERR" ] && pass "v7 ./sutra --libs exits 1 with stderr outside repo" || { echo "  rc=$LIBS_MISS_RC err=[$LIBS_MISS_ERR]"; fail "v7 ./sutra --libs exits 1 with stderr outside repo"; }
 
 # ./sutractl libs returns 16 libs
@@ -1392,7 +1402,7 @@ python3 - "$ROOT" << 'PY' && pass "v7 stdlib/catalog.json valid with 16 entries 
 import json, os, sys
 root = sys.argv[1]
 cat = json.load(open(os.path.join(root, "stdlib", "catalog.json"), "r", encoding="utf-8"))
-assert cat.get("ok") is True and cat.get("version") == "7.2.0", cat
+assert cat.get("ok") is True and cat.get("version") == "8.0.0", cat
 libs = cat.get("libraries", [])
 assert len(libs) == 16, len(libs)
 disk = {f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra")}
@@ -1715,7 +1725,7 @@ assert m["display"] == "standalone" and m["start_url"] == "./studio.html", m
 purposes = {ic.get("sizes"): ic.get("purpose") for ic in m["icons"]}
 assert purposes.get("192x192") == "any" and purposes.get("512x512") == "maskable", purposes
 sw = open(os.path.join(root, "site", "sw.js"), "r", encoding="utf-8").read()
-assert "sutra-v7.2.0" in sw and "./studio.html" in sw
+assert "sutra-v8.0.0" in sw and "./studio.html" in sw and "./playground.html" in sw and "./sutra.wasm" in sw
 st = open(os.path.join(root, "site", "studio.html"), "r", encoding="utf-8").read()
 assert 'href="manifest.json"' in st and "serviceWorker.register" in st
 PY
@@ -1763,6 +1773,144 @@ for dp, dns, fns in os.walk(root):
             hits.append(os.path.relpath(fp, root))
 assert not hits, hits
 PY
+
+echo ""
+echo "=== 25. Sutra v8.0.0 (Text/List Core, Verilog MAC+TB, ARM64 CF, WASM Playground, AI Sandbox) ==="
+
+# 1. Text concatenation, shared list of text, for each, and expression interpolation
+cat > "$TMP/v8_core.sutra" << 'EOF'
+allow screen
+shared list of text msgs size 2
+set first to "Sutra"
+set last to "v8"
+set item 0 of msgs to (first plus " " plus last)
+set item 1 of msgs to ("Zero" plus " deps")
+set a to 17
+set b to 25
+for each m in msgs:
+    say m
+say "Sum={a plus b} Diff={b minus a} Prod={a times 3}"
+say "Join={first plus last}"
+EOF
+V8_CORE_OUT="$("$SUTRA" < "$TMP/v8_core.sutra" > "$TMP/v8_core" && chmod +x "$TMP/v8_core" && "$TMP/v8_core")"
+[ "$V8_CORE_OUT" = $'Sutra v8\nZero deps\nSum=42 Diff=8 Prod=51\nJoin=Sutrav8' ] && pass "v8.0 text plus concat, shared list of text, expression interpolation" || { echo "  got: [$V8_CORE_OUT]"; fail "v8.0 text plus concat, shared list of text, expression interpolation"; }
+
+# 2. for / for each loop variable collision with shared variable
+expect_compile_fail "v8.0 for rejects loop var colliding with shared var" $'allow screen\nshared total\nfor total from 1 to 3:\n    say total' "collides with shared variable"
+
+# 3. P0 fix: sutractl check (human & JSON) passes with exit 0 and ok:true on W001 warnings
+cat > "$TMP/v8_warn.sutra" << 'EOF'
+allow screen
+set unused_v8 to 9
+say "ok"
+EOF
+SUTRA_WARN_JSON="$("$ROOT/sutractl" check --json "$TMP/v8_warn.sutra" 2>/dev/null)" && SUTRA_WARN_JSON_RC=0 || SUTRA_WARN_JSON_RC=$?
+SUTRA_WARN_HUMAN="$("$ROOT/sutractl" check "$TMP/v8_warn.sutra" 2>&1)" && SUTRA_WARN_HUMAN_RC=0 || SUTRA_WARN_HUMAN_RC=$?
+python3 - "$SUTRA_WARN_JSON" "$SUTRA_WARN_JSON_RC" "$SUTRA_WARN_HUMAN" "$SUTRA_WARN_HUMAN_RC" << 'PY' && pass "v8.0 sutractl check keeps W001 warning ok:true and exit 0" || fail "v8.0 sutractl check keeps W001 warning ok:true and exit 0"
+import json, sys
+j_txt, j_rc, h_txt, h_rc = sys.argv[1], int(sys.argv[2]), sys.argv[3], int(sys.argv[4])
+d = json.loads(j_txt)
+assert j_rc == 0 and d.get("ok") is True, (j_rc, d)
+assert any(e.get("severity") == "warning" and e.get("code") == "W001" for e in d.get("errors", [])), d
+assert h_rc == 0 and "W001" in h_txt, (h_rc, h_txt)
+PY
+
+# 4. Verilog MAC array RTL + auto-generated testbench
+"$SUTRA" < "$ROOT/apps/14_chip_mac_array.sutra" > "$TMP/mac_array.v"
+sed 's/^target verilog$/target verilog_tb/' "$ROOT/apps/14_chip_mac_array.sutra" | "$SUTRA" > "$TMP/mac_array_tb.v"
+python3 - "$TMP/mac_array.v" "$TMP/mac_array_tb.v" << 'PY' && pass "v8.0 Verilog MAC array multi-bit/bitwise/FSM + auto _tb.v" || fail "v8.0 Verilog MAC array multi-bit/bitwise/FSM + auto _tb.v"
+import sys
+rtl = open(sys.argv[1], "r", encoding="utf-8").read()
+tb = open(sys.argv[2], "r", encoding="utf-8").read()
+for tok in ("module mac_array_4lane(", "input wire [7:0] a0;", "output reg [31:0] acc;", "localparam [1:0] IDLE", "^", "&", "|", "<<", ">>", "fsm_state <= COMPUTE;"):
+    assert tok in rtl, tok
+for tok in ("`timescale", "module mac_array_4lane_tb;", "mac_array_4lane dut", "$display", "$finish"):
+    assert tok in tb, tok
+PY
+
+# 5. Expanded ARM64 control flow & actions opcode/branch check
+cat > "$TMP/cf_arm64.sutra" << 'EOF'
+target arm64
+allow screen
+to mul_add with x, y, z:
+    set p to x times y
+    set r to p plus z
+    give back r
+set total to 0
+for i from 1 to 5:
+    when i is 3:
+        set total to total plus 10
+    otherwise:
+        set total to total plus i
+set k to 0
+while k is less than 3:
+    set k to k plus 1
+set ans to mul_add of total, k, 1
+say ans
+EOF
+"$SUTRA" < "$TMP/cf_arm64.sutra" > "$TMP/cf.arm64"
+python3 - "$TMP/cf.arm64" << 'PY' && pass "v8.0 ARM64 emits mul/cmp/b.cond/b/bl/stp/ldp/ret with valid branch targets" || fail "v8.0 ARM64 emits mul/cmp/b.cond/b/bl/stp/ldp/ret with valid branch targets"
+import struct, sys
+b = open(sys.argv[1], "rb").read()
+assert b[:4] == b"\x7fELF" and struct.unpack_from("<H", b, 18)[0] == 183
+words = [struct.unpack_from("<I", b, off)[0] for off in range(0x78, len(b) - 3, 4)]
+n = len(words)
+assert any((w & 0xffe0fc00) == 0x9b007c00 for w in words), "missing mul"
+assert any((w & 0xffe0001f) == 0xeb00001f for w in words), "missing cmp"
+assert any((w & 0xff000010) == 0x54000000 for w in words), "missing b.cond"
+assert any((w & 0xfc000000) == 0x14000000 for w in words), "missing b"
+assert any((w & 0xfc000000) == 0x94000000 for w in words), "missing bl"
+assert 0xa9bf7bfd in words, "missing stp x29, x30, [sp, #-16]!"
+assert 0xa8c17bfd in words, "missing ldp x29, x30, [sp], #16"
+assert 0xd65f03c0 in words, "missing ret"
+for i, w in enumerate(words):
+    if (w & 0x7c000000) == 0x14000000:
+        imm = w & 0x03ffffff
+        if imm & 0x02000000: imm -= 0x04000000
+        assert 0 <= i + imm < n, (i, imm, n)
+    elif (w & 0xff000010) == 0x54000000:
+        imm = (w >> 5) & 0x7ffff
+        if imm & 0x40000: imm -= 0x80000
+        assert 0 <= i + imm < n, (i, imm, n)
+PY
+
+# 6. Universal self-hosted site/sutra.wasm matches fresh compile & exports work
+"$SUTRA" < "$ROOT/src/sutra_vm_wasm.sutra" > "$TMP/sutra_check.wasm"
+cmp "$ROOT/site/sutra.wasm" "$TMP/sutra_check.wasm" && pass "v8.0 site/sutra.wasm matches fresh compile of src/sutra_vm_wasm.sutra" || fail "v8.0 site/sutra.wasm matches fresh compile of src/sutra_vm_wasm.sutra"
+if command -v node >/dev/null 2>&1; then
+    node -e '
+      const fs = require("fs");
+      const b = fs.readFileSync(process.argv[1]);
+      if (!WebAssembly.validate(b)) process.exit(1);
+      const e = new WebAssembly.Instance(new WebAssembly.Module(b)).exports;
+      if (Object.keys(e).length !== 31) process.exit(1);
+      if (e.sutra_mac4(2n,3n,4n,5n,6n,7n,8n,9n) !== 110n) process.exit(1);
+      if (e.sutra_fib(20n) !== 6765n) process.exit(1);
+      if (e.sutra_fact(10n) !== 3628800n) process.exit(1);
+      if (e.sutra_cap_check(1n, 0n, 1n) !== 1n) process.exit(1);
+      if (e.sutra_cap_check(1n, 1n, 1n) !== 0n) process.exit(1);
+    ' "$ROOT/site/sutra.wasm" && pass "v8.0 site/sutra.wasm 31 exports verified in Node.js" || fail "v8.0 site/sutra.wasm 31 exports verified in Node.js"
+else
+    python3 - "$ROOT/site/sutra.wasm" << 'PY' && pass "v8.0 site/sutra.wasm header valid (Python fallback, node absent)" || fail "v8.0 site/sutra.wasm header valid"
+import sys
+b = open(sys.argv[1], "rb").read()
+assert b[:8] == b"\x00asm\x01\x00\x00\x00" and len(b) > 500
+PY
+fi
+
+# 7. Browser Playground JS syntax & zero external CDN URLs
+check_js_syntax "$ROOT/site/playground.html" "$TMP/site_playground.js" "v8.0 site/playground.html JS syntax validated"
+python3 - "$ROOT/site/playground.html" << 'PY' && pass "v8.0 site/playground.html has zero external CDN URLs" || fail "v8.0 site/playground.html has zero external CDN URLs"
+import re, sys
+txt = open(sys.argv[1], "r", encoding="utf-8").read()
+for pat in (r"<script[^>]+src=[\"']([^\"']+)", r"<link[^>]+href=[\"']([^\"']+)", r"<img[^>]+src=[\"']([^\"']+)"):
+    for m in re.findall(pat, txt, re.I):
+        assert not m.strip().strip("'\"").startswith(("http://", "https://", "//")), m
+PY
+
+# 8. AI Agent Sandbox showcase app
+V8_SB_OUT="$("$SUTRA" < "$ROOT/apps/15_ai_agent_sandbox.sutra" > "$TMP/app15" && chmod +x "$TMP/app15" && "$TMP/app15")"
+[[ "$V8_SB_OUT" == *"Agent MAC4 score=110 total=120"* && "$V8_SB_OUT" == *"Checks: screen=1 file=0 override=0"* ]] && pass "v8.0 apps/15_ai_agent_sandbox.sutra native execution" || { echo "  got: [$V8_SB_OUT]"; fail "v8.0 apps/15_ai_agent_sandbox.sutra native execution"; }
 
 echo ""
 echo "======================================"

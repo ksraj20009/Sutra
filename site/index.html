@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111111">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Sutra v7.2.0 — Plain-English Self-Hosted Language</title>
+  <title>Sutra v8.0.0 — Plain-English Self-Hosted Language</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="sutra_logo.svg">
   <link rel="icon" type="image/png" href="sutra_icon_192.png">
@@ -337,15 +337,16 @@
       <div class="brand">
         <img class="logo-img" id="siteLogo" src="sutra_logo.png" alt="Sutra logo">
         <div>
-          <h1>Sutra v7.2.0</h1>
-          <div class="tag">Zero-dependency, self-hosted plain-English compiler &amp; offline Studio</div>
+          <h1>Sutra v8.0.0</h1>
+          <div class="tag">Zero-dependency, self-hosted plain-English compiler, AI sandbox &amp; offline Studio</div>
         </div>
       </div>
       <nav aria-label="Primary">
         <a href="#platforms">Downloads</a>
+        <a href="#sandbox">AI Sandbox</a>
+        <a href="playground.html">Playground</a>
         <a href="#libraries">Libraries</a>
-        <a href="#wasm">Try WASM</a>
-        <a href="studio.html">Open Studio</a>
+        <a href="studio.html">Studio</a>
         <a href="https://github.com/ksraj20009/sutra-lang">GitHub</a>
         <a href="https://github.com/ksraj20009/Sutra">Sutra Repo</a>
         <button id="themeToggle" type="button" aria-label="Toggle black or white theme">Black</button>
@@ -357,7 +358,7 @@
         Sutra compiles plain-English code through a 5-stage Pāṇinian pipeline
         (<code>padaccheda</code> → <code>anvaya</code> → <code>shodhana</code> →
         <code>anuvada</code> → <code>prayoga</code>) and one unified Kāraka-IR (K-IR).
-        The compiler is a statically linked Linux x86-64 ELF64 binary written in Sutra itself —
+        The compiler (<code>400,232 bytes</code>) is a statically linked Linux x86-64 ELF64 binary written in Sutra itself —
         zero libc, zero LLVM, and zero external assembler or linker.
       </p>
 
@@ -367,41 +368,62 @@
           <span class="rec-kicker" id="recKicker">Recommended for your device</span>
           <span class="rec-status" id="recStatus">Detecting…</span>
         </div>
-        <h2 class="rec-title" id="recTitle" style="border:0;margin:0 0 6px;padding:0;">Sutra v7.2.0</h2>
-        <p id="recDesc" style="margin:0;font-size:14px;">Choose your platform below or open the offline PWA Studio directly in your browser.</p>
+        <h2 class="rec-title" id="recTitle" style="border:0;margin:0 0 6px;padding:0;">Sutra v8.0.0</h2>
+        <p id="recDesc" style="margin:0;font-size:14px;">Run Sutra instantly in your browser via <code>sutra.wasm</code> (1.3 KB, zero install) or choose your platform below.</p>
         <pre class="plat-cmd" id="recCmd" style="margin-top:10px;" hidden></pre>
         <div class="rec-actions" id="recActions">
-          <a class="btn-link btn-primary" href="studio.html">Open Offline Studio (PWA)</a>
+          <a class="btn-link btn-primary" href="playground.html">Try Live Playground (sutra.wasm)</a>
+          <a class="btn-link" href="studio.html">Open Offline Studio (PWA)</a>
           <button type="button" id="pwaInstallBtn" hidden>Install Sutra Studio App</button>
           <a class="btn-link" id="recPrimaryLink" href="https://github.com/ksraj20009/sutra-lang/releases/latest">Release Downloads</a>
         </div>
         <div id="pwaHint" style="margin-top:8px;font-size:12px;color:var(--muted);"></div>
       </section>
 
-      <h2 id="platforms">All Platforms (v7.2.0 — Honest Support Matrix)</h2>
+      <h2 id="sandbox">AI Agent Sandbox Wedge (Host-Measured)</h2>
       <p>
-        No fake <code>.exe</code>, <code>.dmg</code>, or <code>.apk</code> binaries. Every card below reflects exactly what runs today on each device.
+        Sutra enforces compile-time <code>allow</code> / <code>deny</code> capability rules (<em>Utsarga–Apavāda</em>: <code>deny</code> always overrides <code>allow</code>) and compiles untrusted AI-generated logic into tiny static binaries with zero libc, zero VM, and zero container overhead.
+        Reproduce locally with <code>bash scripts/bench_sandbox.sh</code> (app: <code>apps/15_ai_agent_sandbox.sutra</code>).
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Metric</th><th>Sutra v8.0.0 (Static ELF64)</th><th>Python 3 (Host)</th><th>Docker Container (Ref.)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Binary / Runtime Size</strong></td><td><code>12,949 bytes</code> (~12.6 KB, 0 shared libs)</td><td>System interpreter + stdlib</td><td>Tens–hundreds MB image*</td></tr>
+            <tr><td><strong>Avg Cold-Start (20 runs)</strong></td><td><strong><code>0.46 ms</code></strong> (host-measured)</td><td><code>23.45 ms</code> (<strong>51.2× slower</strong>)</td><td>~100–500+ ms*</td></tr>
+            <tr><td><strong>Syscall Blocking</strong></td><td>Compile-time: file write, net fetch, subprocess, deny override → <strong>4/4 BLOCKED</strong></td><td>Full OS access by default</td><td>Runtime namespace/seccomp config</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">
+        *Docker values are general external reference estimates; Docker containers were not executed inside this benchmark host.
+      </p>
+
+      <h2 id="platforms">All Platforms (v8.0.0 — Honest Support Matrix)</h2>
+      <p>
+        No fake <code>.exe</code>, <code>.dmg</code>, or <code>.apk</code> binaries. Every card below reflects exactly what runs today on each device — and every modern browser runs the self-hosted <code>1,303</code>-byte <a href="playground.html"><code>sutra.wasm</code> Playground</a> with zero install.
       </p>
 
       <div class="plat-grid" id="platGrid">
         <!-- 1. Linux x86-64 -->
         <article class="plat-card" data-os="linux">
           <h3><span>Linux x86-64</span><span class="plat-badge">Native ELF64</span></h3>
-          <p>Static zero-libc compiler, <code>sutractl</code>, 16 stdlib modules, and local Sutra Studio backend (<code>127.0.0.1:7420</code>).</p>
+          <p>Static zero-libc compiler (<code>400,232 B</code>), <code>sutractl</code>, 16 stdlib modules, Verilog/TB &amp; ARM64 emitters, and local Sutra Studio backend (<code>127.0.0.1:7420</code>).</p>
           <pre class="plat-cmd"><code>curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download</code></pre>
           <div class="plat-links">
-            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.2.0-linux-x86_64.tar.gz">.tar.gz</a> ·
-            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.2.0-linux-x86_64.zip">.zip</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v8.0.0-linux-x86_64.tar.gz">.tar.gz</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v8.0.0-linux-x86_64.zip">.zip</a> ·
             <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/SHA256SUMS.txt">SHA-256</a>
           </div>
         </article>
 
         <!-- 2. Windows 10/11 -->
         <article class="plat-card" data-os="windows">
-          <h3><span>Windows 10/11</span><span class="plat-badge">WSL2 + PWA</span></h3>
-          <p>Run the native Linux binary inside WSL2 Ubuntu, or install the offline desktop PWA. Native PE32+ <code>.exe</code> is on the roadmap.</p>
+          <h3><span>Windows 10/11</span><span class="plat-badge">WSL2 + WASM/PWA</span></h3>
+          <p>Run the native Linux binary inside WSL2 Ubuntu, or code zero-install in the <code>sutra.wasm</code> Playground / offline desktop PWA. Native PE32+ <code>.exe</code> is on the roadmap.</p>
           <pre class="plat-cmd"><code>.\install\windows\sutra-windows.ps1</code></pre>
           <div class="plat-links">
+            <a href="playground.html">Playground</a> ·
             <a href="https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/windows/sutra-windows.ps1">sutra-windows.ps1</a> ·
             <a href="https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/windows/sutra-studio.bat">sutra-studio.bat</a> ·
             <a href="studio.html">Open PWA</a>
@@ -410,10 +432,11 @@
 
         <!-- 3. macOS -->
         <article class="plat-card" data-os="macos">
-          <h3><span>macOS</span><span class="plat-badge">Container + PWA</span></h3>
-          <p>Auto-detects OrbStack, Colima, or Docker (<code>--platform linux/amd64</code>). On Safari, use <strong>File → Add to Dock</strong>. Native Mach-O is on the roadmap.</p>
+          <h3><span>macOS</span><span class="plat-badge">Container + WASM</span></h3>
+          <p>Auto-detects OrbStack, Colima, or Docker (<code>--platform linux/amd64</code>), or run the zero-install <code>sutra.wasm</code> Playground and Safari <strong>Add to Dock</strong> PWA. Native Mach-O is on the roadmap.</p>
           <pre class="plat-cmd"><code>./install/macos/install_macos.sh</code></pre>
           <div class="plat-links">
+            <a href="playground.html">Playground</a> ·
             <a href="https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/macos/install_macos.sh">install_macos.sh</a> ·
             <a href="https://github.com/ksraj20009/sutra-lang/blob/main/install/macos/INSTALL.md">Guide</a> ·
             <a href="studio.html">Safari PWA</a>
@@ -422,10 +445,11 @@
 
         <!-- 4. Chromebook -->
         <article class="plat-card" data-os="chromeos">
-          <h3><span>Chromebook</span><span class="plat-badge">Crostini + PWA</span></h3>
-          <p>x86-64 Chromebooks run the native Linux installer inside Crostini. ARM Chromebooks use the 1-click Chrome offline PWA.</p>
+          <h3><span>Chromebook</span><span class="plat-badge">Crostini + WASM</span></h3>
+          <p>x86-64 Chromebooks run the native Linux installer inside Crostini. ARM Chromebooks use the 1-click Chrome offline PWA and <code>sutra.wasm</code> Playground.</p>
           <pre class="plat-cmd"><code>curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download</code></pre>
           <div class="plat-links">
+            <a href="playground.html">Playground</a> ·
             <a href="studio.html">Install Chrome PWA</a> ·
             <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-studio-offline.html">Offline HTML</a>
           </div>
@@ -433,9 +457,10 @@
 
         <!-- 5. Android -->
         <article class="plat-card" data-os="android">
-          <h3><span>Android</span><span class="plat-badge">Offline PWA</span></h3>
-          <p>Install Sutra Studio from Chrome (<strong>⋮ → Install app</strong>) for offline editing, quick-insert syntax bar, autosave, and WASM playback. No APK yet.</p>
+          <h3><span>Android</span><span class="plat-badge">Offline PWA + WASM</span></h3>
+          <p>Install Sutra Studio from Chrome (<strong>⋮ → Install app</strong>) or run <code>sutra.wasm</code> in the Playground with quick-insert syntax keys and autosave. No APK yet.</p>
           <div class="plat-links">
+            <a href="playground.html">Playground</a> ·
             <a href="studio.html">Open PWA Studio</a> ·
             <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-studio-offline.html">Offline HTML</a> ·
             <a href="https://github.com/ksraj20009/sutra-lang/blob/main/install/android-termux/INSTALL.md">Termux Guide</a>
@@ -444,33 +469,37 @@
 
         <!-- 6. iOS -->
         <article class="plat-card" data-os="ios">
-          <h3><span>iOS (iPhone / iPad)</span><span class="plat-badge">Safari PWA</span></h3>
-          <p>Open in Safari and tap <strong>Share → Add to Home Screen</strong> for the standalone offline Studio and WASM playground. No App Store binary yet.</p>
+          <h3><span>iOS (iPhone / iPad)</span><span class="plat-badge">Safari PWA + WASM</span></h3>
+          <p>Run <code>sutra.wasm</code> directly in Safari or tap <strong>Share → Add to Home Screen</strong> for the standalone offline Studio. No App Store binary yet.</p>
           <div class="plat-links">
+            <a href="playground.html">Playground</a> ·
             <a href="studio.html">Open PWA Studio</a> ·
-            <a href="https://github.com/ksraj20009/sutra-lang/blob/main/install/ios/INSTALL.md">iOS Guide</a> ·
-            <a href="#wasm">WASM Demo</a>
+            <a href="https://github.com/ksraj20009/sutra-lang/blob/main/install/ios/INSTALL.md">iOS Guide</a>
           </div>
         </article>
       </div>
 
-      <h2 id="downloads">Release Archives (v7.2.0)</h2>
+      <h2 id="downloads">Release Archives (v8.0.0)</h2>
       <p>
         Primary releases: <a href="https://github.com/ksraj20009/sutra-lang/releases/latest">github.com/ksraj20009/sutra-lang/releases/latest</a>
         · Sutra repository: <a href="https://github.com/ksraj20009/Sutra">github.com/ksraj20009/Sutra</a>
       </p>
       <ul>
         <li>
-          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.2.0-linux-x86_64.tar.gz">sutra-v7.2.0-linux-x86_64.tar.gz</a>
-          — Native compiler, <code>sutractl</code>, Sutra Studio, 16 stdlib modules, examples, docs, assets, and installers
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v8.0.0-linux-x86_64.tar.gz">sutra-v8.0.0-linux-x86_64.tar.gz</a>
+          — Native compiler, <code>sutractl</code>, Sutra Studio, 16 stdlib modules, 15 showcase apps, benchmark script, docs, assets, and installers
         </li>
         <li>
-          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.2.0-linux-x86_64.zip">sutra-v7.2.0-linux-x86_64.zip</a>
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v8.0.0-linux-x86_64.zip">sutra-v8.0.0-linux-x86_64.zip</a>
           — Same Linux x86-64 release in ZIP format
         </li>
         <li>
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra.wasm">sutra.wasm</a>
+          — Self-hosted universal WebAssembly kernel (<code>1,303 bytes</code>, 31 exports, zero C/LLVM/Emscripten)
+        </li>
+        <li>
           <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-studio-offline.html">sutra-studio-offline.html</a>
-          — Single-file offline Studio (resizable desktop panes, <code>Ctrl+K</code> palette, mobile bottom bar, syntax quick-insert, autosave)
+          — Single-file offline Studio (calm 3-zone white/black layout, <code>Ctrl+K</code> palette, mobile bottom bar, syntax quick-insert, autosave)
         </li>
         <li>
           <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>
@@ -506,9 +535,9 @@
         </table>
       </div>
 
-      <h2 id="wasm">Try Sutra WebAssembly (131 Bytes)</h2>
+      <h2 id="wasm">Try Sutra WebAssembly (131-Byte App + 1.3 KB Kernel)</h2>
       <p>
-        Executes the exact <code>131</code>-byte binary <code>.wasm</code> module emitted directly from <code>apps/08_wasm_fib.sutra</code> by Sutra's self-hosted compiler (zero LLVM, zero Emscripten).
+        Executes the exact <code>131</code>-byte binary <code>.wasm</code> module emitted directly from <code>apps/08_wasm_fib.sutra</code>, or open the full <a href="playground.html"><code>sutra.wasm</code> Browser Playground</a> (<code>1,303</code> bytes, 31 exports: arithmetic, comparisons, recursion, 4-lane MAC, and capability checks).
       </p>
       <div class="wasm-box">
         <div class="wasm-controls">
@@ -521,43 +550,43 @@
           <label for="wasmArg">n</label>
           <input id="wasmArg" type="number" value="20" min="0" max="35">
           <button id="wasmRun" type="button">Run WASM</button>
+          <a class="btn-link" href="playground.html">Open Full Playground</a>
         </div>
         <div class="wasm-out" id="wasmOut" role="status">Loading embedded WebAssembly module...</div>
         <div class="wasm-meta" id="wasmMeta"></div>
       </div>
 
-      <h2 id="syntax">Syntax Example</h2>
-      <pre><code><span class="com"># hello.sutra</span>
-<span class="kw">use defs</span> <span class="str">"stdlib/defs_starter.defs.sutra"</span>
+      <h2 id="syntax">Syntax Example (v8.0.0)</h2>
+      <pre><code><span class="com"># hello_v8.sutra</span>
 <span class="kw">allow screen</span>
 
-<span class="kw">keep</span> APP_MODE <span class="kw">as</span> <span class="str">"local"</span>
-<span class="kw">make</span> total <span class="kw">be</span> <span class="num">0</span>
+<span class="kw">shared list of text</span> log <span class="kw">size</span> <span class="num">2</span>
+<span class="kw">set</span> a <span class="kw">to</span> <span class="num">17</span>
+<span class="kw">set</span> b <span class="kw">to</span> <span class="num">25</span>
+<span class="kw">set item</span> <span class="num">0</span> <span class="kw">of</span> log <span class="kw">to</span> (<span class="str">"Sutra"</span> <span class="kw">plus</span> <span class="str">" v8.0"</span>)
+<span class="kw">set item</span> <span class="num">1</span> <span class="kw">of</span> log <span class="kw">to</span> (<span class="str">"Zero"</span> <span class="kw">plus</span> <span class="str">" deps"</span>)
 
-<span class="kw">for</span> i <span class="kw">from</span> <span class="num">0</span> <span class="kw">to</span> <span class="num">6</span> <span class="kw">step</span> <span class="num">2</span>:
-    <span class="kw">increase</span> total <span class="kw">by</span> i
-
-<span class="kw">when</span> total <span class="kw">is</span> <span class="num">12</span>:
-    <span class="kw">show</span> <span class="str">"{APP_MODE}: total={total}"</span>
-
-<span class="kw">show</span> pct_of <span class="kw">of</span> <span class="num">200</span>, TAX_RATE_PCT</code></pre>
+<span class="kw">for each</span> entry <span class="kw">in</span> log:
+    <span class="kw">say</span> entry
+<span class="kw">say</span> <span class="str">"Sum={a plus b} Prod={a times 3}"</span></code></pre>
 
       <h2>Honest Scope Notes</h2>
       <p class="note">
-        <strong>Verified core:</strong> <code>elf</code> (x86-64), <code>ir</code>, <code>check</code> (<code>E001</code>–<code>E009</code> + <code>W001</code> + quick-fix hints),
-        <code>sql</code>, <code>html</code>, <code>wasm</code>, <code>qasm</code> + native SSE2 quantum simulator,
+        <strong>Verified core:</strong> <code>elf</code> (x86-64), <code>ir</code>, <code>check</code> (<code>E001</code>–<code>E009</code> + <code>W001</code> warnings exiting <code>0</code>),
+        <code>sql</code>, <code>html</code>, <code>wasm</code> (incl. <code>site/sutra.wasm</code>), <code>qasm</code> + native SSE2 quantum simulator,
+        text <code>plus</code> concat, <code>shared list of text</code>, expression interpolation (<code>"{a plus b}"</code>),
         zero-libc OS syscalls, 16-library stdlib, capability sandbox (<code>allow</code>/<code>deny</code>), REPL, watch, offline PWA, and Sutra Studio.
       </p>
       <p class="note">
-        <strong>Experimental (emitted-only):</strong> <code>target arm64</code> (ELF64 <code>EM_AARCH64=183</code>: strings, int vars, <code>plus</code>/<code>minus</code>, signed <code>itoa64</code>; opcode-checked without <code>qemu-aarch64</code>),
-        <code>target cuda</code>, <code>target wgsl</code>, and <code>target verilog</code> emit code without target runtime execution on CI hosts.
-        Pure-assembly TLS 1.3/HTTPS, direct X11/Wayland/Win32 pixel GUI, and bare-metal kernel drivers are deferred.
+        <strong>Cross-toolchain CI &amp; experimental:</strong> <code>target verilog</code> + <code>target verilog_tb</code> (multi-bit buses, bitwise ops, FSM states, auto-generated <code>_tb.v</code> — verified in CI with <code>iverilog</code> &amp; <code>verilator</code>) and
+        <code>target arm64</code> (<code>EM_AARCH64=183</code>: strings, int vars, arithmetic, <code>if</code>/<code>when</code>/<code>otherwise</code>, <code>while</code>/<code>for</code>, <code>to</code> actions + <code>give back</code>, <code>itoa64</code> — verified in CI with <code>qemu-aarch64</code>).
+        <code>target cuda</code> and <code>target wgsl</code> are emitted-only. Native PE32+ <code>.exe</code> / Mach-O, TLS 1.3/HTTPS, direct X11/Wayland/Win32 pixel GUI, and bare-metal kernel drivers are deferred.
       </p>
     </main>
 
     <footer>
-      <span>Sutra v7.2.0 — MIT License</span>
-      <span><a href="https://github.com/ksraj20009/sutra-lang">sutra-lang</a> · <a href="https://github.com/ksraj20009/Sutra">Sutra</a> · <a href="https://github.com/ksraj20009/sutra-lang/blob/main/experimental/README.md">Experimental targets</a></span>
+      <span>Sutra v8.0.0 — MIT License</span>
+      <span><a href="https://github.com/ksraj20009/sutra-lang">sutra-lang</a> · <a href="https://github.com/ksraj20009/Sutra">Sutra</a> · <a href="playground.html">Playground</a> · <a href="https://github.com/ksraj20009/sutra-lang/blob/main/experimental/README.md">Experimental targets</a></span>
     </footer>
   </div>
 
@@ -603,53 +632,53 @@
         linux: {
           label: "Linux x86-64",
           badge: "Native ELF64",
-          title: "Install Sutra v7.2.0 natively on Linux",
-          desc: "Zero libc, zero dependencies — direct static x86-64 binary, sutractl, 16 libraries, and local Sutra Studio.",
+          title: "Install Sutra v8.0.0 natively on Linux",
+          desc: "Zero libc, zero dependencies — direct static x86-64 binary (400,232 B), sutractl, 16 libraries, AI sandbox wedge, and local Sutra Studio.",
           cmd: "curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download",
-          href: "https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v7.2.0-linux-x86_64.tar.gz",
+          href: "https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v8.0.0-linux-x86_64.tar.gz",
           linkText: "Download .tar.gz"
         },
         windows: {
           label: "Windows",
-          badge: "WSL2 + PWA",
-          title: "Use Sutra v7.2.0 on Windows 10/11",
-          desc: "Run the native Linux binary inside WSL2 via PowerShell, or install the offline desktop PWA (native .exe is on the roadmap).",
+          badge: "WSL2 + WASM/PWA",
+          title: "Use Sutra v8.0.0 on Windows 10/11",
+          desc: "Run the native Linux binary inside WSL2 via PowerShell, or code instantly in the sutra.wasm Browser Playground / offline PWA.",
           cmd: ".\\install\\windows\\sutra-windows.ps1",
           href: "https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/windows/sutra-windows.ps1",
           linkText: "Download PowerShell Helper"
         },
         macos: {
           label: "macOS",
-          badge: "Container + PWA",
-          title: "Use Sutra v7.2.0 on macOS",
-          desc: "Auto-detects OrbStack, Colima, or Docker (--platform linux/amd64). Or use Safari File → Add to Dock for the offline PWA.",
+          badge: "Container + WASM",
+          title: "Use Sutra v8.0.0 on macOS",
+          desc: "Auto-detects OrbStack, Colima, or Docker (--platform linux/amd64). Or use the sutra.wasm Playground and Safari Add to Dock PWA.",
           cmd: "./install/macos/install_macos.sh",
           href: "https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/macos/install_macos.sh",
           linkText: "Download macOS Helper"
         },
         chromeos: {
           label: "ChromeOS / Chromebook",
-          badge: "Crostini + PWA",
-          title: "Use Sutra v7.2.0 on Chromebook",
-          desc: "x86-64 Chromebooks can install natively inside Linux (Crostini). ARM Chromebooks can install the offline Chrome PWA directly.",
+          badge: "Crostini + WASM",
+          title: "Use Sutra v8.0.0 on Chromebook",
+          desc: "x86-64 Chromebooks can install natively inside Linux (Crostini). ARM Chromebooks can run sutra.wasm or install the offline Chrome PWA.",
           cmd: "curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download",
           href: "studio.html",
           linkText: "Open Chromebook Studio"
         },
         android: {
           label: "Android",
-          badge: "Offline PWA",
-          title: "Install Sutra Studio on Android",
-          desc: "Works 100% offline with touch bottom navigation, quick-insert syntax toolbar, autosave, and WASM playback (no APK yet).",
+          badge: "Offline PWA + WASM",
+          title: "Run Sutra on Android",
+          desc: "Run sutra.wasm directly in the Playground or install Sutra Studio offline with bottom nav, quick-insert keys, and autosave (no APK yet).",
           cmd: "",
           href: "studio.html",
           linkText: "Launch PWA Studio"
         },
         ios: {
           label: "iOS / iPadOS",
-          badge: "Safari PWA",
-          title: "Add Sutra Studio to your Home Screen",
-          desc: "In Safari, tap Share → Add to Home Screen for a standalone offline Studio with quick-insert Sutra keys and WASM playground.",
+          badge: "Safari PWA + WASM",
+          title: "Run Sutra on iPhone & iPad",
+          desc: "Open the sutra.wasm Playground immediately, or tap Share → Add to Home Screen in Safari for standalone offline Studio.",
           cmd: "",
           href: "https://github.com/ksraj20009/sutra-lang/blob/main/install/ios/INSTALL.md",
           linkText: "iOS Install Steps"

@@ -1,4 +1,4 @@
-# Using Sutra v7.2.0 on iOS (iPhone & iPad)
+# Using Sutra v8.0.0 on iOS (iPhone & iPad)
 
 > **Honest status note:** There is **no native iOS App Store `.ipa` binary** and **no on-device native ARM64 compiler** yet. Sutra runs natively on Linux x86-64 ELF64 (and emits experimental AArch64 ELF64 binaries for Linux). On iPhone and iPad, **Sutra Studio** runs as an installable **offline Progressive Web App (PWA)** backed by WebAssembly in Safari.
 

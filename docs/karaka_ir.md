@@ -1,22 +1,22 @@
-# Sutra v7 Unified Kāraka-IR (K-IR)
+# Sutra v8 Unified Kāraka-IR (K-IR)
 
-Every Sutra program passes through the single 5-stage Pāṇinian pipeline inside [`src/sutra.sutra`](../src/sutra.sutra) (`Sutra v7.2.0`, **368,856 bytes** static Linux x86-64 ELF64, `needs_library == 0`):
+Every Sutra program passes through the single 5-stage Pāṇinian pipeline inside [`src/sutra.sutra`](../src/sutra.sutra) (`Sutra v8.0.0`, **400,232 bytes** static Linux x86-64 ELF64, `needs_library == 0`):
 
 1. **Padaccheda (Split)** — Tokenizes plain-English source into exact words, numbers, decimals, strings, layout indents, and line/column spans (`col` tracked alongside `line_no`, `begin`, `span`); loads `use` and `use defs` imports via `sys_openat`/`sys_read` with cycle protection.
 2. **Anvaya (Understand)** — Parses declarations, conversational aliases (`make`/`when`/`repeat`/`ask user`), `define`/`keep` bindings, expressions (rejecting unbracketed mixed precedence with `E006`), and domain blocks into the unified **Kāraka Frame** table (`kir_*`).
-3. **Śodhana (Verify)** — Checks types, definite assignment, read-only `define`/`keep` immutability (`E005`), trait compliance, real-time determinism rules, and *Utsarga–Apavāda* capability security (`E007`). In `check_mode` (`target check` / `--check` / `--check-json`), accumulates up to **64** structured diagnostics (`E001`–`E009`) with Levenshtein nearest-name hints instead of halting on the first error.
-4. **Anuvāda (Translate)** — Emits the selected target (`out_target = 0..10`) from the same compiler pipeline:
+3. **Śodhana (Verify)** — Checks types, definite assignment, read-only `define`/`keep` immutability (`E005`), `for` vs `shared` loop-variable collisions, trait compliance, real-time determinism rules, and *Utsarga–Apavāda* capability security (`E007`). In `check_mode` (`target check` / `--check` / `--check-json`), accumulates up to **64** structured diagnostics (`E001`–`E009`, `W001`) with Levenshtein nearest-name hints instead of halting on the first error.
+4. **Anuvāda (Translate)** — Emits the selected target (`out_target = 0..11`) from the same compiler pipeline:
    - **Verified Core:**
      - `target elf` (`0`, default): standalone static Linux x86-64 ELF64 binary (zero libc, zero section headers).
-     - `target ir` (`1`): human-readable Kāraka-IR frame dump (`# Sutra v7 Unified Karaka-IR (K-IR) Dump`).
+     - `target ir` (`1`): human-readable Kāraka-IR frame dump (`# Sutra v8.0.0 Unified Karaka-IR (K-IR) Dump`).
      - `target qasm` (`3`): OpenQASM 3.0 quantum circuit.
      - `target html` (`4`): single-file offline reactive HTML/CSS/JS application.
      - `target sql` (`5`): standard SQL DDL/DML (`CREATE TABLE`, `INSERT INTO`, `DELETE FROM`, `SELECT ... WHERE ...`).
      - `target wasm` (`6`): spec-compliant WebAssembly binary (`.wasm`) with `i64` arithmetic, conditionals, and recursion.
      - `target check` (`10`): structured multi-error JSON diagnostics (`{"ok":bool,"errors":[...]}`).
-   - **Experimental / Emitted-Only** (see [`../experimental/README.md`](../experimental/README.md)):
-     - `target verilog` (`2`): Verilog-2001 RTL (`module`, `input`/`output`, `wire`, `always @(posedge clk)`).
-     - `target arm64` (`7`): standalone static Linux AArch64 ELF64 (`EM_AARCH64=183`, `svc #0` syscalls `64`/`93`; literal output only).
+   - **Cross-Toolchain & Experimental** (see [`../experimental/README.md`](../experimental/README.md)):
+     - `target verilog` (`2`) / `target verilog_tb` (`11`): Verilog-2001 RTL (`module`, multi-bit buses, bitwise ops, FSM `state`/`when`/`next`) and matching auto-generated `_tb.v` testbench (`iverilog` + `verilator` in CI).
+     - `target arm64` (`7`): standalone static Linux AArch64 ELF64 (`EM_AARCH64=183`, `svc #0` syscalls `64`/`93`: strings, int vars, arithmetic, `if`/`when`/`otherwise`, `while`/`for`, `to` actions + `give back`, `itoa64`; `qemu-aarch64` in CI).
      - `target cuda` (`8`): CUDA C++ GPU kernels (`sutra_relu`, `sutra_sigmoid`, `sutra_matmul`).
      - `target wgsl` (`9`): WebGPU WGSL compute shaders (`sutra_relu`, `sutra_sigmoid`).
 5. **Prayoga (Execute)** — Runs natively on Linux x86-64 with zero external runtime dependencies: direct Linux syscalls (`getdents64` incl. built-in `--libs` under least-privilege `allow folder "stdlib"`, `mkdirat`, `unlinkat`, `renameat`, `faccessat`, `getcwd`, `chdir`), prologue `argc`/`argv`/`envp` capture, `sys_mmap` dynamic heap & hash map, SSE2 floats/tensors/quantum state-vector simulation with projective collapse, `clock_nanosleep` monotonic real-time loops, persistent `.sdb` tables, concurrent forking HTTP sockets with `Content-Length`-looping `rt_http_read`, raw TCP `fetch`, and System V AMD64 `.bin`/ELF64 `.so` FFI.

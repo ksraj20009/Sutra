@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <title>Sutra v8.0.0 — Browser Playground (sutra.wasm)</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="sutra_icon_192.png">
+  <link rel="icon" type="image/svg+xml" href="sutra_logo.svg">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f7f7f7;
+      --ink: #111111;
+      --muted: #555555;
+      --border: #e0e0e0;
+      --border-strong: #bdbdbd;
+      --accent: #FF5A1F;
+      --accent-hover: #e04c14;
+      --err: #c62828;
+      --ok: #1b6e2d;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    }
+    :root[data-theme="dark"] {
+      --bg: #0c0c0c;
+      --surface: #141414;
+      --ink: #e6e6e6;
+      --muted: #9a9a9a;
+      --border: #262626;
+      --border-strong: #404040;
+      --err: #e06c6c;
+      --ok: #7ab880;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .brand img { width: 18px; height: 18px; display: block; }
+    .ver { color: var(--muted); font-weight: 500; font-size: 11.5px; }
+    .spacer { margin-left: auto; }
+    button, select, textarea { font: inherit; color: inherit; }
+    .btn, select {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      padding: 4px 10px;
+      border-radius: 2px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--border-strong); background: var(--surface); }
+    .btn-run {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .btn-run:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .status { font-family: var(--mono); font-size: 11.5px; color: var(--muted); padding: 0 4px; }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--err); }
+    main {
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-columns: 1.15fr 1px 1fr;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .sep { background: var(--border); }
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+    .pane-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    textarea {
+      flex: 1 1 auto;
+      width: 100%;
+      border: 0;
+      outline: none;
+      resize: none;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.55;
+      tab-size: 4;
+    }
+    pre.out {
+      flex: 1 1 auto;
+      margin: 0;
+      padding: 12px;
+      overflow: auto;
+      background: var(--bg);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .out-err { color: var(--err); }
+    .note {
+      padding: 6px 10px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .note a { color: var(--ink); }
+    .quick-bar {
+      display: none;
+      padding: 4px 6px;
+      gap: 4px;
+      overflow-x: auto;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    .quick-bar button {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 5px 9px;
+      border-radius: 2px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    @media (max-width: 820px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 1.15fr 1px 0.85fr; }
+      .quick-bar { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html">
+      <img id="pgLogo" src="sutra_logo.png" alt="Sutra">
+      <span>Sutra Playground</span>
+      <span class="ver">v8.0 · sutra.wasm</span>
+    </a>
+    <select id="presetSel" aria-label="Choose example">
+      <option value="hello">Hello + Text &amp; Interpolation</option>
+      <option value="sandbox">AI Agent Sandbox (BLOCKED demo)</option>
+      <option value="mac4">4-Lane MAC Kernel (WASM)</option>
+      <option value="fib">Fibonacci &amp; Factorial (WASM)</option>
+      <option value="loops">Loops &amp; Conditions</option>
+    </select>
+    <button type="button" class="btn btn-run" id="btnRun">Run</button>
+    <button type="button" class="btn" id="btnClear">Clear</button>
+    <span class="spacer"></span>
+    <span class="status" id="wasmStatus">loading sutra.wasm…</span>
+    <button type="button" class="btn" id="btnTheme">Black</button>
+    <a class="btn" href="studio.html" style="text-decoration:none">Studio</a>
+  </header>
+
+  <main>
+    <section class="pane" aria-label="Sutra source code">
+      <div class="pane-hdr">
+        <span>program.sutra</span>
+        <span>Ctrl+Enter to run</span>
+      </div>
+      <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Sutra code editor"></textarea>
+    </section>
+    <div class="sep" aria-hidden="true"></div>
+    <section class="pane" aria-label="Execution output">
+      <div class="pane-hdr">
+        <span>Output (executed via sutra.wasm)</span>
+        <span id="runMeta">—</span>
+      </div>
+      <pre class="out" id="output"></pre>
+    </section>
+  </main>
+
+  <div class="quick-bar" role="toolbar" aria-label="Quick insert">
+    <button type="button" data-ins="allow ">allow</button>
+    <button type="button" data-ins="when ">when</button>
+    <button type="button" data-ins="show ">show</button>
+    <button type="button" data-ins="set ">set</button>
+    <button type="button" data-ins="to ">to</button>
+    <button type="button" data-ins=":">:</button>
+    <button type="button" data-ins="    ">Indent</button>
+  </div>
+
+  <footer class="note">
+    <span>Runs arithmetic, comparisons, recursion, MAC4, and capability checks directly inside self-hosted <code>sutra.wasm</code> (1.3 KB, zero install, works offline on Windows/macOS/Android/iOS/ChromeOS).</span>
+    <span>Native ELF64 binaries, OS syscalls, &amp; SSE2 run on <a href="index.html">Linux x86-64 / WSL2 / Docker</a>.</span>
+  </footer>
+
+  <script>
+    (() => {
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+
+      const PRESETS = {
+        hello: `# Sutra v8.0.0 — Text Concat & Expression Interpolation
+allow screen
+
+set first to "Namaste"
+set lang to "Sutra v8.0"
+say (first plus " from " plus lang)
+
+set a to 17
+set b to 25
+say "Sum={a plus b}  Diff={b minus a}  Prod={a times 3}"`,
+        sandbox: `# AI Agent Sandbox Demo — Utsarga-Apavada (deny overrides allow)
+allow screen
+allow file "notes.txt"
+deny file "notes.txt"
+
+say "Attempting unauthorized file write..."
+write "secret" to file "notes.txt"`,
+        mac4: `# 4-Lane AI Multiply-Accumulate Kernel executed in sutra.wasm
+allow screen
+
+set res to sutra_mac4 of 2, 3, 4, 5, 6, 7, 8, 9
+say "mac_array_4lane(2..5, 6..9) = {res}"
+set clamped to sutra_clamp of res, 0, 100
+say "clamped(0..100) = {clamped}"`,
+        fib: `# Recursive WebAssembly exports compiled from src/sutra_vm_wasm.sutra
+allow screen
+
+set f20 to sutra_fib of 20
+set f10 to sutra_fact of 10
+set p10 to sutra_pow of 2, 10
+say "fib(20) = {f20}"
+say "fact(10) = {f10}"
+say "2^10 = {p10}"`,
+        loops: `# for/when/otherwise/while running on sutra.wasm arithmetic
+allow screen
+
+set total to 0
+for i from 1 to 5:
+    when i is 3:
+        set total to total plus 10
+    otherwise:
+        set total to total plus i
+say "loop total = {total}"
+
+set k to 0
+while k is less than 3:
+    set k to k plus 1
+say "while k = {k}"`
+      };
+
+      let wasm = null;
+
+      async function loadWasm() {
+        try {
+          const resp = await fetch("./sutra.wasm");
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const bytes = await resp.arrayBuffer();
+          const res = await WebAssembly.instantiate(bytes);
+          wasm = res.instance.exports;
+          const n = Object.keys(wasm).filter((k) => typeof wasm[k] === "function").length;
+          $("wasmStatus").textContent = `sutra.wasm ready (${n} exports)`;
+          $("wasmStatus").className = "status ok";
+        } catch (err) {
+          $("wasmStatus").textContent = "sutra.wasm unavailable";
+          $("wasmStatus").className = "status err";
+          $("output").textContent = `Could not load ./sutra.wasm (${err.message}). Serve site/ over HTTP or HTTPS.`;
+        }
+      }
+
+      // Capability bitmask mapping for sutra_cap_check(allowed, denied, needed)
+      const CAP_BIT = { screen: 1, file: 2, net: 4, program: 8, port: 16, hw: 32, quantum: 64, ffi: 128 };
+
+      function runSutraSource(src) {
+        const t0 = performance.now();
+        const out = [];
+        const lines = src.replace(/\r\n/g, "\n").split("\n").map((raw, idx) => {
+          const indent = raw.match(/^ */)[0].length;
+          return { lineNo: idx + 1, indent, text: raw.trim() };
+        }).filter((l) => l.text && !l.text.startsWith("#"));
+
+        let allowMask = 0;
+        let denyMask = 0;
+        const vars = Object.create(null);
+        const fns = Object.create(null);
+
+        function needWasm() {
+          if (!wasm) throw new Error("sutra.wasm is not loaded yet.");
+          return wasm;
+        }
+        function checkCap(cap, lineNo) {
+          const w = needWasm();
+          const bit = BigInt(CAP_BIT[cap] || 0);
+          const hasAllow = (allowMask & Number(bit)) !== 0;
+          const hasDeny = (denyMask & Number(bit)) !== 0;
+          const ok = w.sutra_cap_check(hasAllow ? bit : 0n, hasDeny ? bit : 0n, bit);
+          if (ok !== 1n) {
+            throw new Error(`line ${lineNo}: BLOCKED: capability '${cap}' ${hasDeny ? "is explicitly denied (deny overrides allow)" : `requires 'allow ${cap}'`}`);
+          }
+        }
+
+        function evalAtom(tok) {
+          const s = tok.trim();
+          if (!s) return 0;
+          if (s.startsWith('"') && s.endsWith('"')) return s.slice(1, -1);
+          if (/^-?\d+$/.test(s)) return BigInt(s);
+          if (s in vars) return vars[s];
+          throw new Error(`undefined name: ${s}`);
+        }
+
+        function evalExpr(raw) {
+          let s = raw.trim();
+          while (s.startsWith("(") && s.endsWith(")")) {
+            let depth = 0, wraps = true;
+            for (let i = 0; i < s.length; i++) {
+              if (s[i] === "(") depth++;
+              else if (s[i] === ")") depth--;
+              if (depth === 0 && i < s.length - 1) { wraps = false; break; }
+            }
+            if (!wraps) break;
+            s = s.slice(1, -1).trim();
+          }
+          // Built-in WASM export calls: fn of a, b, ...
+          const callM = s.match(/^([a-zA-Z_]\w*)\s+of\s+(.+)$/);
+          if (callM) {
+            const name = callM[1];
+            const args = callM[2].split(",").map((a) => evalExpr(a));
+            const w = needWasm();
+            if (typeof w[name] === "function") {
+              return w[name](...args.map((x) => BigInt(x)));
+            }
+            if (name in fns) {
+              return callUserFn(fns[name], args);
+            }
+          }
+          // Binary ops outside quotes/parens (split left-to-right for plus/minus/times/divided by/remainder)
+          const ops = [
+            [" plus ", 1],
+            [" minus ", 2],
+            [" times ", 3],
+            [" divided by ", 4],
+            [" remainder ", 5]
+          ];
+          for (const [kw, code] of ops) {
+            let depth = 0, inQ = false;
+            for (let i = s.length - 1; i >= 0; i--) {
+              const ch = s[i];
+              if (ch === '"') inQ = !inQ;
+              else if (!inQ && ch === ")") depth++;
+              else if (!inQ && ch === "(") depth--;
+              if (!inQ && depth === 0 && s.startsWith(kw, i)) {
+                const l = evalExpr(s.slice(0, i));
+                const r = evalExpr(s.slice(i + kw.length));
+                if (code === 1 && (typeof l === "string" || typeof r === "string")) {
+                  return String(l) + String(r);
+                }
+                return needWasm().sutra_eval_op(BigInt(code), BigInt(l), BigInt(r));
+              }
+            }
+          }
+          return evalAtom(s);
+        }
+
+        function evalCond(raw) {
+          const s = raw.replace(/:$/, "").trim();
+          const cmps = [
+            [" is at least ", 11],
+            [" is at most ", 10],
+            [" is more than ", 9],
+            [" is less than ", 8],
+            [" is not ", 7],
+            [" equals ", 6],
+            [" is ", 6]
+          ];
+          for (const [kw, code] of cmps) {
+            const p = s.indexOf(kw);
+            if (p >= 0) {
+              const l = evalExpr(s.slice(0, p));
+              const r = evalExpr(s.slice(p + kw.length));
+              if (typeof l === "string" || typeof r === "string") {
+                return code === 7 ? l !== r : l === r;
+              }
+              return needWasm().sutra_eval_op(BigInt(code), BigInt(l), BigInt(r)) === 1n;
+            }
+          }
+          const v = evalExpr(s);
+          return v !== 0n && v !== false && v !== "";
+        }
+
+        function formatStr(raw) {
+          if (raw.startsWith('"') && raw.endsWith('"')) {
+            return raw.slice(1, -1).replace(/\{([^}]+)\}/g, (_, expr) => String(evalExpr(expr)));
+          }
+          return String(evalExpr(raw));
+        }
+
+        function callUserFn(fn, args) {
+          const saved = Object.assign(Object.create(null), vars);
+          fn.params.forEach((p, idx) => { vars[p] = args[idx] ?? 0n; });
+          const res = execBlock(fn.body, 0, fn.body.length, true);
+          for (const k of Object.keys(vars)) delete vars[k];
+          Object.assign(vars, saved);
+          return res.returned ? res.value : 0n;
+        }
+
+        // First scan top-level capabilities & `to` actions
+        for (let i = 0; i < lines.length; i++) {
+          const l = lines[i];
+          if (l.indent !== 0) continue;
+          const am = l.text.match(/^allow\s+([a-z]+)\b/);
+          if (am && am[1] in CAP_BIT) allowMask |= CAP_BIT[am[1]];
+          const dm = l.text.match(/^deny\s+([a-z]+)\b/);
+          if (dm && dm[1] in CAP_BIT) denyMask |= CAP_BIT[dm[1]];
+          const fm = l.text.match(/^to\s+([a-zA-Z_]\w*)(?:\s+with\s+([^:]+))?:$/);
+          if (fm) {
+            const params = fm[2] ? fm[2].split(",").map((p) => p.trim()).filter(Boolean) : [];
+            let j = i + 1;
+            const body = [];
+            while (j < lines.length && lines[j].indent > 0) { body.push(lines[j]); j++; }
+            fns[fm[1]] = { params, body };
+            i = j - 1;
+          }
+        }
+
+        let steps = 0;
+        const MAX_STEPS = 50000;
+
+        function execBlock(arr, start, end, inFn) {
+          let i = start;
+          while (i < end) {
+            if (++steps > MAX_STEPS) throw new Error("execution stopped: loop limit exceeded (50,000 steps)");
+            const l = arr[i];
+            const txt = l.text;
+            if (/^(allow|deny|shared|target|use|define)\b/.test(txt)) { i++; continue; }
+            if (/^to\s+/.test(txt)) {
+              let j = i + 1;
+              while (j < end && arr[j].indent > l.indent) j++;
+              i = j;
+              continue;
+            }
+            if (/^write\b.*\bto\s+file\b/.test(txt)) {
+              checkCap("file", l.lineNo);
+              throw new Error(`line ${l.lineNo}: file I/O is native-only (Linux x86-64 ELF64)`);
+            }
+            if (/^fetch\b/.test(txt)) {
+              checkCap("net", l.lineNo);
+              throw new Error(`line ${l.lineNo}: raw TCP fetch is native-only`);
+            }
+            if (/^run\s+"/.test(txt)) {
+              checkCap("program", l.lineNo);
+              throw new Error(`line ${l.lineNo}: subprocess execution is native-only`);
+            }
+            const sm = txt.match(/^(?:say|show|print)\s+(.+)$/);
+            if (sm) {
+              checkCap("screen", l.lineNo);
+              out.push(formatStr(sm[1]));
+              i++;
+              continue;
+            }
+            const gm = txt.match(/^give\s+back\s+(.+)$/);
+            if (gm && inFn) {
+              return { returned: true, value: evalExpr(gm[1]) };
+            }
+            const setM = txt.match(/^(?:set|make)\s+([a-zA-Z_]\w*)\s+(?:to|be)\s+(.+)$/);
+            if (setM) {
+              vars[setM[1]] = evalExpr(setM[2]);
+              i++;
+              continue;
+            }
+            const ifM = txt.match(/^(?:if|when)\s+(.+):$/);
+            if (ifM) {
+              let j = i + 1;
+              while (j < end && arr[j].indent > l.indent) j++;
+              let elseStart = -1, elseEnd = j;
+              if (j < end && arr[j].indent === l.indent && /^otherwise:$/.test(arr[j].text)) {
+                elseStart = j + 1;
+                let k = elseStart;
+                while (k < end && arr[k].indent > l.indent) k++;
+                elseEnd = k;
+              }
+              if (evalCond(ifM[1])) {
+                const r = execBlock(arr, i + 1, j, inFn);
+                if (r.returned) return r;
+              } else if (elseStart >= 0) {
+                const r = execBlock(arr, elseStart, elseEnd, inFn);
+                if (r.returned) return r;
+              }
+              i = elseEnd;
+              continue;
+            }
+            const whM = txt.match(/^while\s+(.+):$/);
+            if (whM) {
+              let j = i + 1;
+              while (j < end && arr[j].indent > l.indent) j++;
+              while (evalCond(whM[1])) {
+                if (++steps > MAX_STEPS) throw new Error("execution stopped: loop limit exceeded");
+                const r = execBlock(arr, i + 1, j, inFn);
+                if (r.returned) return r;
+              }
+              i = j;
+              continue;
+            }
+            const frM = txt.match(/^for\s+([a-zA-Z_]\w*)\s+from\s+(.+)\s+to\s+(.+?)(?:\s+step\s+(.+))?:$/);
+            if (frM) {
+              let j = i + 1;
+              while (j < end && arr[j].indent > l.indent) j++;
+              const vname = frM[1];
+              let cur = BigInt(evalExpr(frM[2]));
+              const stop = BigInt(evalExpr(frM[3]));
+              const step = frM[4] ? BigInt(evalExpr(frM[4])) : 1n;
+              vars[vname] = cur;
+              while (step >= 0n ? cur <= stop : cur >= stop) {
+                if (++steps > MAX_STEPS) throw new Error("execution stopped: loop limit exceeded");
+                const r = execBlock(arr, i + 1, j, inFn);
+                if (r.returned) return r;
+                cur = needWasm().sutra_add(cur, step);
+                vars[vname] = cur;
+              }
+              i = j;
+              continue;
+            }
+            i++;
+          }
+          return { returned: false, value: 0n };
+        }
+
+        execBlock(lines, 0, lines.length, false);
+        const ms = (performance.now() - t0).toFixed(2);
+        return { ok: true, text: out.join("\n") || "(no output)", ms };
+      }
+
+      function execute() {
+        const outEl = $("output");
+        try {
+          const res = runSutraSource($("code").value);
+          outEl.className = "out";
+          outEl.textContent = res.text;
+          $("runMeta").textContent = `${res.ms} ms · wasm`;
+        } catch (err) {
+          outEl.className = "out out-err";
+          outEl.textContent = err.message;
+          $("runMeta").textContent = "blocked / error";
+        }
+      }
+
+      function setTheme(dark) {
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+        $("btnTheme").textContent = dark ? "White" : "Black";
+        $("pgLogo").src = dark ? "sutra_logo_dark.png" : "sutra_logo.png";
+        try { localStorage.setItem("sutra_pg_theme", dark ? "dark" : "light"); } catch {}
+      }
+
+      $("btnRun").addEventListener("click", execute);
+      $("btnClear").addEventListener("click", () => { $("output").textContent = ""; $("runMeta").textContent = "—"; });
+      $("btnTheme").addEventListener("click", () => setTheme(document.documentElement.getAttribute("data-theme") !== "dark"));
+      $("presetSel").addEventListener("change", (e) => {
+        $("code").value = PRESETS[e.target.value] || PRESETS.hello;
+        if (wasm) execute();
+      });
+      $("code").addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); execute(); }
+      });
+      document.querySelectorAll("[data-ins]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const ta = $("code");
+          const ins = btn.getAttribute("data-ins") || "";
+          const s = ta.selectionStart ?? ta.value.length;
+          const e = ta.selectionEnd ?? s;
+          ta.value = ta.value.slice(0, s) + ins + ta.value.slice(e);
+          ta.selectionStart = ta.selectionEnd = s + ins.length;
+          ta.focus();
+        });
+      });
+
+      try { if (localStorage.getItem("sutra_pg_theme") === "dark") setTheme(true); } catch {}
+      $("code").value = PRESETS.hello;
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+      loadWasm().then(() => { if (wasm) execute(); });
+    })();
+  </script>
+</body>
+</html>

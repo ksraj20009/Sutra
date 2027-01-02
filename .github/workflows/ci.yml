@@ -2,17 +2,115 @@ name: Sutra Self-Hosting CI
 on: [push, pull_request]
 
 jobs:
-  verify:
+  linux:
+    name: Linux x86-64 (Self-Host, Tests, Hardware, ARM64 QEMU)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install test dependencies
-        run: sudo apt-get update && sudo apt-get install -y sqlite3 gcc binutils
+      - name: Install build, RTL, and QEMU dependencies
+        run: sudo apt-get update && sudo apt-get install -y sqlite3 gcc binutils iverilog verilator qemu-user
       - name: Verify shell script syntax
         run: |
-          chmod +x sutra sutractl studio/sutra-studio tests/run_tests.sh install/linux/install.sh install/macos/install_macos.sh
-          bash -n sutractl install/linux/install.sh install/macos/install_macos.sh
+          chmod +x sutra sutractl studio/sutra-studio tests/run_tests.sh install/linux/install.sh install/macos/install_macos.sh scripts/bench_sandbox.sh
+          bash -n sutractl install/linux/install.sh install/macos/install_macos.sh scripts/bench_sandbox.sh
       - name: Verify Stage 2/3 Bit-for-Bit Self-Hosting
         run: ./sutractl self-host
       - name: Run Automated Test Suite
         run: ./sutractl test
+      - name: Verify Hardware RTL (iverilog + verilator) on MAC Array Chip
+        run: |
+          ./sutra < apps/14_chip_mac_array.sutra > /tmp/mac_array.v
+          sed 's/^target verilog$/target verilog_tb/' apps/14_chip_mac_array.sutra | ./sutra > /tmp/mac_array_tb.v
+          verilator --lint-only -Wno-WIDTH /tmp/mac_array.v
+          iverilog -g2001 -o /tmp/mac_sim /tmp/mac_array.v /tmp/mac_array_tb.v
+          vvp /tmp/mac_sim | tee /tmp/mac_sim.out
+          grep -q "acc=110 tag=3 done=1" /tmp/mac_sim.out
+      - name: Verify ARM64 ELF64 Execution under qemu-aarch64
+        run: |
+          ./sutra < apps/12_arm64_hello.sutra > /tmp/app12.arm64
+          chmod +x /tmp/app12.arm64
+          qemu-aarch64 /tmp/app12.arm64 | tee /tmp/app12.out
+          grep -q "Namaste from ARM64 Sutra!" /tmp/app12.out
+          grep -q "^55$" /tmp/app12.out
+          grep -q "^25$" /tmp/app12.out
+          cat > /tmp/cf.sutra << 'EOF'
+          target arm64
+          allow screen
+          to mul_add with x, y, z:
+              set p to x times y
+              set r to p plus z
+              give back r
+          set total to 0
+          for i from 1 to 5:
+              when i is 3:
+                  set total to total plus 10
+              otherwise:
+                  set total to total plus i
+          set k to 0
+          while k is less than 3:
+              set k to k plus 1
+          set ans to mul_add of total, k, 1
+          say ans
+          EOF
+          ./sutra < /tmp/cf.sutra > /tmp/cf.arm64
+          chmod +x /tmp/cf.arm64
+          test "$(qemu-aarch64 /tmp/cf.arm64)" = "67"
+      - name: Verify Universal sutra.wasm Kernel
+        run: |
+          ./sutra < src/sutra_vm_wasm.sutra > /tmp/sutra_check.wasm
+          cmp site/sutra.wasm /tmp/sutra_check.wasm
+          node -e '
+            const fs = require("fs");
+            const b = fs.readFileSync("site/sutra.wasm");
+            if (!WebAssembly.validate(b)) process.exit(1);
+            const e = new WebAssembly.Instance(new WebAssembly.Module(b)).exports;
+            if (e.sutra_mac4(2n,3n,4n,5n,6n,7n,8n,9n) !== 110n) process.exit(1);
+            if (e.sutra_fib(20n) !== 6765n) process.exit(1);
+            if (e.sutra_cap_check(1n, 1n, 1n) !== 0n) process.exit(1);
+            console.log("sutra.wasm verified OK");
+          '
+      - name: Run AI Agent Sandbox Benchmark
+        run: bash scripts/bench_sandbox.sh
+
+  macos:
+    name: macOS (Cross-Platform Scripts, WASM, PWA)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check shell scripts, JSON catalog, JS, and sutra.wasm
+        run: |
+          bash -n sutractl install/linux/install.sh install/macos/install_macos.sh scripts/bench_sandbox.sh
+          python3 -c 'import json; c=json.load(open("stdlib/catalog.json")); assert c["ok"] and len(c["libraries"])==16'
+          node -e '
+            const fs = require("fs");
+            if (!WebAssembly.validate(fs.readFileSync("site/sutra.wasm"))) process.exit(1);
+            for (const p of ["studio/ui/index.html", "site/studio.html", "site/index.html", "site/playground.html"]) {
+              const h = fs.readFileSync(p, "utf8");
+              const m = h.match(/<script[^>]*>([\s\S]*?)<\/script>/);
+              if (!m) process.exit(1);
+              new Function(m[1]);
+            }
+            console.log("macOS checks OK (native execution uses Linux container/OrbStack/Colima + browser WASM)");
+          '
+
+  windows:
+    name: Windows (PowerShell, WASM, PWA)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check PowerShell installer syntax
+        shell: pwsh
+        run: |
+          $errs = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("install/windows/sutra-windows.ps1", [ref]$null, [ref]$errs)
+          if ($errs.Count -gt 0) { $errs | Write-Error; exit 1 }
+          Write-Host "sutra-windows.ps1 parsed OK"
+      - name: Check JSON catalog, JS, and sutra.wasm
+        run: |
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('stdlib/catalog.json','utf8'));if(!c.ok||c.libraries.length!==16)process.exit(1);if(!WebAssembly.validate(fs.readFileSync('site/sutra.wasm')))process.exit(1);for(const p of ['studio/ui/index.html','site/studio.html','site/index.html','site/playground.html']){const h=fs.readFileSync(p,'utf8');const m=h.match(/<script[^>]*>([\s\S]*?)<\/script>/);if(!m)process.exit(1);new Function(m[1]);}console.log('Windows checks OK (native execution uses WSL2 + browser WASM)');"

@@ -7,7 +7,7 @@ WORKDIR="$(pwd)"
 ARCH="$(uname -m)"
 
 cat << 'MSG'
-Sutra v7.2.0 macOS Helper (Container Runner)
+Sutra v8.0.0 macOS Helper (Container Runner)
 Note: Native macOS Mach-O binaries (Intel or Apple Silicon) are NOT built yet.
 Options:
   1. Run the native Linux x86-64 compiler via OrbStack, Colima, or Docker (--platform linux/amd64).
@@ -52,11 +52,11 @@ if [ "$#" -eq 0 ]; then
 fi
 
 if [ -f "$WORKDIR/sutra" ] && [ -f "$WORKDIR/sutractl" ]; then
-    echo "Running local Sutra v7.2.0 checkout via ${RUNTIME} (${IMAGE}, --platform linux/amd64)..."
+    echo "Running local Sutra v8.0.0 checkout via ${RUNTIME} (${IMAGE}, --platform linux/amd64)..."
     exec docker run --rm -it --platform linux/amd64 -v "$WORKDIR:/work" -w /work "$IMAGE" "$@"
 else
     echo "No local Sutra checkout in ${WORKDIR}."
-    echo "To run Sutra v7.2.0 interactively in a linux/amd64 container:"
+    echo "To run Sutra v8.0.0 interactively in a linux/amd64 container:"
     echo "  docker run --rm -it --platform linux/amd64 -p 7420:7420 -v \"\$PWD:/work\" -w /work ${IMAGE} bash -lc \\"
     echo "    'apt-get update && apt-get install -y curl ca-certificates && curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install/linux/install.sh | bash -s -- --download && exec bash'"
 fi

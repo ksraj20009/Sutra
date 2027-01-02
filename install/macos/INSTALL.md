@@ -1,6 +1,6 @@
-# Installing Sutra v7.2.0 on macOS
+# Installing Sutra v8.0.0 on macOS
 
-> **Status note:** Native macOS Mach-O binaries (x86-64 or Apple Silicon) are **not built yet**. Sutra v7.2.0 currently targets Linux x86-64 ELF64 natively.
+> **Status note:** Native macOS Mach-O binaries (x86-64 or Apple Silicon) are **not built yet**. Sutra v8.0.0 currently targets Linux x86-64 ELF64 natively.
 
 ## Option 1: Docker / Colima / OrbStack (Full Native Linux Compiler)
 

@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#111111">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Sutra Studio v7.2.0</title>
+  <title>Sutra Studio v8.0.0</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='2' fill='%23111111'/%3E%3Cpath d='M16.2 7.4C15.5 6.1 14 5.4 12 5.4c-2.5 0-4.2 1.2-4.2 3.1 0 1.9 1.5 2.7 4.2 3.3 2.8.6 4.4 1.5 4.4 3.5 0 2.1-1.9 3.3-4.5 3.3-2.2 0-3.9-.8-4.7-2.2' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='square'/%3E%3Cline x1='2.5' y1='12' x2='21.5' y2='12' stroke='%23ffffff' stroke-width='2.2'/%3E%3C/svg%3E">
   <style>
     :root {
@@ -18,29 +18,29 @@
       --editor-pad-x: 10px;
       --editor-pad-y: 8px;
 
-      /* Plain White (default) — classic desktop IDE */
-      --bg-shell: #f0f0f0;
-      --bg-toolbar: #f3f3f3;
+      /* Plain White (default) — calm minimal IDE */
+      --bg-shell: #f7f7f7;
+      --bg-toolbar: #f7f7f7;
       --bg-pane: #ffffff;
-      --bg-pane-hdr: #f3f3f3;
+      --bg-pane-hdr: #f7f7f7;
       --bg-editor: #ffffff;
-      --bg-gutter: #f3f3f3;
+      --bg-gutter: #f7f7f7;
       --bg-input: #ffffff;
-      --bg-hover: #e6e6e6;
-      --bg-active: #dce7f3;
-      --bg-chip: #f3f3f3;
-      --bg-banner: #f8f8f8;
+      --bg-hover: #efefef;
+      --bg-active: #ebebeb;
+      --bg-chip: #f7f7f7;
+      --bg-banner: #f7f7f7;
       --bg-backdrop: rgb(0 0 0 / 0.35);
 
-      --border: #cfcfcf;
-      --border-strong: #9c9c9c;
+      --border: #e0e0e0;
+      --border-strong: #bdbdbd;
 
       --text: #111111;
       --text-muted: #555555;
-      --text-dim: #707070;
+      --text-dim: #737373;
 
-      --accent: #005a9e;
-      --accent-hover: #004578;
+      --accent: #FF5A1F;
+      --accent-hover: #e04c14;
       --accent-ink: #ffffff;
 
       --err: #c62828;
@@ -48,7 +48,7 @@
       --warn: #8a5300;
       --warn-bg: #faf4e6;
       --ok: #1b6e2d;
-      --info: #333333;
+      --info: #444444;
 
       /* Classic calm syntax colors (white) */
       --tok-kw: #0033b3;
@@ -64,50 +64,51 @@
       --diff-add-bg: #ecf7ee;
       --line-err-bg: #fdf4f4;
       --line-warn-bg: #fcf9ef;
-      --line-active-bg: #ececec;
-      --line-flash-bg: #dce7f3;
-      --sel-bg: rgb(0 90 158 / 0.22);
+      --line-active-bg: #f3f3f3;
+      --line-flash-bg: #e8e8e8;
+      --sel-bg: rgb(17 17 17 / 0.14);
 
       /* Scrollbars */
-      --sb-track: #f0f0f0;
-      --sb-thumb: #b5b5b5;
+      --sb-track: #f7f7f7;
+      --sb-thumb: #c8c8c8;
 
-      /* Layout defaults */
-      --w-sidebar: 248px;
+      /* Layout defaults (minimal 3-zone) */
+      --w-sidebar: 200px;
       --w-preview: 350px;
-      --fr-editor: 1.12fr;
-      --h-terminal: 185px;
-      --h-defs: 152px;
+      --fr-editor: 1fr;
+      --h-drawer: 190px;
+      --h-terminal: 170px;
+      --h-defs: 140px;
 
       color-scheme: light;
-      accent-color: var(--accent);
+      accent-color: var(--text);
     }
 
     :root[data-theme="dark"] {
-      /* Plain Black — classic dark editor, zero navy/slate */
-      --bg-shell: #101010;
-      --bg-toolbar: #151515;
+      /* Plain Matte Black — calm minimal dark editor */
+      --bg-shell: #141414;
+      --bg-toolbar: #141414;
       --bg-pane: #0c0c0c;
-      --bg-pane-hdr: #151515;
+      --bg-pane-hdr: #141414;
       --bg-editor: #0c0c0c;
-      --bg-gutter: #151515;
+      --bg-gutter: #141414;
       --bg-input: #0c0c0c;
-      --bg-hover: #242424;
-      --bg-active: #272727;
-      --bg-chip: #1c1c1c;
+      --bg-hover: #1f1f1f;
+      --bg-active: #242424;
+      --bg-chip: #1a1a1a;
       --bg-banner: #141414;
       --bg-backdrop: rgb(0 0 0 / 0.65);
 
-      --border: #2e2e2e;
-      --border-strong: #505050;
+      --border: #262626;
+      --border-strong: #404040;
 
       --text: #e6e6e6;
       --text-muted: #999999;
-      --text-dim: #7c7c7c;
+      --text-dim: #7a7a7a;
 
-      --accent: #6ea0cf;
-      --accent-hover: #85b1da;
-      --accent-ink: #0c0c0c;
+      --accent: #FF5A1F;
+      --accent-hover: #e04c14;
+      --accent-ink: #ffffff;
 
       --err: #e06c6c;
       --err-bg: #261515;
@@ -130,15 +131,15 @@
       --diff-add-bg: #152418;
       --line-err-bg: #1a1111;
       --line-warn-bg: #191610;
-      --line-active-bg: #1d1d1d;
-      --line-flash-bg: #26323f;
-      --sel-bg: rgb(110 160 207 / 0.28);
+      --line-active-bg: #161616;
+      --line-flash-bg: #262626;
+      --sel-bg: rgb(230 230 230 / 0.18);
 
-      --sb-track: #151515;
-      --sb-thumb: #4f4f4f;
+      --sb-track: #141414;
+      --sb-thumb: #3c3c3c;
 
       color-scheme: dark;
-      accent-color: var(--accent);
+      accent-color: var(--text);
     }
 
     *, *::before, *::after {
@@ -1858,6 +1859,321 @@
         flex-basis: 120px;
       }
     }
+
+    /* ==== Minimal 3-Zone Declutter & Single Accent (#FF5A1F) ==== */
+    .btn:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 1px solid var(--border-strong);
+      outline-offset: 1px;
+    }
+    .btn[aria-pressed="true"] {
+      background: var(--bg-active);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    .file-item.selected {
+      background: var(--bg-active);
+      border-color: var(--border-strong);
+    }
+    .resizer-defs:hover, .resizer-defs.dragging,
+    .resizer-drawer:hover, .resizer-drawer.dragging {
+      background: var(--border-strong);
+    }
+    #btnRun {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    #btnRun:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    /* Hide noisy secondary toolbar controls (remain wired for Ctrl+K) */
+    .toolbar .tb-sep,
+    #layoutPreset,
+    .toolbar label.toggle-pill {
+      display: none;
+    }
+    .toolbar {
+      padding: 4px 10px;
+      gap: 6px;
+      background: var(--bg-toolbar);
+      border-block-end: 1px solid var(--border);
+    }
+    .version-badge {
+      color: var(--text-dim);
+      font-size: 11px;
+    }
+    .active-file-pill {
+      border-color: transparent;
+      color: var(--text-muted);
+      padding-inline: 2px;
+    }
+    .console-meta,
+    .iframe-banner,
+    .terminal-drawer.collapsed,
+    .defs-panel.collapsed ~ .resizer-defs {
+      display: none !important;
+    }
+    .editor-stack-body:has(.defs-panel.collapsed) .resizer-defs {
+      display: none;
+    }
+    .defs-panel.collapsed {
+      flex: 0 0 auto;
+    }
+    .defs-panel.collapsed .defs-hdr {
+      border-block-end: 0;
+    }
+    .defs-hdr .btn-sm {
+      padding: 1px 5px;
+    }
+    .defs-panel.collapsed .defs-hdr .pane-hdr-actions {
+      display: none;
+    }
+
+    /* Drawer bar & drag handle */
+    .resizer-drawer {
+      grid-area: rsdrawer;
+      block-size: 4px;
+      inline-size: 100%;
+      background: transparent;
+      border-block-start: 1px solid var(--border);
+      cursor: row-resize;
+      z-index: 2;
+    }
+    .drawer-shell {
+      grid-area: drawer;
+      display: flex;
+      flex-direction: column;
+      min-block-size: 0;
+      min-inline-size: 0;
+      overflow: hidden;
+      background: var(--bg-pane);
+      border-block-start: 1px solid var(--border);
+    }
+    .drawer-bar {
+      display: flex;
+      align-items: stretch;
+      background: var(--bg-pane-hdr);
+      border-block-end: 1px solid var(--border);
+      block-size: 29px;
+      flex: none;
+      padding-inline-end: 6px;
+      gap: 2px;
+    }
+    .drawer-tabs {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+    }
+    .drawer-tab {
+      position: relative;
+      border: 0;
+      border-inline-end: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      padding: 0 12px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .drawer-tab:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
+    .drawer-tab[aria-selected="true"] {
+      background: var(--bg-pane);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .drawer-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 2px solid var(--accent);
+    }
+    .drawer-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-inline-start: auto;
+    }
+    .drawer-body {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-block-size: 0;
+      min-inline-size: 0;
+      overflow: hidden;
+    }
+
+    /* Desktop (> 900px): calm 3-zone grid */
+    @media (min-width: 901px) {
+      .workspace,
+      .workspace[data-layout="focus"],
+      .workspace[data-layout="mirror"],
+      .workspace[data-layout="preview"] {
+        grid-template-columns: var(--w-sidebar) 1px minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) 4px var(--h-drawer);
+        grid-template-areas:
+          "explorer rs1 editor"
+          "explorer rs1 rsdrawer"
+          "explorer rs1 drawer";
+      }
+      .workspace .resizer-1 {
+        border-inline-end: 0;
+        background: var(--border);
+        cursor: col-resize;
+      }
+      .workspace .resizer-2,
+      .workspace .resizer-3 {
+        display: none !important;
+      }
+      .workspace .explorer-pane {
+        display: flex !important;
+      }
+      .workspace[data-sidebar="closed"] {
+        grid-template-columns: 0px 0px minmax(0, 1fr) !important;
+      }
+      .workspace[data-sidebar="closed"] .explorer-pane,
+      .workspace[data-sidebar="closed"] .resizer-1 {
+        display: none !important;
+      }
+      .workspace[data-drawer="closed"] {
+        grid-template-rows: minmax(0, 1fr) 0px 29px !important;
+      }
+      .workspace[data-drawer="closed"] .resizer-drawer,
+      .workspace[data-drawer="closed"] .drawer-body {
+        display: none !important;
+      }
+      .workspace[data-drawer="closed"] .drawer-bar {
+        border-block-end: 0;
+      }
+      .drawer-body > .pane {
+        flex: 1 1 auto;
+        inline-size: 100%;
+        block-size: 100%;
+        min-block-size: 0;
+        border: 0;
+      }
+      .drawer-body > .right-pane > .pane-hdr,
+      .drawer-body > .preview-pane > .pane-hdr {
+        display: none;
+      }
+      .drawer-body .dual-container {
+        flex-direction: row !important;
+      }
+      .drawer-body .dual-container > .sub-pane {
+        border: 0;
+      }
+      .workspace[data-drawer-tab="console"] .drawer-body > .preview-pane,
+      .workspace[data-drawer-tab="console"] .drawer-body .sub-pane-diag {
+        display: none !important;
+      }
+      .workspace[data-drawer-tab="console"] .drawer-body > .right-pane,
+      .workspace[data-drawer-tab="console"] .drawer-body .sub-pane-console {
+        display: flex !important;
+      }
+      .workspace[data-drawer-tab="diagnostics"] .drawer-body > .preview-pane,
+      .workspace[data-drawer-tab="diagnostics"] .drawer-body .sub-pane-console {
+        display: none !important;
+      }
+      .workspace[data-drawer-tab="diagnostics"] .drawer-body > .right-pane,
+      .workspace[data-drawer-tab="diagnostics"] .drawer-body .sub-pane-diag {
+        display: flex !important;
+        flex: 1 1 auto;
+      }
+      .workspace[data-drawer-tab="diagnostics"] .drawer-body .sub-pane-diag {
+        flex-direction: row;
+      }
+      .workspace[data-drawer-tab="diagnostics"] .drawer-body .mirror-list {
+        flex: 1 1 55%;
+        min-inline-size: 0;
+      }
+      .workspace[data-drawer-tab="diagnostics"] .drawer-body .ai-box {
+        flex: 0 0 340px;
+        max-block-size: none;
+        border-block-start: 0;
+        border-inline-start: 1px solid var(--border);
+      }
+      .workspace[data-drawer-tab="preview"] .drawer-body > .right-pane {
+        display: none !important;
+      }
+      .workspace[data-drawer-tab="preview"] .drawer-body > .preview-pane {
+        display: flex !important;
+      }
+      .drawer-body .sub-pane > .pane-hdr {
+        padding: 3px 8px;
+      }
+      .drawer-body .url-bar {
+        padding: 4px 8px;
+      }
+      .app-shell {
+        grid-template-rows: auto minmax(0, 1fr) auto auto;
+        grid-template-areas:
+          "toolbar"
+          "workspace"
+          "terminal"
+          "statusbar";
+      }
+      .statusbar {
+        background: var(--bg-toolbar);
+        border-block-start: 1px solid var(--border);
+        color: var(--text-dim);
+      }
+    }
+
+    /* Mobile (<= 900px): keep 4-tab bottom bar + slim 1-row quick-insert bar */
+    @media (max-width: 900px) {
+      .resizer-drawer,
+      .drawer-bar,
+      #btnToggleSidebar {
+        display: none !important;
+      }
+      .drawer-shell {
+        display: contents;
+      }
+      .drawer-body {
+        display: contents;
+      }
+      .drawer-body > .pane {
+        display: none !important;
+        flex: 1 1 auto;
+        inline-size: 100%;
+        block-size: 100%;
+      }
+      .workspace[data-mobile-pane="rightpane"] .drawer-body > .right-pane,
+      .workspace[data-mobile-pane="preview"] .drawer-body > .preview-pane {
+        display: flex !important;
+      }
+      .workspace[data-mobile-pane="rightpane"] .sub-pane-diag {
+        display: none;
+      }
+      .mobile-syntax-bar {
+        padding: 4px 6px;
+        gap: 4px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        background: var(--bg-toolbar);
+        border-block-start: 1px solid var(--border);
+      }
+      .mobile-syntax-bar button {
+        flex: 0 0 auto;
+        padding: 4px 9px;
+        font-size: 12px;
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        background: var(--bg-pane);
+        color: var(--text);
+      }
+      .mobile-nav button[aria-pressed="true"] {
+        border-block-end: 2px solid var(--accent);
+      }
+      .defs-panel.collapsed {
+        flex: 0 0 auto;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1865,12 +2181,13 @@
     <!-- Top Toolbar -->
     <header class="toolbar" aria-label="Sutra Studio toolbar">
       <div class="brand">
+        <button type="button" class="btn btn-sm btn-icon" id="btnToggleSidebar" title="Toggle sidebar" aria-expanded="true">&#9776;</button>
         <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M16.5 7.2C15.7 5.8 14.1 5 12 5c-2.6 0-4.4 1.3-4.4 3.3 0 2 1.6 2.8 4.4 3.5 2.9.6 4.6 1.5 4.6 3.7 0 2.2-2 3.5-4.7 3.5-2.3 0-4.1-.9-4.9-2.4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/>
           <line x1="2" y1="12" x2="22" y2="12" stroke="currentColor" stroke-width="2.2"/>
         </svg>
         <span>Sutra Studio</span>
-        <span class="version-badge">v7.2</span>
+        <span class="version-badge">v8.0</span>
       </div>
 
       <span class="tb-sep" aria-hidden="true"></span>
@@ -1920,21 +2237,21 @@
         <button type="button" class="btn" id="btnTheme" title="Toggle white / black theme">Black</button>
         <button type="button" class="status-pill offline" id="connPill" title="Click to retry backend connection">
           <span class="status-dot"></span>
-          <span id="connText">Connecting...</span>
+          <span id="connText">Offline</span>
         </button>
       </div>
     </header>
 
     <!-- Mobile Pane Switcher (bottom bar on <= 900px) -->
     <nav class="mobile-nav" id="mobileNav" aria-label="Workspace panes">
-      <button type="button" data-mpane="explorer" aria-pressed="false">Files/Libs</button>
+      <button type="button" data-mpane="explorer" aria-pressed="false">Files</button>
       <button type="button" data-mpane="editor" aria-pressed="true">Code</button>
       <button type="button" data-mpane="rightpane" aria-pressed="false">Console</button>
       <button type="button" data-mpane="preview" aria-pressed="false">Preview</button>
     </nav>
 
     <!-- Main Multi-Pane Workspace -->
-    <main class="workspace" id="workspace" data-layout="spyder" data-mobile-pane="editor">
+    <main class="workspace" id="workspace" data-layout="spyder" data-mobile-pane="editor" data-sidebar="open" data-drawer="open" data-drawer-tab="console">
       <!-- Left Sidebar: Files | Libraries -->
       <aside class="pane explorer-pane" aria-label="File explorer and standard libraries">
         <div class="sidebar-tabs" role="tablist" aria-label="Sidebar views">
@@ -2021,9 +2338,9 @@
           <div class="resizer-defs" id="rsDefs" role="separator" aria-orientation="horizontal" aria-label="Resize definitions panel"></div>
 
           <!-- Docked Custom Definitions Sub-File (.defs.sutra) -->
-          <div class="defs-panel" id="defsPanel">
+          <div class="defs-panel collapsed" id="defsPanel">
             <div class="pane-hdr defs-hdr">
-              <button type="button" class="btn btn-sm btn-icon" id="btnToggleDefs" aria-expanded="true" title="Collapse/expand definitions sub-file">&#9662;</button>
+              <button type="button" class="btn btn-sm btn-icon" id="btnToggleDefs" aria-expanded="false" title="Collapse/expand definitions sub-file">&#9656;</button>
               <span class="defs-title">DEFS</span>
               <span class="defs-badge" id="defsPathLabel" title="demo.defs.sutra">demo.defs.sutra</span>
               <div class="pane-hdr-actions">
@@ -2049,6 +2366,23 @@
 
       <div class="resizer resizer-2" id="rs2" role="separator" aria-orientation="vertical" aria-label="Resize output pane"></div>
 
+      <div class="resizer-drawer" id="rsDrawer" role="separator" aria-orientation="horizontal" aria-label="Resize bottom drawer"></div>
+
+      <!-- Zone 3: Single Collapsible Bottom Drawer (Console | Preview | Diagnostics) -->
+      <section class="drawer-shell" id="bottomDrawer" aria-label="Console, preview, and diagnostics drawer">
+        <div class="drawer-bar" id="drawerBar">
+          <div class="drawer-tabs" role="tablist" aria-label="Drawer views">
+            <button type="button" role="tab" class="drawer-tab" data-dtab="console" aria-selected="true">Console</button>
+            <button type="button" role="tab" class="drawer-tab" data-dtab="preview" aria-selected="false">Preview</button>
+            <button type="button" role="tab" class="drawer-tab" data-dtab="diagnostics" aria-selected="false">Diagnostics</button>
+          </div>
+          <div class="drawer-actions">
+            <button type="button" class="btn btn-sm" id="btnDrawerTerm" title="Toggle integrated terminal (Ctrl+`)">Terminal</button>
+            <button type="button" class="btn btn-sm btn-icon" id="btnToggleDrawer" aria-expanded="true" title="Collapse/expand bottom drawer">&#9662;</button>
+          </div>
+        </div>
+        <div class="drawer-body">
+
       <!-- Center-Right: Dual Parallel Sub-Panes -->
       <section class="pane right-pane" aria-label="Output console, code mirror, and local AI bridge">
         <div class="pane-hdr">
@@ -2063,9 +2397,9 @@
 
         <div class="dual-container" id="dualContainer">
           <!-- Sub-pane A: Live Output & Console -->
-          <div class="sub-pane" aria-label="Live output and console">
+          <div class="sub-pane sub-pane-console" aria-label="Live output and console">
             <div class="pane-hdr">
-              <span>A &middot; Console</span>
+              <span>Console</span>
               <div class="pane-hdr-actions">
                 <button type="button" class="btn btn-sm" id="btnCopyOut">Copy</button>
                 <button type="button" class="btn btn-sm" id="btnClearOut">Clear</button>
@@ -2081,7 +2415,7 @@
           </div>
 
           <!-- Sub-pane B: Parallel Code Mirror & Local AI Bridge -->
-          <div class="sub-pane" aria-label="Parallel code mirror and local AI bridge">
+          <div class="sub-pane sub-pane-diag" aria-label="Parallel code mirror and local AI bridge">
             <div class="pane-hdr">
               <span>B &middot; Parallel Mirror &amp; AI</span>
               <div class="pane-hdr-actions">
@@ -2116,7 +2450,7 @@
                 </div>
                 <div class="ai-row">
                   <input type="text" class="ctrl" id="aiPrompt" placeholder="Ask about errors..." aria-label="AI prompt" title="Ask the local AI model or built-in hint engine">
-                  <button type="button" class="btn btn-sm btn-primary" id="btnAiAsk">Ask AI</button>
+                  <button type="button" class="btn btn-sm" id="btnAiAsk">Ask AI</button>
                 </div>
                 <div class="ai-row">
                   <button type="button" class="btn btn-sm" data-ai-quick="Explain the current compiler diagnostics and suggest minimal fixes.">Explain errors</button>
@@ -2164,18 +2498,19 @@
           <iframe id="previewFrame" class="preview-frame" title="Live web and WASM preview" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe>
         </div>
       </section>
+        </div>
+      </section>
     </main>
 
     <!-- Mobile Quick-Insert Syntax Bar (visible <= 900px on Code pane) -->
     <div class="mobile-syntax-bar" id="mobileSyntaxBar" role="toolbar" aria-label="Quick insert Sutra syntax">
       <button type="button" data-qins="allow ">allow</button>
-      <button type="button" data-qins="to ">to</button>
       <button type="button" data-qins="when ">when</button>
       <button type="button" data-qins="show ">show</button>
       <button type="button" data-qins="set ">set</button>
-      <button type="button" data-qins="give back ">give back</button>
+      <button type="button" data-qins="to ">to</button>
       <button type="button" data-qins=":">:</button>
-      <button type="button" data-qins="    ">Tab(4)</button>
+      <button type="button" data-qins="    ">Indent</button>
     </div>
 
     <!-- Bottom Collapsible Integrated Terminal Drawer -->
@@ -2213,7 +2548,7 @@
       <span id="sbCompileMs">compile: —</span>
       <span id="sbDefs">Defs: 0 symbols</span>
       <span class="sb-right">
-        <span id="sbMode">Sutra v7.2</span>
+        <span id="sbMode">Sutra v8.0</span>
         <span id="sbScope">Scope: Workspace</span>
         <span id="sbHints">Ctrl+K Commands &middot; Ctrl+Enter Run &middot; Ctrl+S Save</span>
       </span>
@@ -2264,7 +2599,7 @@
     (() => {
       "use strict";
 
-      /* ---- Constants: Sutra v7.2 vocabulary ---- */
+      /* ---- Constants: Sutra v8.0 vocabulary ---- */
       const SUTRA_KEYWORDS = [
         "to", "give", "back", "set", "create", "make", "be", "if", "when", "otherwise", "else",
         "while", "repeat", "times", "try", "fails", "it", "use", "defs", "define", "keep", "as",
@@ -2290,11 +2625,11 @@
       /* ---- Offline Demo Workspace ---- */
       const DEMO_FILES = {
         "demo.sutra": [
-          "# Sutra v7.2 Interactive Studio Demo",
+          "# Sutra v8.0 Interactive Studio Demo",
           "allow screen",
           'use defs "demo.defs.sutra"',
           "",
-          "define app_title as \"Sutra Studio v7.2\"",
+          "define app_title as \"Sutra Studio v8.0\"",
           'keep greeting as "Namaste"',
           "",
           "to compute_score with n:",
@@ -3937,6 +4272,9 @@ else{
         state.lastPreviewUrl = null;
         $("previewModeBadge").textContent = modeLabel;
         $("previewUrl").value = `about:preview/${modeLabel}`;
+        if (modeLabel !== "ready" && typeof window.__sutraSetDrawerTab === "function") {
+          window.__sutraSetDrawerTab("preview", true);
+        }
       }
 
       function navigatePreviewUrl(raw, pushHist = true) {
@@ -4242,6 +4580,28 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
             };
             rsDefs.addEventListener("pointermove", move);
             rsDefs.addEventListener("pointerup", up);
+          });
+        }
+        const rsDrawer = $("rsDrawer");
+        if (rsDrawer) {
+          rsDrawer.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            rsDrawer.setPointerCapture(e.pointerId);
+            rsDrawer.classList.add("dragging");
+            const startY = e.clientY;
+            const startH = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--h-drawer"), 10) || 190;
+            const move = (ev) => {
+              const h = Math.max(90, Math.min(520, startH + (startY - ev.clientY)));
+              document.documentElement.style.setProperty("--h-drawer", `${h}px`);
+            };
+            const up = () => {
+              rsDrawer.classList.remove("dragging");
+              rsDrawer.removeEventListener("pointermove", move);
+              rsDrawer.removeEventListener("pointerup", up);
+              saveSplits();
+            };
+            rsDrawer.addEventListener("pointermove", move);
+            rsDrawer.addEventListener("pointerup", up);
           });
         }
         const rsTerm = $("rsTerm");
@@ -4727,16 +5087,63 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
           });
         });
 
-        // Fallback click-outside dismiss for browsers without <dialog closedby="any"> (Safari)
-        if (!("closedBy" in HTMLDialogElement.prototype)) {
-          const dlg = $("dlgCmd");
+        // Minimal 3-zone sidebar & bottom drawer controls
+        const ws = $("workspace");
+        function setDrawerOpen(open) {
+          ws.setAttribute("data-drawer", open ? "open" : "closed");
+          const tb = $("btnToggleDrawer");
+          if (tb) {
+            tb.setAttribute("aria-expanded", String(open));
+            tb.textContent = open ? "▾" : "▸";
+          }
+        }
+        window.__sutraSetDrawerTab = function (tab, forceOpen = false) {
+          const valid = ["console", "preview", "diagnostics"];
+          const next = valid.includes(tab) ? tab : "console";
+          const curTab = ws.getAttribute("data-drawer-tab");
+          const curOpen = ws.getAttribute("data-drawer") !== "closed";
+          if (!forceOpen && curOpen && curTab === next) {
+            setDrawerOpen(false);
+            return;
+          }
+          ws.setAttribute("data-drawer-tab", next);
+          document.querySelectorAll("[data-dtab]").forEach((b) => {
+            b.setAttribute("aria-selected", String(b.getAttribute("data-dtab") === next));
+          });
+          setDrawerOpen(true);
+        };
+        document.querySelectorAll("[data-dtab]").forEach((btn) => {
+          btn.addEventListener("click", () => window.__sutraSetDrawerTab(btn.getAttribute("data-dtab"), false));
+        });
+        const btnToggleDrawer = $("btnToggleDrawer");
+        if (btnToggleDrawer) {
+          btnToggleDrawer.addEventListener("click", () => setDrawerOpen(ws.getAttribute("data-drawer") === "closed"));
+        }
+        const btnDrawerTerm = $("btnDrawerTerm");
+        if (btnDrawerTerm) {
+          btnDrawerTerm.addEventListener("click", () => toggleTerminal());
+        }
+        const btnToggleSidebar = $("btnToggleSidebar");
+        if (btnToggleSidebar) {
+          btnToggleSidebar.addEventListener("click", () => {
+            const open = ws.getAttribute("data-sidebar") === "closed";
+            ws.setAttribute("data-sidebar", open ? "open" : "closed");
+            btnToggleSidebar.setAttribute("aria-expanded", String(open));
+          });
+        }
+
+        // Unconditional backdrop click/tap dismiss for <dialog id="dlgCmd"> (iOS Safari / WebKit)
+        const dlgCmd = $("dlgCmd");
+        if (dlgCmd) {
           let downOutside = false;
           const isOutside = (ev) => {
-            const r = dlg.getBoundingClientRect();
+            if (ev.target !== dlgCmd) return false;
+            const r = dlgCmd.getBoundingClientRect();
             return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
           };
-          dlg.addEventListener("pointerdown", (ev) => { downOutside = isOutside(ev); });
-          dlg.addEventListener("pointerup", (ev) => { if (downOutside && isOutside(ev)) dlg.close("cancel"); });
+          dlgCmd.addEventListener("pointerdown", (ev) => { downOutside = isOutside(ev); });
+          dlgCmd.addEventListener("pointerup", (ev) => { if (downOutside && isOutside(ev)) dlgCmd.close("cancel"); });
+          dlgCmd.addEventListener("click", (ev) => { if (isOutside(ev)) dlgCmd.close("cancel"); });
         }
 
         // Global shortcuts
@@ -4783,7 +5190,7 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
           // Ensure an editable tab exists even in empty dir
           state.tabs.push({
             path: joinPath(state.currentDir, "scratch.sutra"),
-            content: '# Sutra v7.2 Scratchpad\nallow screen\nshow "Hello from Sutra Studio!"\n',
+            content: '# Sutra v8.0 Scratchpad\nallow screen\nshow "Hello from Sutra Studio!"\n',
             savedContent: "",
             defsPath: joinPath(state.currentDir, "scratch.defs.sutra"),
             defsContent: "# Paired custom definitions\n",

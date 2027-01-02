@@ -269,18 +269,31 @@ for err in errors:
     e.setdefault("hint", "")
     remapped.append(e)
 
-out_obj = {"ok": ok and len(remapped) == 0, "errors": remapped}
+fatal = [e for e in remapped if str(e.get("severity", "error")).lower() != "warning"]
+warns = [e for e in remapped if str(e.get("severity", "error")).lower() == "warning"]
+out_obj = {"ok": ok and len(fatal) == 0, "errors": remapped}
 
 if want_json:
     print(json.dumps(out_obj))
 else:
     if out_obj["ok"]:
+        warn_suffix = f", {len(warns)} warning" + ("" if len(warns) == 1 else "s") if warns else ""
         if defs_lines > 0 and defs_label:
-            print(f"[OK] {src_label} (+ {defs_label}) — 0 errors")
+            print(f"[OK] {src_label} (+ {defs_label}) — 0 errors{warn_suffix}")
         else:
-            print(f"[OK] {src_label} — 0 errors")
+            print(f"[OK] {src_label} — 0 errors{warn_suffix}")
+        for e in warns:
+            code = e.get("code", "W000")
+            f = e.get("file", src_label)
+            ln = e.get("line", 1)
+            col = e.get("col", 1)
+            msg = e.get("message", "")
+            hint = e.get("hint", "")
+            print(f"  WARNING {code} at {f}:{ln}:{col} — {msg}")
+            if hint:
+                print(f"    hint: {hint}")
     else:
-        count = len(remapped)
+        count = len(fatal) if fatal else len(remapped)
         noun = "error" if count == 1 else "errors"
         print(f"[FAIL] {src_label} ({count} {noun})")
         for e in remapped:
@@ -302,7 +315,7 @@ PY
 
     if command -v jq >/dev/null 2>&1; then
         local ok_val
-        ok_val="$(jq -r '.ok // false' "$json_file")"
+        ok_val="$(jq -r '((.ok // false) == true) and (([(.errors // [])[] | select(((.severity // "error") | ascii_downcase) != "warning")] | length) == 0)' "$json_file")"
         if [ "$want_json" = "1" ]; then
             if [ "$defs_lines" -gt 0 ] && [ -n "$defs_label" ]; then
                 jq --arg src "$src_label" --arg defs "$defs_label" --argjson dl "$defs_lines" '
@@ -313,20 +326,35 @@ PY
                             . + {file: $src, line: ((.line // 1) - $dl)}
                         end
                     ))
+                    | .ok = (((.ok // false) == true) and (([(.errors // [])[] | select(((.severity // "error") | ascii_downcase) != "warning")] | length) == 0))
                 ' "$json_file"
             else
-                cat "$json_file"
+                jq '.ok = (((.ok // false) == true) and (([(.errors // [])[] | select(((.severity // "error") | ascii_downcase) != "warning")] | length) == 0))' "$json_file"
             fi
         else
             if [ "$ok_val" = "true" ]; then
+                local wcount
+                wcount="$(jq -r '[(.errors // [])[] | select(((.severity // "error") | ascii_downcase) == "warning")] | length' "$json_file")"
                 if [ "$defs_lines" -gt 0 ] && [ -n "$defs_label" ]; then
-                    echo "[OK] $src_label (+ $defs_label) — 0 errors"
+                    echo "[OK] $src_label (+ $defs_label) — 0 errors (${wcount} warning(s))"
                 else
-                    echo "[OK] $src_label — 0 errors"
+                    echo "[OK] $src_label — 0 errors (${wcount} warning(s))"
+                fi
+                if [ "$wcount" -gt 0 ]; then
+                    jq -r --arg src "$src_label" --arg defs "$defs_label" --argjson dl "$defs_lines" '
+                        (.errors // [])[] |
+                        select(((.severity // "error") | ascii_downcase) == "warning") |
+                        (if ($dl > 0 and $defs != "" and ((.line // 1) <= $dl))
+                         then {f: $defs, l: (.line // 1)}
+                         else {f: $src, l: ((.line // 1) - (if $dl > 0 then $dl else 0 end))}
+                         end) as $loc |
+                        "  WARNING \(.code // "W000") at \($loc.f):\($loc.l):\(.col // 1) — \(.message // "")" +
+                        (if (.hint // "") != "" then "\n    hint: \(.hint)" else "" end)
+                    ' "$json_file"
                 fi
             else
                 local count
-                count="$(jq -r '(.errors // []) | length' "$json_file")"
+                count="$(jq -r '[(.errors // [])[] | select(((.severity // "error") | ascii_downcase) != "warning")] | length' "$json_file")"
                 echo "[FAIL] $src_label ($count error(s))"
                 jq -r --arg src "$src_label" --arg defs "$defs_label" --argjson dl "$defs_lines" '
                     (.errors // [])[] |

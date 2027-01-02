@@ -1,0 +1,148 @@
+# Sutra v8.0.0 Universal WebAssembly Kernel (compiled directly by Sutra -> site/sutra.wasm)
+# Zero C, zero Emscripten, zero LLVM, zero external dependencies.
+target wasm
+
+to sutra_add with a, b:
+    give back a plus b
+
+to sutra_sub with a, b:
+    give back a minus b
+
+to sutra_mul with a, b:
+    give back a times b
+
+to sutra_div with a, b:
+    if b is 0:
+        give back 0
+    give back a divided by b
+
+to sutra_rem with a, b:
+    if b is 0:
+        give back 0
+    give back a remainder b
+
+to sutra_eq with a, b:
+    if a is b:
+        give back 1
+    give back 0
+
+to sutra_neq with a, b:
+    if a is not b:
+        give back 1
+    give back 0
+
+to sutra_lt with a, b:
+    if a is less than b:
+        give back 1
+    give back 0
+
+to sutra_gt with a, b:
+    if a is more than b:
+        give back 1
+    give back 0
+
+to sutra_le with a, b:
+    if a is at most b:
+        give back 1
+    give back 0
+
+to sutra_ge with a, b:
+    if a is at least b:
+        give back 1
+    give back 0
+
+to sutra_op_cmp with op, a, b:
+    if op is 6:
+        give back sutra_eq of a, b
+    give back sutra_op_cmp2 of op, a, b
+
+to sutra_op_cmp2 with op, a, b:
+    if op is 7:
+        give back sutra_neq of a, b
+    give back sutra_op_cmp3 of op, a, b
+
+to sutra_op_cmp3 with op, a, b:
+    if op is 8:
+        give back sutra_lt of a, b
+    give back sutra_op_cmp4 of op, a, b
+
+to sutra_op_cmp4 with op, a, b:
+    if op is 9:
+        give back sutra_gt of a, b
+    give back sutra_op_cmp5 of op, a, b
+
+to sutra_op_cmp5 with op, a, b:
+    if op is 10:
+        give back sutra_le of a, b
+    give back sutra_ge of a, b
+
+to sutra_op_arith4 with op, a, b:
+    if op is 4:
+        give back sutra_div of a, b
+    give back sutra_op_arith5 of op, a, b
+
+to sutra_op_arith5 with op, a, b:
+    if op is 5:
+        give back sutra_rem of a, b
+    give back sutra_op_cmp of op, a, b
+
+to sutra_op_arith3 with op, a, b:
+    if op is 3:
+        give back a times b
+    give back sutra_op_arith4 of op, a, b
+
+to sutra_op_arith2 with op, a, b:
+    if op is 2:
+        give back a minus b
+    give back sutra_op_arith3 of op, a, b
+
+to sutra_eval_op with op, a, b:
+    if op is 1:
+        give back a plus b
+    give back sutra_op_arith2 of op, a, b
+
+to sutra_fib with n:
+    if n is at most 1:
+        give back n
+    give back (sutra_fib of (n minus 1)) plus (sutra_fib of (n minus 2))
+
+to sutra_fact with n:
+    if n is at most 1:
+        give back 1
+    give back n times (sutra_fact of (n minus 1))
+
+to sutra_pow with base, exp:
+    if exp is at most 0:
+        give back 1
+    give back base times (sutra_pow of base, (exp minus 1))
+
+to sutra_mac4 with a0, a1, a2, a3, b0, b1, b2, b3:
+    give back ((a0 times b0) plus (a1 times b1)) plus ((a2 times b2) plus (a3 times b3))
+
+to sutra_abs with x:
+    if x is less than 0:
+        give back 0 minus x
+    give back x
+
+to sutra_min with a, b:
+    if a is less than b:
+        give back a
+    give back b
+
+to sutra_max with a, b:
+    if a is more than b:
+        give back a
+    give back b
+
+to sutra_clamp with v, lo, hi:
+    give back sutra_min of (sutra_max of v, lo), hi
+
+to sutra_cap_allow with allowed, needed:
+    if allowed is at least needed:
+        give back 1
+    give back 0
+
+to sutra_cap_check with allowed, denied, needed:
+    if denied is at least needed:
+        give back 0
+    give back sutra_cap_allow of allowed, needed

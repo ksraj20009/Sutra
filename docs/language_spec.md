@@ -18,16 +18,17 @@ target check     # (10): multi-error structured JSON diagnostics
 ### Experimental / Emitted-Only Targets
 See [`../experimental/README.md`](../experimental/README.md) for verification gaps:
 ```sutra
-target verilog   # (2): Verilog-2001 RTL module output (emitted only)
-target arm64     # (7): standalone static AArch64 ELF64 (literal say/show/print; opcode-checked only)
-target cuda      # (8): CUDA C++ GPU kernels (relu, sigmoid, matmul; emitted only)
-target wgsl      # (9): WebGPU WGSL compute shaders (relu, sigmoid; emitted only)
+target verilog     # (2): Verilog-2001 RTL (multi-bit buses, bitwise ops, FSM state/when/next; CI: iverilog + verilator)
+target verilog_tb  # (11): Auto-generated Verilog-2001 testbench (_tb.v) for chip modules
+target arm64       # (7): standalone static AArch64 ELF64 (strings, int vars, arith, if/when, while/for, actions; CI: qemu-aarch64)
+target cuda        # (8): CUDA C++ GPU kernels (relu, sigmoid, matmul; emitted only)
+target wgsl        # (9): WebGPU WGSL compute shaders (relu, sigmoid; emitted only)
 ```
 
-## Compiler CLI Flags (`./sutra`, `368,856` bytes)
+## Compiler CLI Flags (`./sutra`, `400,232` bytes)
 - *(no args)* — reads Sutra source from `stdin`, writes compiled output to `stdout` (backward compatible).
-- `--version` — prints `Sutra v7.2.0` (exit `0`).
-- `--help` / `-h` — prints `Sutra v7.2.0 - self-hosted native compiler` usage summary (exit `0`).
+- `--version` — prints `Sutra v8.0.0` (exit `0`).
+- `--help` / `-h` — prints `Sutra v8.0.0 - self-hosted native compiler` usage summary (exit `0`).
 - `--libs` — native zero-libc `sys_getdents64` listing of sorted `*.sutra` modules inside `stdlib/` (least-privilege `allow folder "stdlib"`, exit `0`; prints `could not open stdlib directory` to `stderr` and exits `1` if missing).
 - `--check [<file>]` — multi-error check mode (`line N:C [E00X|W001] message (hint: ...)` to `stderr`; exit `0` when clean or warnings-only, `1` on errors).
 - `--check-json [<file>]` / `--check --json [<file>]` — emits `{"ok":bool,"errors":[{"line":N,"col":C,"severity":"error|warning","code":"E00X|W001","message":"...","hint":"..."}]}` to `stdout` (exit `0`; `"ok":true` when only `W001` warnings exist).
@@ -134,8 +135,8 @@ Pure-Sutra wrappers live in [`../stdlib/os.sutra`](../stdlib/os.sutra) and are s
 - **Hardware / RTL & Real-Time Robotics (`allow hw`):** `chip` (emitted-only Verilog-2001) and `realtime every <ms> ms for <cycles> cycles:` (monotonic `clock_gettime`/`clock_nanosleep`).
 - **Quantum Computing (`allow quantum`):** `quantum <1..8> qubits:` (`h`, `x`, `y`, `z`, `s`, `t`, `cnot`, `cz`, `swap`, `measure`), `target qasm` (OpenQASM 3.0), native SSE2 state-vector simulator (`qprob`, `qprob1`, projective `qmeas`).
 
-## Sutra Studio v7.2 (Plain White/Black Local & Offline PWA IDE)
-Served on `http://127.0.0.1:7420` by `studio/sutra_studio.sutra` (1,858 lines → `studio/sutra-studio`, **87,480 bytes** static x86-64 ELF64, recompiled cleanly by `Sutra v7.2.0`, 61/61 API & security checks passed; compile-time `STUDIO_PORT=7420`):
+## Sutra Studio v8.0 (Plain White/Black Local & Offline PWA IDE)
+Served on `http://127.0.0.1:7420` by `studio/sutra_studio.sutra` (1,858 lines → `studio/sutra-studio`, **87,607 bytes** static x86-64 ELF64, recompiled cleanly by `Sutra v8.0.0`; compile-time `STUDIO_PORT=7420`):
 - **Classic zero-build UI (`studio/ui/index.html` & `site/studio.html`):** plain `#ffffff` white default / `#0c0c0c` black toggle, sharp 0–2 px borders, zero gradients/pills, high-DPI monochrome `S` + line emblem, installable offline PWA (`site/manifest.json`, cache-first `site/sw.js`).
 - **Desktop & Chromebook (`> 900px`):** persisted resizable split panes (including horizontal `rsDefs` resizer above docked `.defs.sutra`), native `<dialog closedby="any">` Command Palette (`Ctrl+K` / `Cmd+K`), keyboard shortcuts (`Ctrl+Enter` Run, `Ctrl+S` Save, `Ctrl+Shift+C` Check), and status bar (`Ln:Col`, active target, clickable `E`/`W` diagnostics count, compile time in `ms`).
 - **Mobile & Tablet (`<= 900px`):** touch-friendly bottom navigation bar (**Files/Libs**, **Code**, **Console**, **Preview**) with safe-area insets and `44×44px` coarse-pointer targets, quick-insert Sutra syntax toolbar (`allow`, `to`, `when`, `show`, `set`, `give back`, `:`, `Tab(4)`), and offline `localStorage` draft autosave.

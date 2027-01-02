@@ -1,0 +1,68 @@
+# Showcase 14: 4-Lane Multiply-Accumulate (MAC) AI Accelerator Chip
+# Multi-bit buses, bitwise ops, FSM states, and auto-generated Verilog-2001 testbench.
+# Compile RTL:       ./sutra < apps/14_chip_mac_array.sutra > mac_array.v
+# Compile testbench: sed 's/^target verilog$/target verilog_tb/' apps/14_chip_mac_array.sutra | ./sutra > mac_array_tb.v
+# Simulate:          iverilog -g2001 -o mac_sim mac_array.v mac_array_tb.v && vvp mac_sim
+target verilog
+allow hw
+
+chip mac_array_4lane:
+    input clk
+    input rst
+    input start
+    input a0 size 8
+    input a1 size 8
+    input a2 size 8
+    input a3 size 8
+    input b0 size 8
+    input b1 size 8
+    input b2 size 8
+    input b3 size 8
+    output acc size 32
+    output tag size 8
+    output done
+
+    state IDLE, LOAD, COMPUTE, DONE
+
+    register p0 size 16
+    register p1 size 16
+    register p2 size 16
+    register p3 size 16
+
+    wire lane0 size 16 is a0 times b0
+    wire lane1 size 16 is a1 times b1
+    wire lane2 size 16 is a2 times b2
+    wire lane3 size 16 is a3 times b3
+    wire tag_mix size 8 is (a0 bit_xor b0) bit_or ((a1 bit_and b1) shift_left 1)
+
+    on clock:
+        if rst:
+            set acc to 0
+            set tag to 0
+            set done to 0
+            set p0 to 0
+            set p1 to 0
+            set p2 to 0
+            set p3 to 0
+            next IDLE
+        otherwise:
+            when IDLE:
+                set done to 0
+                if start:
+                    next LOAD
+            when LOAD:
+                set p0 to lane0
+                set p1 to lane1
+                set p2 to lane2
+                set p3 to lane3
+                set tag to tag_mix shift_right 1
+                next COMPUTE
+            when COMPUTE:
+                set acc to p0 plus p1 plus p2 plus p3
+                set done to 1
+                next DONE
+            when DONE:
+                if start:
+                    next LOAD
+                otherwise:
+                    next IDLE
