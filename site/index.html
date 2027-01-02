@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111111">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Sutra v8.0.0 — Plain-English Self-Hosted Language</title>
+  <title>Sutra v9.0.0 — Plain-English Self-Hosted Language</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="sutra_logo.svg">
   <link rel="icon" type="image/png" href="sutra_icon_192.png">
@@ -337,7 +337,7 @@
       <div class="brand">
         <img class="logo-img" id="siteLogo" src="sutra_logo.png" alt="Sutra logo">
         <div>
-          <h1>Sutra v8.0.0</h1>
+          <h1>Sutra v9.0.0</h1>
           <div class="tag">Zero-dependency, self-hosted plain-English compiler, AI sandbox &amp; offline Studio</div>
         </div>
       </div>
@@ -358,7 +358,7 @@
         Sutra compiles plain-English code through a 5-stage Pāṇinian pipeline
         (<code>padaccheda</code> → <code>anvaya</code> → <code>shodhana</code> →
         <code>anuvada</code> → <code>prayoga</code>) and one unified Kāraka-IR (K-IR).
-        The compiler (<code>400,232 bytes</code>) is a statically linked Linux x86-64 ELF64 binary written in Sutra itself —
+        The compiler (<code>481,016 bytes</code>) is a statically linked Linux x86-64 ELF64 binary written in Sutra itself —
         zero libc, zero LLVM, and zero external assembler or linker.
       </p>
 
@@ -368,7 +368,7 @@
           <span class="rec-kicker" id="recKicker">Recommended for your device</span>
           <span class="rec-status" id="recStatus">Detecting…</span>
         </div>
-        <h2 class="rec-title" id="recTitle" style="border:0;margin:0 0 6px;padding:0;">Sutra v8.0.0</h2>
+        <h2 class="rec-title" id="recTitle" style="border:0;margin:0 0 6px;padding:0;">Sutra v9.0.0</h2>
         <p id="recDesc" style="margin:0;font-size:14px;">Run Sutra instantly in your browser via <code>sutra.wasm</code> (1.3 KB, zero install) or choose your platform below.</p>
         <pre class="plat-cmd" id="recCmd" style="margin-top:10px;" hidden></pre>
         <div class="rec-actions" id="recActions">
@@ -387,7 +387,7 @@
       </p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Metric</th><th>Sutra v8.0.0 (Static ELF64)</th><th>Python 3 (Host)</th><th>Docker Container (Ref.)</th></tr></thead>
+          <thead><tr><th>Metric</th><th>Sutra v9.0.0 (Static ELF64)</th><th>Python 3 (Host)</th><th>Docker Container (Ref.)</th></tr></thead>
           <tbody>
             <tr><td><strong>Binary / Runtime Size</strong></td><td><code>12,949 bytes</code> (~12.6 KB, 0 shared libs)</td><td>System interpreter + stdlib</td><td>Tens–hundreds MB image*</td></tr>
             <tr><td><strong>Avg Cold-Start (20 runs)</strong></td><td><strong><code>0.46 ms</code></strong> (host-measured)</td><td><code>23.45 ms</code> (<strong>51.2× slower</strong>)</td><td>~100–500+ ms*</td></tr>
@@ -399,7 +399,7 @@
         *Docker values are general external reference estimates; Docker containers were not executed inside this benchmark host.
       </p>
 
-      <h2 id="platforms">All Platforms (v8.0.0 — Honest Support Matrix)</h2>
+      <h2 id="platforms">All Platforms (v9.0.0 — Honest Support Matrix)</h2>
       <p>
         No fake <code>.exe</code>, <code>.dmg</code>, or <code>.apk</code> binaries. Every card below reflects exactly what runs today on each device — and every modern browser runs the self-hosted <code>1,303</code>-byte <a href="playground.html"><code>sutra.wasm</code> Playground</a> with zero install.
       </p>
@@ -408,11 +408,11 @@
         <!-- 1. Linux x86-64 -->
         <article class="plat-card" data-os="linux">
           <h3><span>Linux x86-64</span><span class="plat-badge">Native ELF64</span></h3>
-          <p>Static zero-libc compiler (<code>400,232 B</code>), <code>sutractl</code>, 16 stdlib modules, Verilog/TB &amp; ARM64 emitters, and local Sutra Studio backend (<code>127.0.0.1:7420</code>).</p>
+          <p>Static zero-libc compiler (<code>481,016 B</code>), <code>sutractl</code>, 20 stdlib modules, Verilog/TB &amp; ARM64 emitters, and local Sutra Studio backend (<code>127.0.0.1:7420</code>).</p>
           <pre class="plat-cmd"><code>curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download</code></pre>
           <div class="plat-links">
-            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v8.0.0-linux-x86_64.tar.gz">.tar.gz</a> ·
-            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v8.0.0-linux-x86_64.zip">.zip</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v9.0.0-linux-x86_64.tar.gz">.tar.gz</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v9.0.0-linux-x86_64.zip">.zip</a> ·
             <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/SHA256SUMS.txt">SHA-256</a>
           </div>
         </article>
@@ -420,7 +420,7 @@
         <!-- 2. Windows 10/11 -->
         <article class="plat-card" data-os="windows">
           <h3><span>Windows 10/11</span><span class="plat-badge">WSL2 + WASM/PWA</span></h3>
-          <p>Run the native Linux binary inside WSL2 Ubuntu, or code zero-install in the <code>sutra.wasm</code> Playground / offline desktop PWA. Native PE32+ <code>.exe</code> is on the roadmap.</p>
+          <p>Emit standalone PE32+ <code>.exe</code> binaries via <code>target win64</code> (from Linux/WSL2, CI-executed on <code>windows-latest</code>), or code zero-install in the <code>sutra.wasm</code> Playground / offline PWA. The self-hosted compiler binary itself runs via WSL2.</p>
           <pre class="plat-cmd"><code>.\install\windows\sutra-windows.ps1</code></pre>
           <div class="plat-links">
             <a href="playground.html">Playground</a> ·
@@ -433,7 +433,7 @@
         <!-- 3. macOS -->
         <article class="plat-card" data-os="macos">
           <h3><span>macOS</span><span class="plat-badge">Container + WASM</span></h3>
-          <p>Auto-detects OrbStack, Colima, or Docker (<code>--platform linux/amd64</code>), or run the zero-install <code>sutra.wasm</code> Playground and Safari <strong>Add to Dock</strong> PWA. Native Mach-O is on the roadmap.</p>
+          <p>Emit Mach-O 64 binaries via <code>target macos_arm64</code> / <code>target macos_x64</code> (CI-executed on <code>macos-latest</code>), run the compiler via OrbStack/Colima/Docker, or use the zero-install <code>sutra.wasm</code> Playground and Safari <strong>Add to Dock</strong> PWA.</p>
           <pre class="plat-cmd"><code>./install/macos/install_macos.sh</code></pre>
           <div class="plat-links">
             <a href="playground.html">Playground</a> ·
@@ -479,18 +479,18 @@
         </article>
       </div>
 
-      <h2 id="downloads">Release Archives (v8.0.0)</h2>
+      <h2 id="downloads">Release Archives (v9.0.0)</h2>
       <p>
         Primary releases: <a href="https://github.com/ksraj20009/sutra-lang/releases/latest">github.com/ksraj20009/sutra-lang/releases/latest</a>
         · Sutra repository: <a href="https://github.com/ksraj20009/Sutra">github.com/ksraj20009/Sutra</a>
       </p>
       <ul>
         <li>
-          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v8.0.0-linux-x86_64.tar.gz">sutra-v8.0.0-linux-x86_64.tar.gz</a>
-          — Native compiler, <code>sutractl</code>, Sutra Studio, 16 stdlib modules, 15 showcase apps, benchmark script, docs, assets, and installers
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v9.0.0-linux-x86_64.tar.gz">sutra-v9.0.0-linux-x86_64.tar.gz</a>
+          — Native compiler, <code>sutractl</code>, Sutra Studio, 20 stdlib modules, 18 showcase apps, benchmark script, docs, assets, and installers
         </li>
         <li>
-          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v8.0.0-linux-x86_64.zip">sutra-v8.0.0-linux-x86_64.zip</a>
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v9.0.0-linux-x86_64.zip">sutra-v9.0.0-linux-x86_64.zip</a>
           — Same Linux x86-64 release in ZIP format
         </li>
         <li>
@@ -556,14 +556,14 @@
         <div class="wasm-meta" id="wasmMeta"></div>
       </div>
 
-      <h2 id="syntax">Syntax Example (v8.0.0)</h2>
+      <h2 id="syntax">Syntax Example (v9.0.0)</h2>
       <pre><code><span class="com"># hello_v8.sutra</span>
 <span class="kw">allow screen</span>
 
 <span class="kw">shared list of text</span> log <span class="kw">size</span> <span class="num">2</span>
 <span class="kw">set</span> a <span class="kw">to</span> <span class="num">17</span>
 <span class="kw">set</span> b <span class="kw">to</span> <span class="num">25</span>
-<span class="kw">set item</span> <span class="num">0</span> <span class="kw">of</span> log <span class="kw">to</span> (<span class="str">"Sutra"</span> <span class="kw">plus</span> <span class="str">" v8.0"</span>)
+<span class="kw">set item</span> <span class="num">0</span> <span class="kw">of</span> log <span class="kw">to</span> (<span class="str">"Sutra"</span> <span class="kw">plus</span> <span class="str">" v9.0"</span>)
 <span class="kw">set item</span> <span class="num">1</span> <span class="kw">of</span> log <span class="kw">to</span> (<span class="str">"Zero"</span> <span class="kw">plus</span> <span class="str">" deps"</span>)
 
 <span class="kw">for each</span> entry <span class="kw">in</span> log:
@@ -580,12 +580,12 @@
       <p class="note">
         <strong>Cross-toolchain CI &amp; experimental:</strong> <code>target verilog</code> + <code>target verilog_tb</code> (multi-bit buses, bitwise ops, FSM states, auto-generated <code>_tb.v</code> — verified in CI with <code>iverilog</code> &amp; <code>verilator</code>) and
         <code>target arm64</code> (<code>EM_AARCH64=183</code>: strings, int vars, arithmetic, <code>if</code>/<code>when</code>/<code>otherwise</code>, <code>while</code>/<code>for</code>, <code>to</code> actions + <code>give back</code>, <code>itoa64</code> — verified in CI with <code>qemu-aarch64</code>).
-        <code>target cuda</code> and <code>target wgsl</code> are emitted-only. Native PE32+ <code>.exe</code> / Mach-O, TLS 1.3/HTTPS, direct X11/Wayland/Win32 pixel GUI, and bare-metal kernel drivers are deferred.
+        <code>target win64</code> (PE32+), <code>target macos_arm64</code>/<code>macos_x64</code> (Mach-O 64), and <code>target freestanding</code> (Multiboot2 ELF32) emit natively from Linux x86-64. <code>target cuda</code> and <code>target wgsl</code> perform real AST/K-IR kernel lowering (emitted-only; requires GPU runtime). Pure-assembly TLS 1.3/HTTPS and native X11/Wayland/Win32 windowing GUIs are deferred.
       </p>
     </main>
 
     <footer>
-      <span>Sutra v8.0.0 — MIT License</span>
+      <span>Sutra v9.0.0 — MIT License</span>
       <span><a href="https://github.com/ksraj20009/sutra-lang">sutra-lang</a> · <a href="https://github.com/ksraj20009/Sutra">Sutra</a> · <a href="playground.html">Playground</a> · <a href="https://github.com/ksraj20009/sutra-lang/blob/main/experimental/README.md">Experimental targets</a></span>
     </footer>
   </div>
@@ -632,16 +632,16 @@
         linux: {
           label: "Linux x86-64",
           badge: "Native ELF64",
-          title: "Install Sutra v8.0.0 natively on Linux",
-          desc: "Zero libc, zero dependencies — direct static x86-64 binary (400,232 B), sutractl, 16 libraries, AI sandbox wedge, and local Sutra Studio.",
+          title: "Install Sutra v9.0.0 natively on Linux",
+          desc: "Zero libc, zero dependencies — direct static x86-64 binary (481,016 B), sutractl, 20 libraries, AI sandbox wedge, and local Sutra Studio.",
           cmd: "curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download",
-          href: "https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v8.0.0-linux-x86_64.tar.gz",
+          href: "https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v9.0.0-linux-x86_64.tar.gz",
           linkText: "Download .tar.gz"
         },
         windows: {
           label: "Windows",
           badge: "WSL2 + WASM/PWA",
-          title: "Use Sutra v8.0.0 on Windows 10/11",
+          title: "Use Sutra v9.0.0 on Windows 10/11",
           desc: "Run the native Linux binary inside WSL2 via PowerShell, or code instantly in the sutra.wasm Browser Playground / offline PWA.",
           cmd: ".\\install\\windows\\sutra-windows.ps1",
           href: "https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/windows/sutra-windows.ps1",
@@ -650,7 +650,7 @@
         macos: {
           label: "macOS",
           badge: "Container + WASM",
-          title: "Use Sutra v8.0.0 on macOS",
+          title: "Use Sutra v9.0.0 on macOS",
           desc: "Auto-detects OrbStack, Colima, or Docker (--platform linux/amd64). Or use the sutra.wasm Playground and Safari Add to Dock PWA.",
           cmd: "./install/macos/install_macos.sh",
           href: "https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/macos/install_macos.sh",
@@ -659,7 +659,7 @@
         chromeos: {
           label: "ChromeOS / Chromebook",
           badge: "Crostini + WASM",
-          title: "Use Sutra v8.0.0 on Chromebook",
+          title: "Use Sutra v9.0.0 on Chromebook",
           desc: "x86-64 Chromebooks can install natively inside Linux (Crostini). ARM Chromebooks can run sutra.wasm or install the offline Chrome PWA.",
           cmd: "curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download",
           href: "studio.html",

@@ -168,6 +168,33 @@ shared a64_str_count
 shared list a64_vtok_save size 32
 shared list v_fsm_tok size 64
 shared v_fsm_count
+# ---- v9 globals: allow all, cross-OS targets, ARM64 OS ABI, PE/Mach-O/freestanding scratch
+shared all_ok
+shared a64_os
+shared list pe_vtok size 32
+shared pe_vcount
+shared list pe_str_at size 128
+shared list pe_str_tok size 128
+shared pe_str_count
+shared list pe_bl_at size 256
+shared pe_bl_count
+shared list pe_fn_tok size 64
+shared list pe_fn_row size 64
+shared list pe_fn_end size 64
+shared list pe_fn_addr size 64
+shared list pe_fn_npar size 64
+shared list pe_fn_par0 size 64
+shared list pe_fn_par1 size 64
+shared list pe_fn_par2 size 64
+shared list pe_fn_par3 size 64
+shared pe_fn_count
+shared list pe_call_at size 256
+shared list pe_call_fn size 256
+shared pe_call_count
+shared pe_rdata_base
+shared pe_code_base
+shared pe_data_rva
+shared mx_os
 
 # ---- v4 multi-file use import tracking
 shared bytes used_names size 20000
@@ -755,7 +782,39 @@ to split:
                 set s to i
                 set v to 0
                 set num_bad to 0
-                if c is 45:
+                if c is 48 and (i plus 1) is less than length and (byte (i plus 1) of source is 120 or byte (i plus 1) of source is 88):
+                    increase i by 2
+                    set hdigits to 0
+                    while i is less than length and hdigits is less than 16:
+                        set hc to byte i of source
+                        set hd to -1
+                        if hc is at least 48 and hc is at most 57:
+                            set hd to hc minus 48
+                        otherwise if hc is at least 97 and hc is at most 102:
+                            set hd to (hc minus 97) plus 10
+                        otherwise if hc is at least 65 and hc is at most 70:
+                            set hd to (hc minus 65) plus 10
+                        if hd is less than 0:
+                            set hdigits to 99
+                        otherwise:
+                            set v to (v times 16) plus hd
+                            increase hdigits by 1
+                            increase i by 1
+                    if hdigits is 0:
+                        do fail_code of "E001", "hex literal needs digits after 0x", "Write hexadecimal like 0xB8000 or 0x3F8."
+                        set num_bad to 1
+                    if num_bad is 0 and i is less than length and ((is_letter of byte i of source) is 1 or (is_digit of byte i of source) is 1):
+                        do fail_code of "E001", "invalid digit in hex literal", "Use only 0-9 and a-f after 0x."
+                        set num_bad to 1
+                    if num_bad is 1:
+                        while i is less than length and byte i of source is not 10:
+                            increase i by 1
+                    otherwise:
+                        set item count of value to v
+                        set item count of after_point to 0
+                        do add_word of 2, s, (i minus s)
+                    set num_bad to 2
+                if num_bad is 0 and c is 45:
                     increase i by 1
                     if i is at least length or (is_digit of byte i of source) is 0:
                         do fail_code of "E001", "a minus sign needs a number", "Use 'minus' for subtraction or attach digits after '-'."
@@ -792,7 +851,9 @@ to split:
                 if num_bad is 0 and i is less than length and (is_letter of byte i of source) is 1:
                     do fail_code of "E001", "letters cannot touch a number", "Add a space between the number and the word."
                     set num_bad to 1
-                if num_bad is 1:
+                if num_bad is 2:
+                    set num_bad to 0
+                otherwise if num_bad is 1:
                     while i is less than length and byte i of source is not 10:
                         increase i by 1
                 otherwise:
@@ -1268,6 +1329,8 @@ to operator_next with x:
         give back 1
     if (sees of "remainder") is 1 or (sees of "is") is 1 or (sees of "and") is 1 or (sees of "or") is 1 or (sees of "starts") is 1:
         give back 1
+    if (sees of "bit_and") is 1 or (sees of "bit_or") is 1 or (sees of "bit_xor") is 1 or (sees of "shift_left") is 1 or (sees of "shift_right") is 1:
+        give back 1
     give back 0
 
 to element with wanted:
@@ -1478,6 +1541,79 @@ to atom with inside:
         do need of (atom of 0), 2
         do hex of "4883f001"
         give back 2
+    if (tok_is of t, "bit_not") is 1:
+        do need of (atom of 0), 1
+        do hex of "48f7d0"
+        give back 1
+    if (tok_is of t, "peek") is 1 or (tok_is of t, "peek8") is 1:
+        if hw_ok is 0:
+            do fail of "BLOCKED: add 'allow hw' or 'allow all' at the top"
+        do need of (atom of 1), 1
+        do hex of "0fb600"
+        give back 1
+    if (tok_is of t, "peek64") is 1:
+        if hw_ok is 0:
+            do fail of "BLOCKED: add 'allow hw' or 'allow all' at the top"
+        do need of (atom of 1), 1
+        do hex of "488b00"
+        give back 1
+    if (tok_is of t, "connect_timeout") is 1:
+        if net_ok is 0:
+            do fail of "BLOCKED: add 'allow net' or 'allow all' at the top"
+        do need_text of (atom of 1)
+        do hex of "50"
+        do expect of ",", "expected ',' after host in connect_timeout"
+        do need of (atom of 1), 1
+        do hex of "50"
+        do expect of ",", "expected ',' after port in connect_timeout"
+        do need of (atom of 1), 1
+        do hex of "4889c2 5e 5f"
+        do refer of "e8", 100
+        give back 1
+    if (tok_is of t, "udp_socket") is 1:
+        if net_ok is 0:
+            do fail of "BLOCKED: add 'allow net' or 'allow all' at the top"
+        do need of (atom of 1), 1
+        do hex of "4889c7"
+        do refer of "e8", 101
+        give back 1
+    if (tok_is of t, "recv_timeout") is 1:
+        if net_ok is 0:
+            do fail of "BLOCKED: add 'allow net' or 'allow all' at the top"
+        do need of (atom of 1), 1
+        do hex of "50"
+        do expect of ",", "expected ',' after fd in recv_timeout"
+        set df_t to buffer_ret of 0
+        if df_t is not 6:
+            do fail of "recv_timeout expects a shared text buffer"
+        do hex of "50"
+        do expect of ",", "expected ',' after buffer in recv_timeout"
+        do need of (atom of 1), 1
+        do hex of "4889c2 5e 5f"
+        do refer of "e8", 102
+        give back 1
+    if (tok_is of t, "socket_send") is 1:
+        if net_ok is 0:
+            do fail of "BLOCKED: add 'allow net' or 'allow all' at the top"
+        do need of (atom of 1), 1
+        do hex of "50"
+        do expect of ",", "expected ',' after fd in socket_send"
+        do need_text of (atom of 1)
+        do hex of "4889c6 5f"
+        do refer of "e8", 103
+        give back 1
+    if (tok_is of t, "socket_close") is 1:
+        if net_ok is 0:
+            do fail of "BLOCKED: add 'allow net' or 'allow all' at the top"
+        do need of (atom of 1), 1
+        do hex of "4889c7 b803000000 0f05"
+        give back 1
+    if (tok_is of t, "inb") is 1:
+        if hw_ok is 0:
+            do fail of "BLOCKED: add 'allow hw' or 'allow all' at the top"
+        do need of (atom of 1), 1
+        do hex of "4889c2 31c0 ec"
+        give back 1
     if (tok_is of t, "size") is 1:
         do expect of "of", "expected 'of'"
         set sf to buffer_ret of 0
@@ -1529,7 +1665,7 @@ to atom with inside:
             do refer of "e8", 41
         otherwise:
             do refer of "e8", 42
-        do kir_add of 22, t, -1, 8, -1, -1, 2
+        do kir_add of 22, t, -1, 8, -1, -1, 4
         give back 7
     if (tok_is of t, "relu") is 1:
         if ai_ok is 0:
@@ -1537,6 +1673,7 @@ to atom with inside:
         do expect of "of", "expected 'of'"
         do fit of (atom of 1), 7
         do hex of "66480f6ec0 660f57c9 660f5fc1 66480f7ec0"
+        do kir_add of 22, t, -1, 8, -1, -1, 2
         give back 7
     if (tok_is of t, "sigmoid") is 1:
         if ai_ok is 0:
@@ -1547,6 +1684,7 @@ to atom with inside:
         do hex of "66480f6ec8 660f57c0 f20f5cc1"
         do refer of "e8", 40
         do hex of "48b8000000000000f03f 66480f6ec8 f20f58c1 660f28c8 48b8000000000000f03f 66480f6ec0 f20f5ec1 66480f7ec0"
+        do kir_add of 22, t, -1, 8, -1, -1, 3
         give back 7
     if (tok_is of t, "nearest") is 1:
         if ai_ok is 0:
@@ -1569,7 +1707,7 @@ to atom with inside:
         do need of (atom of 1), 1
         do hex of "4889c1 5a 5e 5f"
         do refer of "e8", 44
-        do kir_add of 22, t, -1, 8, -1, -1, 3
+        do kir_add of 22, t, -1, 8, -1, -1, 5
         give back 1
     if (tok_is of t, "readfile") is 1:
         set pf to atom of 1
@@ -1726,6 +1864,16 @@ to math_code with x:
         give back 4
     if (sees of "remainder") is 1:
         give back 5
+    if (sees of "bit_and") is 1:
+        give back 6
+    if (sees of "bit_or") is 1:
+        give back 7
+    if (sees of "bit_xor") is 1:
+        give back 8
+    if (sees of "shift_left") is 1:
+        give back 9
+    if (sees of "shift_right") is 1:
+        give back 10
     give back 0
 
 to combine with op:
@@ -1738,6 +1886,16 @@ to combine with op:
     otherwise if op is 3:
         do hex of "480fafc1"
         do refer of "0f80", 1
+    otherwise if op is 6:
+        do hex of "4821c8"
+    otherwise if op is 7:
+        do hex of "4809c8"
+    otherwise if op is 8:
+        do hex of "4831c8"
+    otherwise if op is 9:
+        do hex of "48d3e0"
+    otherwise if op is 10:
+        do hex of "48d3e8"
     otherwise:
         set normal to fresh of 2
         set done to normal plus 1
@@ -1771,8 +1929,10 @@ to arithmetic with x:
         set group to 1
         if op is more than 2:
             set group to 2
+        if op is more than 5:
+            set group to 3
         if family is not 0 and group is not family:
-            do fail of "mixing plus/minus with times/divided is unclear: add brackets"
+            do fail of "mixing arithmetic and bitwise operators is unclear: add brackets"
             give back left
         set family to group
         increase pos by 1
@@ -2391,7 +2551,7 @@ to allowed_file with t:
         if (path_in_dir of item i of folder_tok, t) is 1:
             give back 1
         increase i by 1
-    if os_ok is 1 and deny_os is 0:
+    if (os_ok is 1 or all_ok is 1) and deny_os is 0:
         give back 1
     give back 0
 
@@ -2774,6 +2934,8 @@ to allowed_program with t:
         if (same of item i of prog_tok, t) is 1:
             give back 1
         increase i by 1
+    if all_ok is 1:
+        give back 1
     give back 0
 
 to run_sentence:
@@ -2886,6 +3048,8 @@ to allowed_port with n:
         if item i of port_num is n:
             give back 1
         increase i by 1
+    if all_ok is 1:
+        give back 1
     give back 0
 
 to serve_sentence with indent:
@@ -3297,6 +3461,99 @@ to statement with indent:
     otherwise if (tok_is of t, "reply") is 1:
         do reply_sentence
         do kir_add of 13, -1, -1, 5, -1, -1, 0
+    otherwise if (tok_is of t, "poke") is 1 or (tok_is of t, "poke8") is 1:
+        if hw_ok is 0:
+            do fail of "BLOCKED: add 'allow hw' or 'allow all' at the top"
+        do need of (expression of 0), 1
+        do hex of "50"
+        do expect of "to", "expected 'to' in poke"
+        do need of (expression of 0), 1
+        do hex of "4889c1 58 8801"
+    otherwise if (tok_is of t, "poke64") is 1:
+        if hw_ok is 0:
+            do fail of "BLOCKED: add 'allow hw' or 'allow all' at the top"
+        do need of (expression of 0), 1
+        do hex of "50"
+        do expect of "to", "expected 'to' in poke64"
+        do need of (expression of 0), 1
+        do hex of "4889c1 58 488901"
+    otherwise if (tok_is of t, "outb") is 1:
+        if hw_ok is 0:
+            do fail of "BLOCKED: add 'allow hw' or 'allow all' at the top"
+        do need of (expression of 0), 1
+        do hex of "50"
+        do expect of "to", "expected 'to' in outb"
+        do need of (expression of 0), 1
+        do hex of "4889ca 58 ee"
+    otherwise if (tok_is of t, "spawn") is 1:
+        if os_ok is 0 or deny_os is 1:
+            do fail of "BLOCKED: add 'allow os' or 'allow all' at the top for spawn"
+        do check_rt_safe of 0
+        do take_name
+        set sf to find_action of taken
+        if sf is less than 0:
+            do fail_name of "there is no such action to spawn", taken
+        otherwise:
+            set has_sp_arg to 0
+            if (accept of "with") is 1:
+                do need of (expression of 0), 1
+                do hex of "50"
+                set has_sp_arg to 1
+            do expect of "into", "expected 'into' in spawn"
+            do take_name
+            set dst_t to taken
+            if has_sp_arg is 1:
+                do hex of "5e ba01000000"
+            otherwise:
+                do hex of "31f6 31d2"
+            do refer of "488d3d", item sf of flab
+            do refer of "e8", 96
+            do store of dst_t, 1
+    otherwise if (tok_is of t, "join") is 1:
+        if os_ok is 0 or deny_os is 1:
+            do fail of "BLOCKED: add 'allow os' or 'allow all' at the top for join"
+        do check_rt_safe of 0
+        do need of (atom of 1), 1
+        do hex of "4889c7"
+        do refer of "e8", 97
+        if (accept of "into") is 1:
+            do take_name
+            do store of taken, 1
+    otherwise if (tok_is of t, "mmap") is 1:
+        do expect of "file", "expected 'file' after mmap"
+        do check_path_perm of 0
+        do need_text of (atom of 1)
+        do hex of "50"
+        do expect of "into", "expected 'into' in mmap file"
+        do take_name
+        set ptr_t to taken
+        do expect of ",", "expected ',' between ptr and len in mmap file"
+        do take_name
+        set len_t to taken
+        # Ensure both slots exist via store 0
+        do hex of "31c0"
+        do store of len_t, 1
+        set l_slot to find_local of len_t
+        if l_slot is at least 0:
+            do hex of "488db5"
+            do emit_number of item l_slot of vslot, 4
+        otherwise:
+            set lg to find_shared of len_t
+            if lg is less than 0:
+                do fail_name of "mmap len must be a variable", len_t
+            do hex of "48be"
+            do emit_number of item lg of gaddr, 8
+        do hex of "5f"
+        do refer of "e8", 98
+        do store of ptr_t, 1
+    otherwise if (tok_is of t, "munmap") is 1:
+        do expect of "file", "expected 'file' after munmap"
+        do need of (atom of 1), 1
+        do hex of "50"
+        do expect of ",", "expected ',' in munmap file"
+        do need of (atom of 1), 1
+        do hex of "4889c6 5f"
+        do refer of "e8", 99
     otherwise if (tok_is of t, "ffi") is 1:
         set fdum to ffi_call_expr of 0
     otherwise:
@@ -3305,7 +3562,18 @@ to statement with indent:
 
 # ---- first look: permissions, shared names, action headers
 to allow_line:
-    if (accept of "screen") is 1:
+    if (accept of "all") is 1:
+        set all_ok to 1
+        set screen_ok to 1
+        set input_ok to 1
+        set net_ok to 1
+        set ai_ok to 1
+        set hw_ok to 1
+        set quantum_ok to 1
+        set env_ok to 1
+        set os_ok to 1
+        do kir_add of 1, -1, -1, 16, -1, -1, 0
+    otherwise if (accept of "screen") is 1:
         set screen_ok to 1
         do kir_add of 1, -1, -1, 1, -1, -1, 0
     otherwise if (accept of "input") is 1:
@@ -4706,7 +4974,7 @@ to karana_name with kr:
 
 to emit_kir_dump:
     set outlen to 0
-    do ob_str of "# Sutra v8.0.0 Unified Karaka-IR (K-IR) Dump"
+    do ob_str of "# Sutra v9.0.0 Unified Karaka-IR (K-IR) Dump"
     do ob_nl
     set i to 0
     while i is less than kircount:
@@ -4792,7 +5060,7 @@ to allowed_folder_tok with t:
         if (path_in_dir of item i of folder_tok, t) is 1:
             give back 1
         increase i by 1
-    if os_ok is 1 and deny_os is 0:
+    if (os_ok is 1 or all_ok is 1) and deny_os is 0:
         give back 1
     give back 0
 
@@ -4801,7 +5069,7 @@ to allowed_env with x:
         give back 0
     if env_ok is 1:
         give back 1
-    if os_ok is 1 and deny_os is 0:
+    if (os_ok is 1 or all_ok is 1) and deny_os is 0:
         give back 1
     give back 0
 
@@ -4845,6 +5113,8 @@ to allowed_db with t:
         if (same of item i of db_tok, t) is 1:
             give back 1
         increase i by 1
+    if all_ok is 1:
+        give back 1
     give back 0
 
 to allowed_ffi with t:
@@ -4853,6 +5123,8 @@ to allowed_ffi with t:
         if (same of item i of ffi_tok, t) is 1:
             give back 1
         increase i by 1
+    if all_ok is 1:
+        give back 1
     give back 0
 
 to deny_line:
@@ -4939,6 +5211,14 @@ to target_line:
         set out_target to 10
         set check_mode to 1
         set check_json to 1
+    otherwise if (tok_is of t, "win64") is 1:
+        set out_target to 12
+    otherwise if (tok_is of t, "macos_arm64") is 1:
+        set out_target to 13
+    otherwise if (tok_is of t, "macos_x64") is 1:
+        set out_target to 14
+    otherwise if (tok_is of t, "freestanding") is 1:
+        set out_target to 15
     otherwise:
         do fail_name of "unknown target", t
         give back 0
@@ -5714,7 +5994,7 @@ to v_emit_clock_stmts with start_rr, min_d, lvl:
 
 to emit_verilog:
     set outlen to 0
-    do ob_str of "// Generated by Sutra v8.0.0 Unified Karaka-IR -> Verilog-2001"
+    do ob_str of "// Generated by Sutra v9.0.0 Unified Karaka-IR -> Verilog-2001"
     do ob_nl
     set ci to 0
     while ci is less than chipcount:
@@ -5857,7 +6137,7 @@ to emit_verilog:
 
 to emit_verilog_tb:
     set outlen to 0
-    do ob_str of "// Auto-generated testbench by Sutra v8.0.0 -> Verilog-2001"
+    do ob_str of "// Auto-generated testbench by Sutra v9.0.0 -> Verilog-2001"
     do ob_nl
     do ob_str of "`timescale 1ns/1ps"
     do ob_nl
@@ -6655,13 +6935,30 @@ to runtime_v4:
     do hex of "66480f6ee1 f20f58dc f20f59da f20f58dc"
     do hex of "4805ff030000 48c1e034 66480f6ee0 f20f59dc 660f28c3 c3"
 
-    # label 41: rt_dot (rdi=vecA, rsi=vecB -> rax=f64 bits)
+    # label 41: rt_dot (rdi=vecA, rsi=vecB -> rax=f64 bits) with CPUID-gated AVX2
     set item 41 of label to clen
-    set dt_lp to fresh of 2
-    set dt_dn to dt_lp plus 1
+    set dt_sse to fresh of 5
+    set dt_avx_lp to dt_sse plus 1
+    set dt_avx_tail to dt_sse plus 2
+    set dt_lp to dt_sse plus 3
+    set dt_dn to dt_sse plus 4
     do hex of "488b0f 483b0e"
     do refer of "0f85", 57
-    do hex of "4883c708 4883c608 660f57c0"
+    do hex of "4883c708 4883c608 57 56 51"
+    do refer of "e8", 104
+    do hex of "59 5e 5f 85c0"
+    do refer of "0f84", dt_sse
+    do hex of "c5fd57c0"
+    set item dt_avx_lp of label to clen
+    do hex of "4883f904"
+    do refer of "0f82", dt_avx_tail
+    do hex of "c5fd100f c5f5590e c5fd58c1 4883c720 4883c620 4883e904"
+    do refer of "e9", dt_avx_lp
+    set item dt_avx_tail of label to clen
+    do hex of "c4e37d19c101 c5f958c1 c4e37905c801 c5fb58c1 c5f877"
+    do refer of "e9", dt_lp
+    set item dt_sse of label to clen
+    do hex of "660f57c0"
     set item dt_lp of label to clen
     do hex of "4885c9"
     do refer of "0f84", dt_dn
@@ -6693,37 +6990,93 @@ to runtime_v4:
     set item cs_zero of label to clen
     do hex of "31c0 c3"
 
-    # label 43: rt_matmul (rdi=A, rsi=B, rdx=C, rcx=r, r8=k, r9=n)
+    # label 43: rt_matmul (rdi=A, rsi=B, rdx=C, rcx=r, r8=k, r9=n) with CPUID-gated AVX2 i,p,j kernel
     set item 43 of label to clen
-    set mm_i to fresh of 6
+    set mm_i to fresh of 15
     set mm_j to mm_i plus 1
     set mm_p to mm_i plus 2
     set mm_pd to mm_i plus 3
     set mm_jd to mm_i plus 4
     set mm_id to mm_i plus 5
+    set mm_sse to mm_i plus 6
+    set mm_zlp to mm_i plus 7
+    set mm_ai to mm_i plus 8
+    set mm_ap to mm_i plus 9
+    set mm_ajv to mm_i plus 10
+    set mm_ajs to mm_i plus 11
+    set mm_apd to mm_i plus 12
+    set mm_aid to mm_i plus 13
+    set mm_adone to mm_i plus 14
     do hex of "4154 4155 4156 4157 53 4883c708 4883c608 4883c208"
-    # r12=r, r13=k, r14=n, rbx=i
-    do hex of "4989cc 4d89c5 4d89ce 31db"
+    # r12=r, r13=k, r14=n
+    do hex of "4989cc 4d89c5 4d89ce"
+    do hex of "57 56 52"
+    do refer of "e8", 104
+    do hex of "5a 5e 5f 85c0"
+    do refer of "0f84", mm_sse
+    # AVX2 path: zero C[0..r*n-1]
+    do hex of "4c89e0 490fafc6 4531db"
+    set item mm_zlp of label to clen
+    do hex of "4939c3"
+    do refer of "0f8d", mm_ai
+    do hex of "4ac704da00000000 49ffc3"
+    do refer of "e9", mm_zlp
+    set item mm_ai of label to clen
+    # Save B base [rsp+8] and C base [rsp+0], rbx = i = 0
+    do hex of "56 52 31db"
+    set mm_ai_lp to fresh of 1
+    set item mm_ai_lp of label to clen
+    do hex of "4c39e3"
+    do refer of "0f8d", mm_adone
+    # r11 = p = 0
+    do hex of "4531db"
+    set item mm_ap of label to clen
+    do hex of "4d39eb"
+    do refer of "0f8d", mm_aid
+    # rax = &A[i*k+p]; vbroadcastsd ymm2, [rax]
+    do hex of "4889d8 490fafc5 4c01d8 488d04c7 c4e27d1910"
+    # rsi = &B[p*n], rdx = &C[i*n]
+    do hex of "488b742408 4c89d8 490fafc6 48c1e003 4801c6"
+    do hex of "488b1424 4889d8 490fafc6 48c1e003 4801c2"
+    # r10 = remaining j = n
+    do hex of "4d89f2"
+    set item mm_ajv of label to clen
+    do hex of "4983fa04"
+    do refer of "0f8c", mm_ajs
+    do hex of "c5fd100e c5fd1002 c5f559ca c5fd58c1 c5fd1102 4883c620 4883c220 4983ea04"
+    do refer of "e9", mm_ajv
+    set item mm_ajs of label to clen
+    do hex of "4d85d2"
+    do refer of "0f8e", mm_apd
+    do hex of "f20f100e f20f1002 f20f59ca f20f58c1 f20f1102 4883c608 4883c208 49ffca"
+    do refer of "e9", mm_ajs
+    set item mm_apd of label to clen
+    do hex of "49ffc3"
+    do refer of "e9", mm_ap
+    set item mm_aid of label to clen
+    do hex of "48ffc3"
+    do refer of "e9", mm_ai_lp
+    set item mm_adone of label to clen
+    do hex of "4883c410 c5f877"
+    do refer of "e9", mm_id
+    # SSE2 fallback path (zero AVX instructions executed)
+    set item mm_sse of label to clen
+    do hex of "31db"
     set item mm_i of label to clen
     do hex of "4c39e3"
     do refer of "0f8d", mm_id
-    # r10=j=0
     do hex of "4531d2"
     set item mm_j of label to clen
     do hex of "4d39f2"
     do refer of "0f8d", mm_jd
-    # xmm0=sum=0, r11=p=0
     do hex of "660f57c0 4531db"
     set item mm_p of label to clen
     do hex of "4d39eb"
     do refer of "0f8d", mm_pd
-    # A[i*k+p]
     do hex of "4889d8 490fafc5 4c01d8 f20f100cc7"
-    # B[p*n+j]
     do hex of "4c89d8 490fafc6 4c01d0 f20f590cc6 f20f58c1 49ffc3"
     do refer of "e9", mm_p
     set item mm_pd of label to clen
-    # C[i*n+j] = xmm0
     do hex of "4889d8 490fafc6 4c01d0 f20f1104c2 49ffc2"
     do refer of "e9", mm_j
     set item mm_jd of label to clen
@@ -6988,6 +7341,7 @@ to runtime_v4:
     do trap of 58, "stopped: qubit index out of range\n"
     do runtime_v5
     do runtime_v6
+    do runtime_v9
 
 # ================= v5: ARM64 ELF64, CUDA, WGSL & runtime_v5 =================
 to ob_u32 with v:
@@ -7279,12 +7633,16 @@ to a64_emit_itoa:
     do a64_movz of 14, 45
     do ob_u32 of 956301614
     do ob_u32 of 2432697674
-    # write(1, x9, x10): mov x0,#1; mov x1,x9; mov x2,x10; mov x8,#64; svc #0; ret
+    # write(1, x9, x10): Linux x8=64 svc #0 | macOS x16=4 svc #0x80
     do a64_movz of 0, 1
     do a64_add_reg of 1, 9, 31
     do a64_add_reg of 2, 10, 31
-    do a64_movz of 8, 64
-    do ob_u32 of 3556769793
+    if a64_os is 1:
+        do a64_movz of 16, 4
+        do ob_u32 of 3556773889
+    otherwise:
+        do a64_movz of 8, 64
+        do ob_u32 of 3556769793
     do ob_u32 of 3596551104
 
 to a64_emit_stmts with start_rr, end_rr, min_d, in_fn:
@@ -7308,8 +7666,12 @@ to a64_emit_stmts with start_rr, end_rr, min_d, in_fn:
                     set item a64_str_count of kir_val2 to vt
                     do ob_u32 of 0
                     do a64_movz of 2, ((item vt of span) plus 1)
-                    do a64_movz of 8, 64
-                    do ob_u32 of 3556769793
+                    if a64_os is 1:
+                        do a64_movz of 16, 4
+                        do ob_u32 of 3556773889
+                    otherwise:
+                        do a64_movz of 8, 64
+                        do ob_u32 of 3556769793
                     increase a64_str_count by 1
                 otherwise if (a64_emit_expr of vt, e) is 1:
                     if a64_bl_count is less than 256:
@@ -7432,6 +7794,7 @@ to emit_arm64:
     set a64_fn_count to 0
     set a64_call_count to 0
     set a64_str_count to 0
+    set a64_os to 0
     # Pre-scan top-level `to` actions
     set rr to 0
     while rr is less than lines:
@@ -7581,93 +7944,1513 @@ to emit_arm64:
     do ob_patch64 of fsz_at, total_sz
     do ob_patch64 of msz_at, total_sz
 
+
+to ob_zero with n:
+    set zi to 0
+    while zi is less than n:
+        do ob_byte of 0
+        increase zi by 1
+
+to ob_pad_to with target_off:
+    while outlen is less than target_off:
+        do ob_byte of 0
+
+to ob_i32_le with v:
+    do ob_u32 of v
+
+to pe_hex with text h:
+    set i to 0
+    while i is less than size of h:
+        set ch to byte i of h
+        if ch is 32:
+            increase i by 1
+        otherwise:
+            set hi to hex_value of ch
+            set lo to hex_value of byte (i plus 1) of h
+            do ob_byte of ((hi times 16) plus lo)
+            increase i by 2
+
+to pe_patch_rel32 with pat, target:
+    do ob_patch32 of pat, ((target minus pat) minus 4)
+
+to pe_patch_jmp_rel32 with pat, target:
+    do ob_patch32 of pat, ((target minus pat) minus 4)
+
+to pe_patch_rip32 with pat, next_rip_rva, target_rva:
+    do ob_patch32 of pat, (target_rva minus next_rip_rva)
+
+to pe_find_var with t:
+    set i to 0
+    while i is less than pe_vcount:
+        if (same of item i of pe_vtok, t) is 1:
+            give back i
+        increase i by 1
+    give back -1
+
+to pe_ensure_var with t:
+    set i to pe_find_var of t
+    if i is at least 0:
+        give back i
+    if pe_vcount is at least 31:
+        give back 0
+    set i to pe_vcount
+    set item i of pe_vtok to t
+    increase pe_vcount by 1
+    give back i
+
+to pe_find_fn with t:
+    set i to 0
+    while i is less than pe_fn_count:
+        if (same of item i of pe_fn_tok, t) is 1:
+            give back i
+        increase i by 1
+    give back -1
+
+to pe_mov_rax_imm64 with v:
+    do pe_hex of "48 b8"
+    do ob_u64 of v
+
+to pe_mov_rcx_imm64 with v:
+    do pe_hex of "48 b9"
+    do ob_u64 of v
+
+to pe_load_slot_rax with slot_i:
+    # mov rax, [rbp - (slot_i + 1) * 8]
+    set off to 256 minus ((slot_i plus 1) times 8)
+    do pe_hex of "48 8b 45"
+    do ob_byte of off
+
+to pe_store_slot_rax with slot_i:
+    # mov [rbp - (slot_i + 1) * 8], rax
+    set off to 256 minus ((slot_i plus 1) times 8)
+    do pe_hex of "48 89 45"
+    do ob_byte of off
+
+to pe_load_atom with t:
+    if item t of kind is 2:
+        do pe_mov_rax_imm64 of item t of value
+        give back 1
+    set s to pe_find_var of t
+    if s is at least 0:
+        do pe_load_slot_rax of s
+        give back 1
+    give back 0
+
+to pe_emit_expr with s_t, e_t:
+    if s_t is at least e_t:
+        do pe_mov_rax_imm64 of 0
+        give back 1
+    # Action call: fn of a, b, ...
+    if (s_t plus 1) is less than e_t and (tok_is of (s_t plus 1), "of") is 1:
+        set fn_i to pe_find_fn of s_t
+        if fn_i is at least 0:
+            do pe_emit_call of fn_i, (s_t plus 2), e_t
+            give back 1
+    # Single atom
+    if (s_t plus 1) is e_t:
+        give back pe_load_atom of s_t
+    # Binary expression: a <op> b
+    if (s_t plus 2) is less than e_t:
+        set op_t to s_t plus 1
+        set rhs_t to s_t plus 2
+        if (tok_is of op_t, "divided") is 1 and (s_t plus 3) is less than e_t:
+            set rhs_t to s_t plus 3
+        if (pe_load_atom of s_t) is 0:
+            give back 0
+        # push rax
+        do pe_hex of "50"
+        if (pe_load_atom of rhs_t) is 0:
+            do pe_hex of "59"
+            give back 0
+        # mov rcx, rax; pop rax
+        do pe_hex of "48 89 c1 58"
+        if (tok_is of op_t, "plus") is 1:
+            do pe_hex of "48 01 c8"
+        otherwise if (tok_is of op_t, "minus") is 1:
+            do pe_hex of "48 29 c8"
+        otherwise if (tok_is of op_t, "times") is 1:
+            do pe_hex of "48 0f af c1"
+        otherwise if (tok_is of op_t, "divided") is 1:
+            do pe_hex of "48 99 48 f7 f9"
+        otherwise if (tok_is of op_t, "remainder") is 1:
+            do pe_hex of "48 99 48 f7 f9 48 89 d0"
+        give back 1
+    give back pe_load_atom of s_t
+
+to pe_emit_call with fn_i, arg_s, e_t:
+    # Up to 4 integer args -> rcx, rdx, r8, r9 (Win64 ABI) or rdi, rsi, rdx, rcx (System V)
+    set n_a to 0
+    set pp to arg_s
+    while pp is less than e_t and (tok_is of pp, ":") is 0 and n_a is less than 4:
+        if (tok_is of pp, ",") is 0:
+            do pe_load_atom of pp
+            do pe_hex of "50"
+            increase n_a by 1
+        increase pp by 1
+    set k to n_a minus 1
+    while k is at least 0:
+        if mx_os is 1:
+            if k is 0:
+                do pe_hex of "5f"
+            otherwise if k is 1:
+                do pe_hex of "5e"
+            otherwise if k is 2:
+                do pe_hex of "5a"
+            otherwise:
+                do pe_hex of "59"
+        otherwise:
+            if k is 0:
+                do pe_hex of "59"
+            otherwise if k is 1:
+                do pe_hex of "5a"
+            otherwise if k is 2:
+                do pe_hex of "41 58"
+            otherwise:
+                do pe_hex of "41 59"
+        decrease k by 1
+    do pe_hex of "e8"
+    if pe_call_count is less than 256:
+        set item pe_call_count of pe_call_at to outlen
+        set item pe_call_count of pe_call_fn to fn_i
+        increase pe_call_count by 1
+    do ob_u32 of 0
+
+to pe_emit_cond_skip with s_t, e_t:
+    # Emits cmp + inverted jcc rel32 placeholder; returns placeholder offset
+    set ce to e_t
+    if ce is more than s_t and (tok_is of (ce minus 1), ":") is 1:
+        decrease ce by 1
+    # Find comparator
+    set inv to 133
+    # 0x85 = jne (default skip if equal), 0x84 = je, 0x8d = jge, 0x8e = jle, 0x8f = jg, 0x8c = jl
+    set cmp_p to -1
+    set pp to s_t
+    while pp is less than ce and cmp_p is less than 0:
+        if (tok_is of pp, "is") is 1:
+            set cmp_p to pp
+        increase pp by 1
+    if cmp_p is less than 0:
+        do pe_emit_expr of s_t, ce
+        do pe_hex of "48 85 c0 0f 84"
+        set pat to outlen
+        do ob_u32 of 0
+        give back pat
+    do pe_emit_expr of s_t, cmp_p
+    do pe_hex of "50"
+    set rp to cmp_p plus 1
+    if rp is less than ce and (tok_is of rp, "not") is 1:
+        set inv to 132
+        increase rp by 1
+    otherwise if (rp plus 1) is less than ce and (tok_is of rp, "less") is 1 and (tok_is of (rp plus 1), "than") is 1:
+        set inv to 141
+        increase rp by 2
+    otherwise if (rp plus 1) is less than ce and (tok_is of rp, "more") is 1 and (tok_is of (rp plus 1), "than") is 1:
+        set inv to 142
+        increase rp by 2
+    otherwise if (rp plus 1) is less than ce and (tok_is of rp, "at") is 1 and (tok_is of (rp plus 1), "most") is 1:
+        set inv to 143
+        increase rp by 2
+    otherwise if (rp plus 1) is less than ce and (tok_is of rp, "at") is 1 and (tok_is of (rp plus 1), "least") is 1:
+        set inv to 140
+        increase rp by 2
+    do pe_emit_expr of rp, ce
+    do pe_hex of "48 89 c1 58 48 39 c8 0f"
+    do ob_byte of inv
+    set pat to outlen
+    do ob_u32 of 0
+    give back pat
+
+to pe_emit_stmts with start_rr, end_rr, min_d, in_fn:
+    set rr to start_rr
+    while rr is less than end_rr:
+        set d to item rr of depth
+        if d is less than min_d:
+            give back rr
+        if d is min_d:
+            set f to item rr of first
+            set e to item rr of last
+            if (tok_is of f, "to") is 1 and in_fn is 0 and d is 0:
+                increase rr by 1
+                while rr is less than end_rr and item rr of depth is more than 0:
+                    increase rr by 1
+            otherwise if ((tok_is of f, "say") is 1 or (tok_is of f, "show") is 1 or (tok_is of f, "print") is 1) and (f plus 1) is less than e:
+                set vt to f plus 1
+                if item vt of kind is 3:
+                    # lea rax/rsi, [rip+disp32] to string in rdata/tail; call write_fn
+                    if mx_os is 1:
+                        # mov edi, 1; lea rsi, [rip+disp]; mov edx, len; mov eax, 0x2000004; syscall
+                        do pe_hex of "bf 01 00 00 00 48 8d 35"
+                        if pe_str_count is less than 128:
+                            set item pe_str_count of pe_str_at to outlen
+                            set item pe_str_count of pe_str_tok to vt
+                            increase pe_str_count by 1
+                        do ob_u32 of 0
+                        do pe_hex of "ba"
+                        do ob_u32 of ((item vt of span) plus 1)
+                        do pe_hex of "b8 04 00 00 02 0f 05"
+                    otherwise:
+                        # lea rcx, [rip+disp]; mov edx, len; call _w64_print_str
+                        do pe_hex of "48 8d 0d"
+                        if pe_str_count is less than 128:
+                            set item pe_str_count of pe_str_at to outlen
+                            set item pe_str_count of pe_str_tok to vt
+                            increase pe_str_count by 1
+                        do ob_u32 of 0
+                        do pe_hex of "ba"
+                        do ob_u32 of ((item vt of span) plus 1)
+                        do pe_hex of "e8"
+                        if pe_bl_count is less than 256:
+                            # encode kind: even=itoa(0), odd=str(1)
+                            set item pe_bl_count of pe_bl_at to ((outlen times 2) plus 1)
+                            increase pe_bl_count by 1
+                        do ob_u32 of 0
+                otherwise if (pe_emit_expr of vt, e) is 1:
+                    if mx_os is 1:
+                        do pe_hex of "48 89 c7 e8"
+                    otherwise:
+                        do pe_hex of "48 89 c1 e8"
+                    if pe_bl_count is less than 256:
+                        set item pe_bl_count of pe_bl_at to (outlen times 2)
+                        increase pe_bl_count by 1
+                    do ob_u32 of 0
+                increase rr by 1
+            otherwise if ((tok_is of f, "set") is 1 or (tok_is of f, "make") is 1) and (f plus 3) is less than e:
+                if (tok_is of (f plus 2), "to") is 1 or (tok_is of (f plus 2), "be") is 1:
+                    set dst_t to f plus 1
+                    if (pe_emit_expr of (f plus 3), e) is 1:
+                        set slot_i to pe_ensure_var of dst_t
+                        do pe_store_slot_rax of slot_i
+                increase rr by 1
+            otherwise if (tok_is of f, "do") is 1 and (f plus 1) is less than e:
+                set fn_i to pe_find_fn of (f plus 1)
+                if fn_i is at least 0:
+                    set arg_s to f plus 2
+                    if arg_s is less than e and (tok_is of arg_s, "of") is 1:
+                        increase arg_s by 1
+                    do pe_emit_call of fn_i, arg_s, e
+                increase rr by 1
+            otherwise if (tok_is of f, "give") is 1 and (f plus 1) is less than e and (tok_is of (f plus 1), "back") is 1 and in_fn is 1:
+                do pe_emit_expr of (f plus 2), e
+                do pe_hex of "48 89 ec 5d c3"
+                increase rr by 1
+            otherwise if ((tok_is of f, "if") is 1 or (tok_is of f, "when") is 1) and (f plus 1) is less than e:
+                set skip_at to pe_emit_cond_skip of (f plus 1), e
+                set next_rr to rr plus 1
+                if next_rr is less than end_rr and item next_rr of depth is more than d:
+                    set next_rr to pe_emit_stmts of next_rr, end_rr, (item next_rr of depth), in_fn
+                set has_else to 0
+                if next_rr is less than end_rr and item next_rr of depth is d:
+                    if (tok_is of (item next_rr of first), "otherwise") is 1:
+                        set has_else to 1
+                if has_else is 1:
+                    do pe_hex of "e9"
+                    set jmp_end to outlen
+                    do ob_u32 of 0
+                    do pe_patch_jmp_rel32 of skip_at, outlen
+                    set er to next_rr plus 1
+                    if er is less than end_rr and item er of depth is more than d:
+                        set rr to pe_emit_stmts of er, end_rr, (item er of depth), in_fn
+                    otherwise:
+                        set rr to er
+                    do pe_patch_jmp_rel32 of jmp_end, outlen
+                otherwise:
+                    do pe_patch_jmp_rel32 of skip_at, outlen
+                    set rr to next_rr
+            otherwise if (tok_is of f, "while") is 1 and (f plus 1) is less than e:
+                set top_at to outlen
+                set skip_at to pe_emit_cond_skip of (f plus 1), e
+                set br to rr plus 1
+                if br is less than end_rr and item br of depth is more than d:
+                    set rr to pe_emit_stmts of br, end_rr, (item br of depth), in_fn
+                otherwise:
+                    set rr to br
+                do pe_hex of "e9"
+                set back_at to outlen
+                do ob_u32 of 0
+                do pe_patch_jmp_rel32 of back_at, top_at
+                do pe_patch_jmp_rel32 of skip_at, outlen
+            otherwise if (tok_is of f, "for") is 1 and (f plus 5) is less than e and (tok_is of (f plus 2), "from") is 1 and (tok_is of (f plus 4), "to") is 1:
+                set slot_i to pe_ensure_var of (f plus 1)
+                do pe_load_atom of (f plus 3)
+                do pe_store_slot_rax of slot_i
+                set step_v to 1
+                if (f plus 7) is less than e and (tok_is of (f plus 6), "step") is 1 and item (f plus 7) of kind is 2:
+                    set step_v to item (f plus 7) of value
+                set top_at to outlen
+                do pe_load_slot_rax of slot_i
+                do pe_hex of "50"
+                do pe_load_atom of (f plus 5)
+                do pe_hex of "48 89 c1 58 48 39 c8 0f"
+                if step_v is less than 0:
+                    do ob_byte of 140
+                otherwise:
+                    do ob_byte of 143
+                set skip_at to outlen
+                do ob_u32 of 0
+                set br to rr plus 1
+                if br is less than end_rr and item br of depth is more than d:
+                    set rr to pe_emit_stmts of br, end_rr, (item br of depth), in_fn
+                otherwise:
+                    set rr to br
+                do pe_load_slot_rax of slot_i
+                do pe_mov_rcx_imm64 of step_v
+                do pe_hex of "48 01 c8"
+                do pe_store_slot_rax of slot_i
+                do pe_hex of "e9"
+                set back_at to outlen
+                do ob_u32 of 0
+                do pe_patch_jmp_rel32 of back_at, top_at
+                do pe_patch_jmp_rel32 of skip_at, outlen
+            otherwise:
+                increase rr by 1
+        otherwise:
+            increase rr by 1
+    give back rr
+
+to pe_prescan_fns:
+    set pe_fn_count to 0
+    set rr to 0
+    while rr is less than lines:
+        if item rr of depth is 0:
+            set f to item rr of first
+            set e to item rr of last
+            if (tok_is of f, "to") is 1 and (f plus 1) is less than e and pe_fn_count is less than 64:
+                set fi to pe_fn_count
+                set item fi of pe_fn_tok to (f plus 1)
+                set item fi of pe_fn_row to (rr plus 1)
+                set item fi of pe_fn_addr to 0
+                set np to 0
+                set pp to f plus 2
+                if pp is less than e and (tok_is of pp, "with") is 1:
+                    increase pp by 1
+                    while pp is less than e and (tok_is of pp, ":") is 0 and np is less than 4:
+                        if (tok_is of pp, ",") is 0:
+                            if np is 0:
+                                set item fi of pe_fn_par0 to pp
+                            otherwise if np is 1:
+                                set item fi of pe_fn_par1 to pp
+                            otherwise if np is 2:
+                                set item fi of pe_fn_par2 to pp
+                            otherwise:
+                                set item fi of pe_fn_par3 to pp
+                            increase np by 1
+                        increase pp by 1
+                set item fi of pe_fn_npar to np
+                set er to rr plus 1
+                while er is less than lines and item er of depth is more than 0:
+                    increase er by 1
+                set item fi of pe_fn_end to er
+                increase pe_fn_count by 1
+                set rr to er
+            otherwise:
+                increase rr by 1
+        otherwise:
+            increase rr by 1
+
+to pe_emit_itoa_x64 with is_mac:
+    # Input: rcx (Win64) or rdi (macOS x64) = signed 64-bit integer
+    # Uses 32-byte stack buffer [rsp..rsp+31], prints decimal + '\n'
+    do pe_hex of "53 41 54 48 83 ec 28"
+    if is_mac is 1:
+        do pe_hex of "48 89 f8"
+    otherwise:
+        do pe_hex of "48 89 c8"
+    # rbx = &buf[31], *rbx = '\n', r8 = len = 1, r12 = is_neg = 0
+    do pe_hex of "48 8d 5c 24 1f c6 03 0a 41 b8 01 00 00 00 45 31 e4"
+    # test rax, rax; jns +9 (negate: r12=1, neg rax)
+    do pe_hex of "48 85 c0 79 09 41 bc 01 00 00 00 48 f7 d8"
+    # r9 = 10
+    do pe_hex of "41 b9 0a 00 00 00"
+    # loop: xor edx, edx; div r9; add dl, '0'; dec rbx; mov [rbx], dl; inc r8; test rax, rax; jnz loop
+    set lp to outlen
+    do pe_hex of "31 d2 49 f7 f1 80 c2 30 48 ff cb 88 13 49 ff c0 48 85 c0 75"
+    do ob_byte of (256 minus ((outlen plus 1) minus lp))
+    # if r12 != 0: dec rbx; mov byte [rbx], '-'; inc r8
+    do pe_hex of "45 85 e4 74 09 48 ff cb c6 03 2d 49 ff c0"
+    if is_mac is 1:
+        # write(1, rbx, r8) BSD syscall 0x2000004
+        do pe_hex of "bf 01 00 00 00 48 89 de 4c 89 c2 b8 04 00 00 02 0f 05"
+    otherwise:
+        # call _w64_print_str(rcx=rbx, rdx=r8)
+        do pe_hex of "48 89 d9 4c 89 c2 e8"
+        if pe_bl_count is less than 256:
+            set item pe_bl_count of pe_bl_at to ((outlen times 2) plus 1)
+            increase pe_bl_count by 1
+        do ob_u32 of 0
+    do pe_hex of "48 83 c4 28 41 5c 5b c3"
+
+to emit_win64:
+    # Standalone Windows x86-64 PE32+ (.exe) importing KERNEL32.DLL GetStdHandle/WriteFile/ExitProcess
+    # ImageBase = 0x140000000, SectionAlignment = 0x1000, FileAlignment = 0x200
+    # .text: RVA 0x1000, raw 0x200 (max 0x1000)
+    # .idata: RVA 0x2000, raw 0x1200 (0x200)
+    # .rdata: RVA 0x3000, raw 0x1400 (max 0x1000)
+    set outlen to 0
+    set mx_os to 0
+    set pe_vcount to 0
+    set pe_str_count to 0
+    set pe_bl_count to 0
+    set pe_call_count to 0
+    do pe_prescan_fns
+
+    # --- DOS Header (64 B) + Stub (64 B) ---
+    do pe_hex of "4d 5a"
+    do ob_zero of 58
+    do ob_u32 of 128
+    do ob_zero of 64
+
+    # --- PE Signature + COFF Header (24 B at 0x80) ---
+    do pe_hex of "50 45 00 00"
+    do ob_u16 of 34404
+    do ob_u16 of 3
+    do ob_u32 of 0
+    do ob_u32 of 0
+    do ob_u32 of 0
+    do ob_u16 of 240
+    do ob_u16 of 34
+
+    # --- PE32+ Optional Header (240 B at 0x98) ---
+    do ob_u16 of 523
+    do ob_byte of 14
+    do ob_byte of 0
+    do ob_u32 of 4096
+    do ob_u32 of 8192
+    do ob_u32 of 0
+    do ob_u32 of 4096
+    do ob_u32 of 4096
+    do ob_u64 of 5368709120
+    do ob_u32 of 4096
+    do ob_u32 of 512
+    do ob_u16 of 6
+    do ob_u16 of 0
+    do ob_u16 of 0
+    do ob_u16 of 0
+    do ob_u16 of 6
+    do ob_u16 of 0
+    do ob_u32 of 0
+    do ob_u32 of 16384
+    do ob_u32 of 512
+    do ob_u32 of 0
+    do ob_u16 of 3
+    do ob_u16 of 320
+    do ob_u64 of 1048576
+    do ob_u64 of 4096
+    do ob_u64 of 1048576
+    do ob_u64 of 4096
+    do ob_u32 of 0
+    do ob_u32 of 16
+    # DataDirectory[0..15] (128 B): [1] Import Table = RVA 0x2000 size 40; [12] IAT = RVA 0x2048 size 32
+    do ob_u64 of 0
+    do ob_u32 of 8192
+    do ob_u32 of 40
+    do ob_zero of 80
+    do ob_u32 of 8264
+    do ob_u32 of 32
+    do ob_zero of 24
+
+    # --- 3 Section Headers (120 B at 0x188) ---
+    # .text
+    do ob_str of ".text"
+    do ob_zero of 3
+    set text_vsz_at to outlen
+    do ob_u32 of 4096
+    do ob_u32 of 4096
+    do ob_u32 of 4096
+    do ob_u32 of 512
+    do ob_zero of 12
+    do ob_u32 of 1610612768
+    # .idata
+    do ob_str of ".idata"
+    do ob_zero of 2
+    do ob_u32 of 512
+    do ob_u32 of 8192
+    do ob_u32 of 512
+    do ob_u32 of 4608
+    do ob_zero of 12
+    do ob_u32 of 3221225536
+    # .rdata
+    do ob_str of ".rdata"
+    do ob_zero of 2
+    set rdata_vsz_at to outlen
+    do ob_u32 of 4096
+    do ob_u32 of 12288
+    do ob_u32 of 4096
+    do ob_u32 of 5120
+    do ob_zero of 12
+    do ob_u32 of 1073741888
+
+    # Pad headers to 0x200 (512)
+    do ob_pad_to of 512
+    set pe_code_base to outlen
+
+    # --- .text at raw 0x200 (RVA 0x1000) ---
+    # Prologue: push rbp; mov rbp, rsp; sub rsp, 0x120 (0x100 locals + 0x20 shadow, 16B aligned)
+    do pe_hex of "55 48 89 e5 48 81 ec 20 01 00 00"
+    # ecx = -11 (STD_OUTPUT_HANDLE); call [IAT GetStdHandle @ RVA 0x2048]; store hStdout @ RVA 0x2100
+    do pe_hex of "b9 f5 ff ff ff ff 15"
+    set cur_rva to 4096 plus ((outlen plus 4) minus pe_code_base)
+    do ob_u32 of (8264 minus cur_rva)
+    do pe_hex of "48 89 05"
+    set cur_rva to 4096 plus ((outlen plus 4) minus pe_code_base)
+    do ob_u32 of (8448 minus cur_rva)
+
+    do pe_emit_stmts of 0, lines, 0, 0
+
+    # ExitProcess(0) via IAT[2] @ RVA 0x2058
+    do pe_hex of "31 c9 ff 15"
+    set cur_rva to 4096 plus ((outlen plus 4) minus pe_code_base)
+    do ob_u32 of (8280 minus cur_rva)
+
+    # Emit user `to` actions (Win64 ABI rcx, rdx, r8, r9)
+    set fi to 0
+    while fi is less than pe_fn_count:
+        set item fi of pe_fn_addr to outlen
+        set pe_vcount to 0
+        do pe_hex of "55 48 89 e5 48 81 ec 20 01 00 00"
+        set np to item fi of pe_fn_npar
+        if np is more than 0:
+            set s0 to pe_ensure_var of item fi of pe_fn_par0
+            do pe_hex of "48 89 c8"
+            do pe_store_slot_rax of s0
+        if np is more than 1:
+            set s1 to pe_ensure_var of item fi of pe_fn_par1
+            do pe_hex of "48 89 d0"
+            do pe_store_slot_rax of s1
+        if np is more than 2:
+            set s2 to pe_ensure_var of item fi of pe_fn_par2
+            do pe_hex of "4c 89 c0"
+            do pe_store_slot_rax of s2
+        if np is more than 3:
+            set s3 to pe_ensure_var of item fi of pe_fn_par3
+            do pe_hex of "4c 89 c8"
+            do pe_store_slot_rax of s3
+        set fn_r to item fi of pe_fn_row
+        set fn_e to item fi of pe_fn_end
+        if fn_r is less than fn_e:
+            do pe_emit_stmts of fn_r, fn_e, (item fn_r of depth), 1
+        do pe_hex of "31 c0 48 89 ec 5d c3"
+        increase fi by 1
+
+    # _w64_print_str(rcx=ptr, rdx=len): WriteFile(hStdout, ptr, len, &written, NULL)
+    set w64_str_fn to outlen
+    do pe_hex of "48 83 ec 38 49 89 d0 48 89 ca 48 8b 0d"
+    set cur_rva to 4096 plus ((outlen plus 4) minus pe_code_base)
+    do ob_u32 of (8448 minus cur_rva)
+    do pe_hex of "4c 8d 0d"
+    set cur_rva to 4096 plus ((outlen plus 4) minus pe_code_base)
+    do ob_u32 of (8456 minus cur_rva)
+    do pe_hex of "48 c7 44 24 20 00 00 00 00 ff 15"
+    set cur_rva to 4096 plus ((outlen plus 4) minus pe_code_base)
+    do ob_u32 of (8272 minus cur_rva)
+    do pe_hex of "48 83 c4 38 c3"
+
+    # _w64_itoa64(rcx=val)
+    set w64_itoa_fn to outlen
+    do pe_emit_itoa_x64 of 0
+
+    set text_sz to outlen minus pe_code_base
+    do ob_patch32 of text_vsz_at, text_sz
+
+    # Patch user function calls
+    set i to 0
+    while i is less than pe_call_count:
+        set cat to item i of pe_call_at
+        set cfn to item i of pe_call_fn
+        do pe_patch_rel32 of cat, (item cfn of pe_fn_addr)
+        increase i by 1
+    # Patch helper calls (odd=w64_str_fn, even=w64_itoa_fn)
+    set i to 0
+    while i is less than pe_bl_count:
+        set enc to item i of pe_bl_at
+        set cat to enc divided by 2
+        if (enc remainder 2) is 1:
+            do pe_patch_rel32 of cat, w64_str_fn
+        otherwise:
+            do pe_patch_rel32 of cat, w64_itoa_fn
+        increase i by 1
+
+    # --- .idata at raw 0x1200 (4608), RVA 0x2000 (8192) ---
+    do ob_pad_to of 4608
+    # IMAGE_IMPORT_DESCRIPTOR for KERNEL32.DLL (20 B)
+    do ob_u32 of 8232
+    do ob_u32 of 0
+    do ob_u32 of 0
+    do ob_u32 of 8352
+    do ob_u32 of 8264
+    # Null descriptor (20 B)
+    do ob_zero of 20
+    # ILT @ +0x28 (RVA 0x2028, 32 B)
+    do ob_u64 of 8296
+    do ob_u64 of 8312
+    do ob_u64 of 8328
+    do ob_u64 of 0
+    # IAT @ +0x48 (RVA 0x2048, 32 B)
+    do ob_u64 of 8296
+    do ob_u64 of 8312
+    do ob_u64 of 8328
+    do ob_u64 of 0
+    # Hint/Name @ +0x68 (8296): GetStdHandle
+    do ob_u16 of 0
+    do ob_str of "GetStdHandle"
+    do ob_zero of 2
+    # Hint/Name @ +0x78 (8312): WriteFile
+    do ob_u16 of 0
+    do ob_str of "WriteFile"
+    do ob_zero of 5
+    # Hint/Name @ +0x88 (8328): ExitProcess
+    do ob_u16 of 0
+    do ob_str of "ExitProcess"
+    do ob_zero of 3
+    # +0x98 -> pad 8 B to +0xA0 (8352): KERNEL32.DLL
+    do ob_zero of 8
+    do ob_str of "KERNEL32.DLL"
+    do ob_byte of 0
+    # +0x100 (RVA 0x2100 = 8448): hStdout (8 B), +0x108 (8456): written (8 B)
+    do ob_pad_to of 5120
+
+    # --- .rdata at raw 0x1400 (5120), RVA 0x3000 (12288) ---
+    set rdata_base to outlen
+    set i to 0
+    while i is less than pe_str_count:
+        set pat to item i of pe_str_at
+        set vt to item i of pe_str_tok
+        set str_rva to 12288 plus (outlen minus rdata_base)
+        set s to item vt of begin
+        set n to item vt of span
+        set j to 0
+        while j is less than n:
+            do ob_byte of byte (s plus j) of source
+            increase j by 1
+        do ob_byte of 10
+        set next_rip_rva to 4096 plus ((pat plus 4) minus pe_code_base)
+        do ob_patch32 of pat, (str_rva minus next_rip_rva)
+        increase i by 1
+    set rdata_sz to outlen minus rdata_base
+    if rdata_sz is 0:
+        set rdata_sz to 1
+    do ob_patch32 of rdata_vsz_at, rdata_sz
+    do ob_pad_to of 9216
+
+to macho_emit_hdr_cmds with is_arm:
+    # Builds Mach-O 64-bit header + 6 load commands (__PAGEZERO, __TEXT+__text, __LINKEDIT, LC_LOAD_DYLINKER, LC_LOAD_DYLIB, LC_MAIN, LC_SYMTAB)
+    # 32B header + (72 + 152 + 72 + 32 + 56 + 24 + 24) = 432 B commands -> total 464 B, code padded to 0x1000
+    do ob_u32 of 4277009103
+    if is_arm is 1:
+        do ob_u32 of 16777228
+        do ob_u32 of 0
+    otherwise:
+        do ob_u32 of 16777223
+        do ob_u32 of 3
+    do ob_u32 of 2
+    do ob_u32 of 7
+    do ob_u32 of 432
+    do ob_u32 of 2097285
+    do ob_u32 of 0
+
+    # 1. LC_SEGMENT_64 __PAGEZERO (72 B)
+    do ob_u32 of 25
+    do ob_u32 of 72
+    do ob_str of "__PAGEZERO"
+    do ob_zero of 6
+    do ob_u64 of 0
+    do ob_u64 of 4294967296
+    do ob_u64 of 0
+    do ob_u64 of 0
+    do ob_u32 of 0
+    do ob_u32 of 0
+    do ob_u32 of 0
+    do ob_u32 of 0
+
+    # 2. LC_SEGMENT_64 __TEXT (72 B) + __text section (80 B) = 152 B
+    do ob_u32 of 25
+    do ob_u32 of 152
+    do ob_str of "__TEXT"
+    do ob_zero of 10
+    do ob_u64 of 4294967296
+    do ob_u64 of 16384
+    do ob_u64 of 0
+    do ob_u64 of 16384
+    do ob_u32 of 5
+    do ob_u32 of 5
+    do ob_u32 of 1
+    do ob_u32 of 0
+    # section_64 __text
+    do ob_str of "__text"
+    do ob_zero of 10
+    do ob_str of "__TEXT"
+    do ob_zero of 10
+    do ob_u64 of 4294971392
+    set mac_tsz_at to outlen
+    do ob_u64 of 0
+    do ob_u32 of 4096
+    do ob_u32 of 2
+    do ob_u32 of 0
+    do ob_u32 of 0
+    do ob_u32 of 2147484672
+    do ob_u32 of 0
+    do ob_u32 of 0
+    do ob_u32 of 0
+
+    # 3. LC_SEGMENT_64 __LINKEDIT (72 B)
+    do ob_u32 of 25
+    do ob_u32 of 72
+    do ob_str of "__LINKEDIT"
+    do ob_zero of 6
+    do ob_u64 of 4294983680
+    do ob_u64 of 16384
+    do ob_u64 of 16384
+    do ob_u64 of 16
+    do ob_u32 of 1
+    do ob_u32 of 1
+    do ob_u32 of 0
+    do ob_u32 of 0
+
+    # 4. LC_LOAD_DYLINKER (32 B): /usr/lib/dyld
+    do ob_u32 of 14
+    do ob_u32 of 32
+    do ob_u32 of 12
+    do ob_str of "/usr/lib/dyld"
+    do ob_zero of 7
+
+    # 5. LC_LOAD_DYLIB (56 B): /usr/lib/libSystem.B.dylib
+    do ob_u32 of 12
+    do ob_u32 of 56
+    do ob_u32 of 24
+    do ob_u32 of 0
+    do ob_u32 of 0
+    do ob_u32 of 0
+    do ob_str of "/usr/lib/libSystem.B.dylib"
+    do ob_zero of 6
+
+    # 6. LC_MAIN (24 B): entryoff = 0x1000 (4096)
+    do ob_u32 of 2147483688
+    do ob_u32 of 24
+    do ob_u64 of 4096
+    do ob_u64 of 0
+
+    # 7. LC_SYMTAB (24 B): empty symtab in __LINKEDIT at 0x4000
+    do ob_u32 of 2
+    do ob_u32 of 24
+    do ob_u32 of 16384
+    do ob_u32 of 0
+    do ob_u32 of 16384
+    do ob_u32 of 16
+
+    # Pad to __text offset 0x1000 (4096)
+    do ob_pad_to of 4096
+    give back mac_tsz_at
+
+to emit_macos_arm64:
+    set outlen to 0
+    set a64_vcount to 0
+    set a64_bl_count to 0
+    set a64_fn_count to 0
+    set a64_call_count to 0
+    set a64_str_count to 0
+    set a64_os to 1
+    # Pre-scan top-level `to` actions (same logic as emit_arm64)
+    set rr to 0
+    while rr is less than lines:
+        if item rr of depth is 0:
+            set f to item rr of first
+            set e to item rr of last
+            if (tok_is of f, "to") is 1 and (f plus 1) is less than e and a64_fn_count is less than 64:
+                set fi to a64_fn_count
+                set item fi of a64_fn_tok to (f plus 1)
+                set item fi of a64_fn_row to (rr plus 1)
+                set item fi of a64_fn_addr to 0
+                set np to 0
+                set pp to f plus 2
+                if pp is less than e and (tok_is of pp, "with") is 1:
+                    increase pp by 1
+                    while pp is less than e and (tok_is of pp, ":") is 0 and np is less than 4:
+                        if (tok_is of pp, ",") is 0:
+                            if np is 0:
+                                set item fi of a64_fn_par0 to pp
+                            otherwise if np is 1:
+                                set item fi of a64_fn_par1 to pp
+                            otherwise if np is 2:
+                                set item fi of a64_fn_par2 to pp
+                            otherwise:
+                                set item fi of a64_fn_par3 to pp
+                            increase np by 1
+                        increase pp by 1
+                set item fi of a64_fn_npar to np
+                set er to rr plus 1
+                while er is less than lines and item er of depth is more than 0:
+                    increase er by 1
+                set item fi of a64_fn_end to er
+                increase a64_fn_count by 1
+                set rr to er
+            otherwise:
+                increase rr by 1
+        otherwise:
+            increase rr by 1
+    set mac_tsz_at to macho_emit_hdr_cmds of 1
+    # Code at 0x1000: sub sp, sp, #256
+    do ob_u32 of 3506701311
+    do a64_emit_stmts of 0, lines, 0, 0
+    # Epilogue: add sp, sp, #256; mov x0,#0; mov x16,#1; svc #0x80
+    do ob_u32 of 2432959487
+    do a64_movz of 0, 0
+    do a64_movz of 16, 1
+    do ob_u32 of 3556773889
+    set fi to 0
+    while fi is less than a64_fn_count:
+        set item fi of a64_fn_addr to outlen
+        set a64_vcount to 0
+        do ob_u32 of 2847898621
+        do ob_u32 of 2432697341
+        do ob_u32 of 3506701311
+        set np to item fi of a64_fn_npar
+        if np is more than 0:
+            set s0 to a64_ensure_var of item fi of a64_fn_par0
+            do a64_str_sp of 0, (s0 times 8)
+        if np is more than 1:
+            set s1 to a64_ensure_var of item fi of a64_fn_par1
+            do a64_str_sp of 1, (s1 times 8)
+        if np is more than 2:
+            set s2 to a64_ensure_var of item fi of a64_fn_par2
+            do a64_str_sp of 2, (s2 times 8)
+        if np is more than 3:
+            set s3 to a64_ensure_var of item fi of a64_fn_par3
+            do a64_str_sp of 3, (s3 times 8)
+        set fn_r to item fi of a64_fn_row
+        set fn_e to item fi of a64_fn_end
+        if fn_r is less than fn_e:
+            do a64_emit_stmts of fn_r, fn_e, (item fn_r of depth), 1
+        do a64_movz of 0, 0
+        do ob_u32 of 2432959487
+        do ob_u32 of 2831252477
+        do ob_u32 of 3596551104
+        increase fi by 1
+    set i to 0
+    while i is less than a64_call_count:
+        do a64_patch_bl of (item i of a64_call_at), (item (item i of a64_call_fn) of a64_fn_addr)
+        increase i by 1
+    if a64_bl_count is more than 0:
+        set itoa_at to outlen
+        do a64_emit_itoa
+        set i to 0
+        while i is less than a64_bl_count:
+            do a64_patch_bl of (item i of a64_bl_at), itoa_at
+            increase i by 1
+    set i to 0
+    while i is less than a64_str_count:
+        set adr_at to item i of kir_val1
+        set vt to item i of kir_val2
+        set data_at to outlen
+        set s to item vt of begin
+        set n to item vt of span
+        set j to 0
+        while j is less than n:
+            do ob_byte of byte (s plus j) of source
+            increase j by 1
+        do ob_byte of 10
+        do ob_patch32 of adr_at, (268435456 plus (((data_at minus adr_at) remainder 4) times 536870912) plus (((data_at minus adr_at) divided by 4) times 32) plus 1)
+        increase i by 1
+    set tsz to outlen minus 4096
+    do ob_patch64 of mac_tsz_at, tsz
+    do ob_pad_to of 16384
+    do ob_zero of 16
+    set a64_os to 0
+
+to emit_macos_x64:
+    set outlen to 0
+    set mx_os to 1
+    set pe_vcount to 0
+    set pe_str_count to 0
+    set pe_bl_count to 0
+    set pe_call_count to 0
+    do pe_prescan_fns
+    set mac_tsz_at to macho_emit_hdr_cmds of 0
+    # Entry at 0x1000: push rbp; mov rbp, rsp; sub rsp, 0x120
+    do pe_hex of "55 48 89 e5 48 81 ec 20 01 00 00"
+    do pe_emit_stmts of 0, lines, 0, 0
+    # BSD exit(0): xor edi, edi; mov eax, 0x2000001; syscall
+    do pe_hex of "31 ff b8 01 00 00 02 0f 05"
+    set fi to 0
+    while fi is less than pe_fn_count:
+        set item fi of pe_fn_addr to outlen
+        set pe_vcount to 0
+        do pe_hex of "55 48 89 e5 48 81 ec 20 01 00 00"
+        set np to item fi of pe_fn_npar
+        if np is more than 0:
+            set s0 to pe_ensure_var of item fi of pe_fn_par0
+            do pe_hex of "48 89 f8"
+            do pe_store_slot_rax of s0
+        if np is more than 1:
+            set s1 to pe_ensure_var of item fi of pe_fn_par1
+            do pe_hex of "48 89 f0"
+            do pe_store_slot_rax of s1
+        if np is more than 2:
+            set s2 to pe_ensure_var of item fi of pe_fn_par2
+            do pe_hex of "48 89 d0"
+            do pe_store_slot_rax of s2
+        if np is more than 3:
+            set s3 to pe_ensure_var of item fi of pe_fn_par3
+            do pe_hex of "48 89 c8"
+            do pe_store_slot_rax of s3
+        set fn_r to item fi of pe_fn_row
+        set fn_e to item fi of pe_fn_end
+        if fn_r is less than fn_e:
+            do pe_emit_stmts of fn_r, fn_e, (item fn_r of depth), 1
+        do pe_hex of "31 c0 48 89 ec 5d c3"
+        increase fi by 1
+    set mx_itoa_fn to outlen
+    do pe_emit_itoa_x64 of 1
+    set i to 0
+    while i is less than pe_call_count:
+        do pe_patch_rel32 of (item i of pe_call_at), (item (item i of pe_call_fn) of pe_fn_addr)
+        increase i by 1
+    set i to 0
+    while i is less than pe_bl_count:
+        set enc to item i of pe_bl_at
+        do pe_patch_rel32 of (enc divided by 2), mx_itoa_fn
+        increase i by 1
+    set i to 0
+    while i is less than pe_str_count:
+        set pat to item i of pe_str_at
+        set vt to item i of pe_str_tok
+        set str_at to outlen
+        set s to item vt of begin
+        set n to item vt of span
+        set j to 0
+        while j is less than n:
+            do ob_byte of byte (s plus j) of source
+            increase j by 1
+        do ob_byte of 10
+        do pe_patch_rel32 of pat, str_at
+        increase i by 1
+    set tsz to outlen minus 4096
+    do ob_patch64 of mac_tsz_at, tsz
+    do ob_pad_to of 16384
+    do ob_zero of 16
+    set mx_os to 0
+
+to emit_freestanding:
+    # Bare-metal Multiboot2 ELF32 (EM_386=3) loaded at 0x100000 with zero Linux syscalls
+    # Supports direct VGA 0xB8000, COM1 serial 0x3F8, say/show literal strings, poke, outb
+    set outlen to 0
+    set pe_str_count to 0
+    set pe_bl_count to 0
+    # ELF32 header (52 B)
+    do pe_hex of "7f 45 4c 46 01 01 01"
+    do ob_zero of 9
+    do ob_u16 of 2
+    do ob_u16 of 3
+    do ob_u32 of 1
+    do ob_u32 of 1048608
+    do ob_u32 of 52
+    do ob_u32 of 0
+    do ob_u32 of 0
+    do ob_u16 of 52
+    do ob_u16 of 32
+    do ob_u16 of 1
+    do ob_u16 of 0
+    do ob_u16 of 0
+    do ob_u16 of 0
+    # Single PT_LOAD RWX segment (32 B): offset 0x1000 -> phys/virt 0x100000
+    do ob_u32 of 1
+    do ob_u32 of 4096
+    do ob_u32 of 1048576
+    do ob_u32 of 1048576
+    set mb_fsz_at to outlen
+    do ob_u32 of 0
+    set mb_msz_at to outlen
+    do ob_u32 of 0
+    do ob_u32 of 7
+    do ob_u32 of 4096
+
+    # Pad to file offset 0x1000 (phys 0x100000)
+    do ob_pad_to of 4096
+    set mb_base to outlen
+
+    # Multiboot2 Header (24 B, 8-byte aligned): magic=0xE85250D6, arch=0, len=24, checksum
+    do ob_u32 of 3897708758
+    do ob_u32 of 0
+    do ob_u32 of 24
+    # (2^32 - (0xE85250D6 + 24)) = 0x17ADAF12 = 397258514
+    do ob_u32 of 397258514
+    # End tag: type=0, flags=0, size=8
+    do ob_u16 of 0
+    do ob_u16 of 0
+    do ob_u32 of 8
+
+    # Pad to 0x1020 (entry point phys 0x100020 = 1048608)
+    do ob_pad_to of 4128
+    # cli; cld; mov esp, 0x104000; mov edi, 0xB8000 (VGA cursor)
+    do pe_hex of "fa fc bc 00 40 10 00 bf 00 80 0b 00"
+    # Initialize COM1 0x3F8 (disable interrupts, 8N1)
+    do pe_hex of "66 ba f9 03 b0 00 ee 66 ba fb 03 b0 03 ee"
+
+    # Emit kernel statements (say/show/print, poke, outb)
+    set rr to 0
+    while rr is less than lines:
+        set f to item rr of first
+        set e to item rr of last
+        if ((tok_is of f, "say") is 1 or (tok_is of f, "show") is 1 or (tok_is of f, "print") is 1) and (f plus 1) is less than e:
+            set vt to f plus 1
+            if item vt of kind is 3:
+                # Emit inline call to _fb_puts(esi=str_phys)
+                do pe_hex of "be"
+                if pe_str_count is less than 128:
+                    set item pe_str_count of pe_str_at to outlen
+                    set item pe_str_count of pe_str_tok to vt
+                    increase pe_str_count by 1
+                do ob_u32 of 0
+                do pe_hex of "e8"
+                if pe_bl_count is less than 256:
+                    set item pe_bl_count of pe_bl_at to outlen
+                    increase pe_bl_count by 1
+                do ob_u32 of 0
+        otherwise if ((tok_is of f, "poke") is 1 or (tok_is of f, "poke8") is 1) and (f plus 3) is less than e:
+            if (tok_is of (f plus 2), "to") is 1 and item (f plus 1) of kind is 2 and item (f plus 3) of kind is 2:
+                # mov eax, addr; mov byte [eax], val
+                do pe_hex of "b8"
+                do ob_u32 of item (f plus 3) of value
+                do pe_hex of "c6 00"
+                do ob_byte of ((item (f plus 1) of value) remainder 256)
+        otherwise if (tok_is of f, "outb") is 1 and (f plus 3) is less than e:
+            if (tok_is of (f plus 2), "to") is 1 and item (f plus 1) of kind is 2 and item (f plus 3) of kind is 2:
+                # mov dx, port; mov al, val; out dx, al
+                do pe_hex of "66 ba"
+                do ob_u16 of item (f plus 3) of value
+                do pe_hex of "b0"
+                do ob_byte of ((item (f plus 1) of value) remainder 256)
+                do pe_hex of "ee"
+        increase rr by 1
+
+    # Halt loop: cli; hlt; jmp $-3
+    do pe_hex of "fa f4 eb fd"
+
+    # _fb_puts: writes NUL-terminated string at [esi] to COM1 (0x3F8) and VGA (edi, attr 0x0F)
+    set puts_at to outlen
+    set lp to outlen
+    # lodsb; test al, al; jz done (+16 bytes)
+    do pe_hex of "ac 84 c0 74 10"
+    # mov dx, 0x3F8; out dx, al; mov [edi], al; mov byte [edi+1], 0x0F; add edi, 2; jmp lp
+    do pe_hex of "66 ba f8 03 ee 88 07 c6 47 01 0f 83 c7 02 eb"
+    do ob_byte of (256 minus ((outlen plus 1) minus lp))
+    # done: ret
+    do pe_hex of "c3"
+
+    # Patch _fb_puts calls
+    set i to 0
+    while i is less than pe_bl_count:
+        set cat to item i of pe_bl_at
+        do pe_patch_rel32 of cat, puts_at
+        increase i by 1
+
+    # Append NUL-terminated kernel strings and patch physical addresses (0x100000 + offset - mb_base)
+    set i to 0
+    while i is less than pe_str_count:
+        set pat to item i of pe_str_at
+        set vt to item i of pe_str_tok
+        set phys_addr to 1048576 plus (outlen minus mb_base)
+        set s to item vt of begin
+        set n to item vt of span
+        set j to 0
+        while j is less than n:
+            do ob_byte of byte (s plus j) of source
+            increase j by 1
+        do ob_byte of 10
+        do ob_byte of 0
+        do ob_patch32 of pat, phys_addr
+        increase i by 1
+
+    set fsz to outlen minus mb_base
+    do ob_patch32 of mb_fsz_at, fsz
+    do ob_patch32 of mb_msz_at, 20480
+
+to gpu_emit_expr_c with s_t, e_t:
+    set pp to s_t
+    while pp is less than e_t:
+        if (tok_is of pp, "plus") is 1:
+            do ob_str of " + "
+        otherwise if (tok_is of pp, "minus") is 1:
+            do ob_str of " - "
+        otherwise if (tok_is of pp, "times") is 1:
+            do ob_str of " * "
+        otherwise if (tok_is of pp, "divided") is 1:
+            do ob_str of " / "
+            if (pp plus 1) is less than e_t and (tok_is of (pp plus 1), "by") is 1:
+                increase pp by 1
+        otherwise if (tok_is of pp, "remainder") is 1:
+            do ob_str of " % "
+        otherwise if (tok_is of pp, "bit_and") is 1:
+            do ob_str of " & "
+        otherwise if (tok_is of pp, "bit_or") is 1:
+            do ob_str of " | "
+        otherwise if (tok_is of pp, "bit_xor") is 1:
+            do ob_str of " ^ "
+        otherwise if (tok_is of pp, "shift_left") is 1:
+            do ob_str of " << "
+        otherwise if (tok_is of pp, "shift_right") is 1:
+            do ob_str of " >> "
+        otherwise if (tok_is of pp, "is") is 1:
+            if (pp plus 1) is less than e_t and (tok_is of (pp plus 1), "not") is 1:
+                do ob_str of " != "
+                increase pp by 1
+            otherwise if (pp plus 2) is less than e_t and (tok_is of (pp plus 1), "less") is 1:
+                do ob_str of " < "
+                increase pp by 2
+            otherwise if (pp plus 2) is less than e_t and (tok_is of (pp plus 1), "more") is 1:
+                do ob_str of " > "
+                increase pp by 2
+            otherwise if (pp plus 2) is less than e_t and (tok_is of (pp plus 1), "at") is 1 and (tok_is of (pp plus 2), "most") is 1:
+                do ob_str of " <= "
+                increase pp by 2
+            otherwise if (pp plus 2) is less than e_t and (tok_is of (pp plus 1), "at") is 1 and (tok_is of (pp plus 2), "least") is 1:
+                do ob_str of " >= "
+                increase pp by 2
+            otherwise:
+                do ob_str of " == "
+        otherwise if (tok_is of pp, "and") is 1:
+            do ob_str of " && "
+        otherwise if (tok_is of pp, "or") is 1:
+            do ob_str of " || "
+        otherwise if (tok_is of pp, ":") is 0:
+            do ob_tok of pp
+        increase pp by 1
+
+to gpu_emit_stmts with start_rr, end_rr, min_d, lang:
+    # lang: 0 = CUDA C++, 1 = WebGPU WGSL
+    set rr to start_rr
+    while rr is less than end_rr:
+        set d to item rr of depth
+        if d is less than min_d:
+            give back rr
+        if d is min_d:
+            set f to item rr of first
+            set e to item rr of last
+            set pad to 4 plus (d)
+            set pi to 0
+            while pi is less than pad:
+                do ob_byte of 32
+                increase pi by 1
+            if ((tok_is of f, "set") is 1 or (tok_is of f, "make") is 1) and (f plus 3) is less than e:
+                if lang is 1:
+                    do ob_str of "var "
+                    do ob_tok of (f plus 1)
+                    do ob_str of " = "
+                otherwise:
+                    do ob_str of "double "
+                    do ob_tok of (f plus 1)
+                    do ob_str of " = "
+                do gpu_emit_expr_c of (f plus 3), e
+                do ob_str of ";"
+                do ob_nl
+                increase rr by 1
+            otherwise if (tok_is of f, "give") is 1 and (f plus 2) is less than e and (tok_is of (f plus 1), "back") is 1:
+                if lang is 1:
+                    do ob_str of "output_buf[gid.x] = f32("
+                    do gpu_emit_expr_c of (f plus 2), e
+                    do ob_str of ");"
+                otherwise:
+                    do ob_str of "out[idx] = "
+                    do gpu_emit_expr_c of (f plus 2), e
+                    do ob_str of ";"
+                do ob_nl
+                increase rr by 1
+            otherwise if ((tok_is of f, "if") is 1 or (tok_is of f, "when") is 1) and (f plus 1) is less than e:
+                do ob_str of "if ("
+                do gpu_emit_expr_c of (f plus 1), e
+                do ob_str of ") {"
+                do ob_nl
+                set nr to rr plus 1
+                if nr is less than end_rr and item nr of depth is more than d:
+                    set nr to gpu_emit_stmts of nr, end_rr, (item nr of depth), lang
+                set pi to 0
+                while pi is less than pad:
+                    do ob_byte of 32
+                    increase pi by 1
+                do ob_str of "}"
+                do ob_nl
+                if nr is less than end_rr and item nr of depth is d and (tok_is of (item nr of first), "otherwise") is 1:
+                    set pi to 0
+                    while pi is less than pad:
+                        do ob_byte of 32
+                        increase pi by 1
+                    do ob_str of "else {"
+                    do ob_nl
+                    set er to nr plus 1
+                    if er is less than end_rr and item er of depth is more than d:
+                        set rr to gpu_emit_stmts of er, end_rr, (item er of depth), lang
+                    otherwise:
+                        set rr to er
+                    set pi to 0
+                    while pi is less than pad:
+                        do ob_byte of 32
+                        increase pi by 1
+                    do ob_str of "}"
+                    do ob_nl
+                otherwise:
+                    set rr to nr
+            otherwise if (tok_is of f, "for") is 1 and (f plus 5) is less than e and (tok_is of (f plus 2), "from") is 1 and (tok_is of (f plus 4), "to") is 1:
+                if lang is 1:
+                    do ob_str of "for (var "
+                    do ob_tok of (f plus 1)
+                    do ob_str of ": i32 = "
+                    do ob_tok of (f plus 3)
+                    do ob_str of "; "
+                    do ob_tok of (f plus 1)
+                    do ob_str of " <= "
+                    do ob_tok of (f plus 5)
+                    do ob_str of "; "
+                    do ob_tok of (f plus 1)
+                    do ob_str of " = "
+                    do ob_tok of (f plus 1)
+                    do ob_str of " + 1) {"
+                otherwise:
+                    do ob_str of "for (int "
+                    do ob_tok of (f plus 1)
+                    do ob_str of " = "
+                    do ob_tok of (f plus 3)
+                    do ob_str of "; "
+                    do ob_tok of (f plus 1)
+                    do ob_str of " <= "
+                    do ob_tok of (f plus 5)
+                    do ob_str of "; ++"
+                    do ob_tok of (f plus 1)
+                    do ob_str of ") {"
+                do ob_nl
+                set br to rr plus 1
+                if br is less than end_rr and item br of depth is more than d:
+                    set rr to gpu_emit_stmts of br, end_rr, (item br of depth), lang
+                otherwise:
+                    set rr to br
+                set pi to 0
+                while pi is less than pad:
+                    do ob_byte of 32
+                    increase pi by 1
+                do ob_str of "}"
+                do ob_nl
+            otherwise if (tok_is of f, "while") is 1 and (f plus 1) is less than e:
+                do ob_str of "while ("
+                do gpu_emit_expr_c of (f plus 1), e
+                do ob_str of ") {"
+                do ob_nl
+                set br to rr plus 1
+                if br is less than end_rr and item br of depth is more than d:
+                    set rr to gpu_emit_stmts of br, end_rr, (item br of depth), lang
+                otherwise:
+                    set rr to br
+                set pi to 0
+                while pi is less than pad:
+                    do ob_byte of 32
+                    increase pi by 1
+                do ob_str of "}"
+                do ob_nl
+            otherwise:
+                do ob_str of "// stmt "
+                do ob_tok of f
+                do ob_nl
+                increase rr by 1
+        otherwise:
+            increase rr by 1
+    give back rr
+
 to emit_cuda:
     set outlen to 0
-    do ob_str of "// Generated by Sutra v5 Unified Karaka-IR -> CUDA GPU Kernels"
+    do ob_str of "// Generated by Sutra v9.0.0 AST/K-IR -> CUDA C++ Kernels"
     do ob_nl
     do ob_str of "#include <math.h>"
     do ob_nl
     do ob_nl
-    do ob_str of "extern \"C\" __global__ void sutra_relu(const double* x, double* y, int n) {"
-    do ob_nl
-    do ob_str of "    int i = blockIdx.x * blockDim.x + threadIdx.x;"
-    do ob_nl
-    do ob_str of "    if (i < n) y[i] = x[i] > 0.0 ? x[i] : 0.0;"
-    do ob_nl
-    do ob_str of "}"
-    do ob_nl
-    do ob_str of "extern \"C\" __global__ void sutra_sigmoid(const double* x, double* y, int n) {"
-    do ob_nl
-    do ob_str of "    int i = blockIdx.x * blockDim.x + threadIdx.x;"
-    do ob_nl
-    do ob_str of "    if (i < n) y[i] = 1.0 / (1.0 + exp(-x[i]));"
-    do ob_nl
-    do ob_str of "}"
-    do ob_nl
-    do ob_str of "extern \"C\" __global__ void sutra_matmul(const double* A, const double* B, double* C, int r, int k, int n) {"
-    do ob_nl
-    do ob_str of "    int row = blockIdx.y * blockDim.y + threadIdx.y;"
-    do ob_nl
-    do ob_str of "    int col = blockIdx.x * blockDim.x + threadIdx.x;"
-    do ob_nl
-    do ob_str of "    if (row < r && col < n) {"
-    do ob_nl
-    do ob_str of "        double sum = 0.0;"
-    do ob_nl
-    do ob_str of "        for (int p = 0; p < k; ++p) sum += A[row * k + p] * B[p * n + col];"
-    do ob_nl
-    do ob_str of "        C[row * n + col] = sum;"
-    do ob_nl
-    do ob_str of "    }"
-    do ob_nl
-    do ob_str of "}"
-    do ob_nl
+    # 1. Lower every user-defined `to` action into a custom CUDA __global__ kernel
+    set rr to 0
+    while rr is less than lines:
+        if item rr of depth is 0:
+            set f to item rr of first
+            set e to item rr of last
+            if (tok_is of f, "to") is 1 and (f plus 1) is less than e and (tok_is of (f plus 1), "sutra_format") is 0 and (tok_is of (f plus 1), "sutra_parse") is 0 and (tok_is of (f plus 1), "sutra_ask_whole") is 0 and (tok_is of (f plus 1), "decimal") is 0:
+                do ob_str of "extern \"C\" __global__ void "
+                do ob_tok of (f plus 1)
+                do ob_str of "("
+                set pp to f plus 2
+                set np to 0
+                if pp is less than e and (tok_is of pp, "with") is 1:
+                    increase pp by 1
+                    while pp is less than e and (tok_is of pp, ":") is 0:
+                        if (tok_is of pp, ",") is 0:
+                            if np is more than 0:
+                                do ob_str of ", "
+                            do ob_str of "double "
+                            do ob_tok of pp
+                            increase np by 1
+                        increase pp by 1
+                if np is more than 0:
+                    do ob_str of ", "
+                do ob_str of "double* out, int n) {"
+                do ob_nl
+                do ob_str of "    int idx = blockIdx.x * blockDim.x + threadIdx.x;"
+                do ob_nl
+                do ob_str of "    if (idx >= n) return;"
+                do ob_nl
+                set br to rr plus 1
+                if br is less than lines and item br of depth is more than 0:
+                    set rr to gpu_emit_stmts of br, lines, (item br of depth), 0
+                otherwise:
+                    set rr to br
+                do ob_str of "}"
+                do ob_nl
+                do ob_nl
+            otherwise:
+                increase rr by 1
+        otherwise:
+            increase rr by 1
+    # 2. Emit ONLY the K-IR tensor kernels actually referenced by the program
+    set has_mm to 0
+    set has_relu to 0
+    set has_sig to 0
     set i to 0
     while i is less than kircount:
         if item i of kir_dhatu is 22:
-            do ob_str of "// K-IR AI_OP L"
-            do ob_num of item i of kir_line
-            do ob_str of " op="
-            do ob_num of item i of kir_adhi
-            do ob_nl
+            set kop to item i of kir_adhi
+            if kop is 1:
+                set has_mm to 1
+                do ob_str of "// K-IR matmul: "
+                do ob_tok of (item i of kir_kartr)
+                do ob_str of " x "
+                do ob_tok of (item i of kir_karman)
+                do ob_str of " -> "
+                do ob_tok of (item i of kir_samp)
+                do ob_nl
+            otherwise if kop is 2:
+                set has_relu to 1
+            otherwise if kop is 3:
+                set has_sig to 1
         increase i by 1
+    if has_relu is 1:
+        do ob_str of "extern \"C\" __global__ void sutra_relu(const double* x, double* y, int n) {"
+        do ob_nl
+        do ob_str of "    int i = blockIdx.x * blockDim.x + threadIdx.x;"
+        do ob_nl
+        do ob_str of "    if (i < n) y[i] = x[i] > 0.0 ? x[i] : 0.0;"
+        do ob_nl
+        do ob_str of "}"
+        do ob_nl
+    if has_sig is 1:
+        do ob_str of "extern \"C\" __global__ void sutra_sigmoid(const double* x, double* y, int n) {"
+        do ob_nl
+        do ob_str of "    int i = blockIdx.x * blockDim.x + threadIdx.x;"
+        do ob_nl
+        do ob_str of "    if (i < n) y[i] = 1.0 / (1.0 + exp(-x[i]));"
+        do ob_nl
+        do ob_str of "}"
+        do ob_nl
+    if has_mm is 1:
+        do ob_str of "extern \"C\" __global__ void sutra_matmul(const double* A, const double* B, double* C, int r, int k, int n) {"
+        do ob_nl
+        do ob_str of "    int row = blockIdx.y * blockDim.y + threadIdx.y;"
+        do ob_nl
+        do ob_str of "    int col = blockIdx.x * blockDim.x + threadIdx.x;"
+        do ob_nl
+        do ob_str of "    if (row < r && col < n) {"
+        do ob_nl
+        do ob_str of "        double sum = 0.0;"
+        do ob_nl
+        do ob_str of "        for (int p = 0; p < k; ++p) sum += A[row * k + p] * B[p * n + col];"
+        do ob_nl
+        do ob_str of "        C[row * n + col] = sum;"
+        do ob_nl
+        do ob_str of "    }"
+        do ob_nl
+        do ob_str of "}"
+        do ob_nl
 
 to emit_wgsl:
     set outlen to 0
-    do ob_str of "// Generated by Sutra v5 Unified Karaka-IR -> WebGPU WGSL Compute Shader"
+    do ob_str of "// Generated by Sutra v9.0.0 AST/K-IR -> WebGPU WGSL Compute Shader"
     do ob_nl
     do ob_str of "@group(0) @binding(0) var<storage, read> input_buf: array<f32>;"
     do ob_nl
     do ob_str of "@group(0) @binding(1) var<storage, read_write> output_buf: array<f32>;"
     do ob_nl
-    do ob_str of "@compute @workgroup_size(64)"
     do ob_nl
-    do ob_str of "fn sutra_relu(@builtin(global_invocation_id) gid: vec3<u32>) {"
-    do ob_nl
-    do ob_str of "    let i = gid.x;"
-    do ob_nl
-    do ob_str of "    if (i < arrayLength(&input_buf)) {"
-    do ob_nl
-    do ob_str of "        output_buf[i] = max(input_buf[i], 0.0);"
-    do ob_nl
-    do ob_str of "    }"
-    do ob_nl
-    do ob_str of "}"
-    do ob_nl
-    do ob_str of "@compute @workgroup_size(64)"
-    do ob_nl
-    do ob_str of "fn sutra_sigmoid(@builtin(global_invocation_id) gid: vec3<u32>) {"
-    do ob_nl
-    do ob_str of "    let i = gid.x;"
-    do ob_nl
-    do ob_str of "    if (i < arrayLength(&input_buf)) {"
-    do ob_nl
-    do ob_str of "        output_buf[i] = 1.0 / (1.0 + exp(-input_buf[i]));"
-    do ob_nl
-    do ob_str of "    }"
-    do ob_nl
-    do ob_str of "}"
-    do ob_nl
+    # 1. Lower every user-defined `to` action into a custom WGSL compute kernel
+    set rr to 0
+    while rr is less than lines:
+        if item rr of depth is 0:
+            set f to item rr of first
+            set e to item rr of last
+            if (tok_is of f, "to") is 1 and (f plus 1) is less than e and (tok_is of (f plus 1), "sutra_format") is 0 and (tok_is of (f plus 1), "sutra_parse") is 0 and (tok_is of (f plus 1), "sutra_ask_whole") is 0 and (tok_is of (f plus 1), "decimal") is 0:
+                do ob_str of "@compute @workgroup_size(64)"
+                do ob_nl
+                do ob_str of "fn "
+                do ob_tok of (f plus 1)
+                do ob_str of "(@builtin(global_invocation_id) gid: vec3<u32>) {"
+                do ob_nl
+                do ob_str of "    if (gid.x >= arrayLength(&output_buf)) { return; }"
+                do ob_nl
+                set pp to f plus 2
+                set pidx to 0
+                if pp is less than e and (tok_is of pp, "with") is 1:
+                    increase pp by 1
+                    while pp is less than e and (tok_is of pp, ":") is 0:
+                        if (tok_is of pp, ",") is 0:
+                            do ob_str of "    let "
+                            do ob_tok of pp
+                            do ob_str of " = input_buf[(gid.x + "
+                            do ob_num of pidx
+                            do ob_str of "u) % arrayLength(&input_buf)];"
+                            do ob_nl
+                            increase pidx by 1
+                        increase pp by 1
+                set br to rr plus 1
+                if br is less than lines and item br of depth is more than 0:
+                    set rr to gpu_emit_stmts of br, lines, (item br of depth), 1
+                otherwise:
+                    set rr to br
+                do ob_str of "}"
+                do ob_nl
+                do ob_nl
+            otherwise:
+                increase rr by 1
+        otherwise:
+            increase rr by 1
+    # 2. Emit ONLY the K-IR tensor kernels actually referenced
+    set has_relu to 0
+    set has_sig to 0
+    set i to 0
+    while i is less than kircount:
+        if item i of kir_dhatu is 22:
+            if item i of kir_adhi is 2:
+                set has_relu to 1
+            otherwise if item i of kir_adhi is 3:
+                set has_sig to 1
+        increase i by 1
+    if has_relu is 1:
+        do ob_str of "@compute @workgroup_size(64)"
+        do ob_nl
+        do ob_str of "fn sutra_relu(@builtin(global_invocation_id) gid: vec3<u32>) {"
+        do ob_nl
+        do ob_str of "    let i = gid.x;"
+        do ob_nl
+        do ob_str of "    if (i < arrayLength(&input_buf)) {"
+        do ob_nl
+        do ob_str of "        output_buf[i] = max(input_buf[i], 0.0);"
+        do ob_nl
+        do ob_str of "    }"
+        do ob_nl
+        do ob_str of "}"
+        do ob_nl
+    if has_sig is 1:
+        do ob_str of "@compute @workgroup_size(64)"
+        do ob_nl
+        do ob_str of "fn sutra_sigmoid(@builtin(global_invocation_id) gid: vec3<u32>) {"
+        do ob_nl
+        do ob_str of "    let i = gid.x;"
+        do ob_nl
+        do ob_str of "    if (i < arrayLength(&input_buf)) {"
+        do ob_nl
+        do ob_str of "        output_buf[i] = 1.0 / (1.0 + exp(-input_buf[i]));"
+        do ob_nl
+        do ob_str of "    }"
+        do ob_nl
+        do ob_str of "}"
+        do ob_nl
 
 to table_str_mask with ti:
     set cs to item ti of tbl_col_start
@@ -8259,6 +10042,199 @@ to emit_reason_case with code_n, text phrase, done_lbl:
     do hex of "f3a4"
     do refer of "e9", done_lbl
     set item skip_lbl of label to clen
+
+
+to runtime_v9:
+    # label 104: rt_has_avx2 (-> eax = 1 if OSXSAVE+AVX+YMM+AVX2, else 0)
+    set item 104 of label to clen
+    do hex of "53 b801000000 31c9 0fa2 81e100000018 81f900000018 7520 31c9 0f01d0 83e006 83f806 7513 b807000000 31c9 0fa2 c1eb05 83e301 89d8 5bc3 31c0 5bc3"
+
+    # label 96: rt_spawn (rdi=fn_addr, rsi=arg0, rdx=has_arg -> rax=handle_ptr or 0)
+    set item 96 of label to clen
+    set sp_child to fresh of 4
+    set sp_noarg to sp_child plus 1
+    set sp_noarg2 to sp_child plus 2
+    set sp_err to sp_child plus 3
+    do hex of "4154 4155 4156 53 4989fc 4989f5 4989d6"
+    # mmap(0, 65536, PROT_RW=3, MAP_PRIV|MAP_ANON=0x22, -1, 0)
+    do hex of "b809000000 31ff be00000100 ba03000000 41ba22000000 49c7c0ffffffff 4531c9 0f05"
+    do hex of "483d00f0ffff"
+    do refer of "0f87", sp_err
+    # rbx = handle_ptr = stack_base + 65536 - 64
+    do hex of "488d98c0ff0000"
+    do hex of "488903 c7430800000000 4c896310 4c896b18 48c7432000000000 4c897328"
+    # Push handle_ptr onto child stack slot [rbx - 8]
+    do hex of "488d73f8 48891e"
+    # sys_clone(0x01310F00, child_rsp=rsi, ptid=rbx+8, ctid=rbx+8, tls=0)
+    do hex of "bf000f3101 488d5308 4989d2 4531c0 b838000000 0f05"
+    do hex of "4885c0"
+    do refer of "0f84", sp_child
+    do refer of "0f88", sp_err
+    do hex of "4889d8 5b 415e 415d 415c c3"
+    set item sp_child of label to clen
+    do hex of "5b 4c8b3b 4981c700100000 488b4b28 4885c9"
+    do refer of "0f84", sp_noarg
+    do hex of "ff7318"
+    set item sp_noarg of label to clen
+    do hex of "ff5310 488b4b28 4885c9"
+    do refer of "0f84", sp_noarg2
+    do hex of "4883c408"
+    set item sp_noarg2 of label to clen
+    do hex of "48894320 31ff b83c000000 0f05"
+    set item sp_err of label to clen
+    do hex of "31c0 5b 415e 415d 415c c3"
+
+    # label 97: rt_join (rdi=handle_ptr -> rax=ret_val)
+    set item 97 of label to clen
+    set jn_lp to fresh of 2
+    set jn_dn to jn_lp plus 1
+    do hex of "53 4154 31db 4885ff"
+    do refer of "0f84", jn_dn
+    do hex of "4889fb"
+    set item jn_lp of label to clen
+    do hex of "8b5308 85d2"
+    do refer of "0f84", jn_dn
+    # sys_futex(uaddr=rbx+8, FUTEX_WAIT=0, val=edx, 0, 0, 0)
+    do hex of "488d7b08 31f6 4531d2 4531c0 4531c9 b8ca000000 0f05"
+    do refer of "e9", jn_lp
+    set item jn_dn of label to clen
+    do hex of "4885db 7418 4c8b6320 488b3b be00000100 b80b000000 0f05 4c89e0 eb02 31c0 415c 5b c3"
+
+    # label 98: rt_mmap_file (rdi=sutra_str_path, rsi=out_len_ptr -> rax=ptr or 0)
+    set item 98 of label to clen
+    set mf_cp to fresh of 4
+    set mf_cpd to mf_cp plus 1
+    set mf_err to mf_cp plus 2
+    set mf_cl to mf_cp plus 3
+    do hex of "53 4154 4155 4881eca0020000"
+    do hex of "4989f4 49c7042400000000"
+    do hex of "488b0f 4881f9ff010000 7605 b9ff010000 488d7708 4889e2 4531ed"
+    set item mf_cp of label to clen
+    do hex of "4939cd"
+    do refer of "0f83", mf_cpd
+    do hex of "428a042e 4288042a 49ffc5"
+    do refer of "e9", mf_cp
+    set item mf_cpd of label to clen
+    do hex of "42c6042a00"
+    do hex of "48c7c79cffffff 4889e6 31d2 4531d2 b801010000 0f05 4885c0"
+    do refer of "0f88", mf_err
+    do hex of "4889c3"
+    do hex of "4889df 488db42400020000 b805000000 0f05 4885c0"
+    do refer of "0f88", mf_cl
+    do hex of "4c8bac2430020000 4d85ed"
+    do refer of "0f8e", mf_cl
+    # mmap(0, size=r13, PROT_READ=1, MAP_PRIVATE=2, fd=rbx, 0)
+    do hex of "31ff 4c89ee ba01000000 41ba02000000 4989d8 4531c9 b809000000 0f05"
+    do hex of "483d00f0ffff"
+    do refer of "0f87", mf_cl
+    # Store size in *out_len_ptr (r12), save mapped ptr in r13, close fd, return ptr
+    do hex of "4d892c24 4989c5 4889df b803000000 0f05 4c89e8"
+    do hex of "4881c4a0020000 415d 415c 5b c3"
+    set item mf_cl of label to clen
+    do hex of "4889df b803000000 0f05"
+    set item mf_err of label to clen
+    do hex of "49c7042400000000 31c0 4881c4a0020000 415d 415c 5b c3"
+
+    # label 99: rt_munmap_file (rdi=ptr, rsi=len)
+    set item 99 of label to clen
+    do hex of "4885ff 740c 4885f6 7e07 b80b000000 0f05 c3"
+
+    # label 100: rt_tcp_connect_timeout (rdi=host_str, rsi=port, rdx=timeout_ms -> rax=fd or -1)
+    set item 100 of label to clen
+    set ct_lp to fresh of 7
+    set ct_oct to ct_lp plus 1
+    set ct_bswap to ct_lp plus 2
+    set ct_ok to ct_lp plus 3
+    set ct_cl to ct_lp plus 4
+    set ct_err to ct_lp plus 5
+    set ct_ret to ct_lp plus 6
+    do hex of "53 4154 4155 4156 4883ec20 4989f4 4989d5"
+    do hex of "488b0f 4c8d4708 31db 31d2"
+    # Check "localhost" (len==9 && first byte=='l')
+    do hex of "4883f909 7510 4180386c 750a bb0100007f"
+    do refer of "e9", ct_bswap
+    # Parse IPv4 dotted quad
+    set item ct_lp of label to clen
+    do hex of "4885c9"
+    do refer of "0f84", ct_oct
+    do hex of "450fb608 49ffc0 48ffc9 4180f92e"
+    do refer of "0f84", ct_oct
+    do hex of "4183e930 6bd20a 4401ca"
+    do refer of "e9", ct_lp
+    set item ct_oct of label to clen
+    do hex of "c1e308 09d3 31d2 4885c9"
+    do refer of "0f85", ct_lp
+    set item ct_bswap of label to clen
+    do hex of "0fcb"
+    # socket(AF_INET=2, SOCK_STREAM|SOCK_NONBLOCK=0x801, 0)
+    do hex of "b829000000 bf02000000 be01080000 31d2 0f05 4885c0"
+    do refer of "0f88", ct_err
+    do hex of "4989c6"
+    # sockaddr_in at [rsp]
+    do hex of "4c89e0 66c704240200 88642402 88442403 895c2404 31c0 4889442408"
+    # connect(r14, rsp, 16)
+    do hex of "b82a000000 4c89f7 4889e6 ba10000000 0f05 4885c0"
+    do refer of "0f84", ct_ok
+    # -EINPROGRESS = -115 = 0x8d (imm8 sign-extended)
+    do hex of "4883f88d"
+    do refer of "0f85", ct_cl
+    # pollfd at [rsp+16]: fd=r14d, events=POLLOUT(4), revents=0
+    do hex of "4489742410 66c74424140400 66c74424160000"
+    do hex of "b807000000 488d7c2410 be01000000 4c89ea 0f05 4885c0"
+    do refer of "0f8e", ct_cl
+    # getsockopt(r14, SOL_SOCKET=1, SO_ERROR=4, rsp+24, rsp+28)
+    do hex of "c744241800000000 c744241c04000000"
+    do hex of "b837000000 4c89f7 be01000000 ba04000000 4c8d542418 4c8d44241c 0f05 4885c0"
+    do refer of "0f88", ct_cl
+    do hex of "8b442418 85c0"
+    do refer of "0f85", ct_cl
+    set item ct_ok of label to clen
+    do hex of "4c89f0"
+    do refer of "e9", ct_ret
+    set item ct_cl of label to clen
+    do hex of "4c89f7 b803000000 0f05"
+    set item ct_err of label to clen
+    do hex of "48c7c0ffffffff"
+    set item ct_ret of label to clen
+    do hex of "4883c420 415e 415d 415c 5b c3"
+
+    # label 101: rt_udp_open (rdi=timeout_ms -> rax=fd or -1)
+    set item 101 of label to clen
+    set uo_err to fresh of 2
+    set uo_ret to uo_err plus 1
+    do hex of "4154 4155 4883ec10 4989fc"
+    do hex of "b829000000 bf02000000 be02000000 31d2 0f05 4885c0"
+    do refer of "0f88", uo_err
+    do hex of "4989c5 4c89e0 31d2 b9e8030000 48f7f1 48890424 4869d2e8030000 4889542408"
+    do hex of "b836000000 4c89ef be01000000 ba14000000 4989e2 41b810000000 0f05"
+    do hex of "4c89e8"
+    do refer of "e9", uo_ret
+    set item uo_err of label to clen
+    do hex of "48c7c0ffffffff"
+    set item uo_ret of label to clen
+    do hex of "4883c410 415d 415c c3"
+
+    # label 102: rt_recv_timeout (rdi=fd, rsi=dst_sutra_str, rdx=timeout_ms -> rax=bytes or -1)
+    set item 102 of label to clen
+    set rt_err to fresh of 2
+    set rt_ret to rt_err plus 1
+    do hex of "53 4154 4155 4883ec10 4889fb 4989f4 4989d5"
+    do hex of "891c24 66c74424040100 66c74424060000"
+    do hex of "b807000000 4889e7 be01000000 4c89ea 0f05 4885c0"
+    do refer of "0f8e", rt_err
+    # read(rbx, r12+8, [r12-8])
+    do hex of "4889df 498d742408 498b5424f8 31c0 0f05 4885c0"
+    do refer of "0f88", rt_err
+    do hex of "49890424"
+    do refer of "e9", rt_ret
+    set item rt_err of label to clen
+    do hex of "48c7c0ffffffff"
+    set item rt_ret of label to clen
+    do hex of "4883c410 415d 415c 5b c3"
+
+    # label 103: rt_socket_send (rdi=fd, rsi=src_sutra_str -> rax=bytes or -1)
+    set item 103 of label to clen
+    do hex of "488b16 4883c608 b801000000 0f05 c3"
 
 to runtime_v6:
     # String blobs before labels (zero jumps around data)
@@ -9140,13 +11116,13 @@ set argc_n to args count
 if argc_n is more than 1:
     arg 1 into cli_arg
     if cli_arg is "--version":
-        say "Sutra v8.0.0"
+        say "Sutra v9.0.0"
         set cli_done to 1
     otherwise if cli_arg is "--libs":
         do show_stdlib_libs
         set cli_done to 1
     otherwise if cli_arg is "--help" or cli_arg is "-h":
-        say "Sutra v8.0.0 - self-hosted native compiler"
+        say "Sutra v9.0.0 - self-hosted native compiler"
         say "Usage: sutra [--version | --help | --libs | --check [--json] [file] | --check-json [file]]"
         say "With no arguments, reads Sutra source from stdin and writes output to stdout."
         set cli_done to 1
@@ -9207,7 +11183,7 @@ if cli_done is 0:
         set count to 0
         set lines to 0
         do split
-    set labels to 96
+    set labels to 128
     set concat_addr to 0
     set gbytes to 72000
     set clen to 232
@@ -9260,6 +11236,18 @@ if cli_done is 0:
         send outlen bytes of outbuf
     otherwise if out_target is 11:
         do emit_verilog_tb
+        send outlen bytes of outbuf
+    otherwise if out_target is 12:
+        do emit_win64
+        send outlen bytes of outbuf
+    otherwise if out_target is 13:
+        do emit_macos_arm64
+        send outlen bytes of outbuf
+    otherwise if out_target is 14:
+        do emit_macos_x64
+        send outlen bytes of outbuf
+    otherwise if out_target is 15:
+        do emit_freestanding
         send outlen bytes of outbuf
 
 

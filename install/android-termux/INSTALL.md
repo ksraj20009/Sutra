@@ -1,4 +1,4 @@
-# Using Sutra v8.0.0 on Android, Phones, Tablets & Chromebooks
+# Using Sutra v9.0.0 on Android, Phones, Tablets & Chromebooks
 
 > **Status note:** There is **no native Android `.apk`** and **no full native ARM64/Termux compiler build** yet. The Linux x86-64 compiler binary (`sutra`) cannot execute directly on ARM64 Android CPUs. Sutra's `target arm64` emitter is currently experimental / emitted-only (see [`experimental/README.md`](../../experimental/README.md)).
 
@@ -17,4 +17,4 @@ Visit the static download site (GitHub Pages) to run the real 131-byte Sutra-com
 ## Option 3: Termux / Chromebook Notes
 
 - **Chromebook (x86-64 Linux Crostini):** You can run the standard Linux x86-64 installer (`install/linux/install.sh`) directly inside the Linux container, OR install the Chrome PWA on ARM Chromebooks.
-- **Android Termux (ARM64):** Only the static browser tools and WASM playback run natively on ARM64 today. Sutra v8.0.0 expands `target arm64` ELF64 codegen (`EM_AARCH64=183`) to literal strings, integer variables, `plus`/`minus`/`times`, `if`/`when`/`otherwise`, `while`/`for` loops, `to` actions with `give back`, and signed 64-bit integer printing (`itoa64`), though a full self-hosted Termux compiler build is not shipped yet.
+- **Android Termux (ARM64):** Only the static browser tools and WASM playback run natively on ARM64 today. Sutra v9.0.0 expands `target arm64` ELF64 codegen (`EM_AARCH64=183`) to literal strings, integer variables, `plus`/`minus`/`times`, `if`/`when`/`otherwise`, `while`/`for` loops, `to` actions with `give back`, and signed 64-bit integer printing (`itoa64`), though a full self-hosted Termux compiler build is not shipped yet.

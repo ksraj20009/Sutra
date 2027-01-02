@@ -1,0 +1,509 @@
+# Sutra v9.0.0 Standard Library — Pure-Sutra Cryptography Engine
+#
+# No special capabilities required.
+# Uses native x86-64 bitwise operators (bit_and, bit_or, bit_xor, shift_left,
+# shift_right) with strict 32-bit masking so zero signed-64 overflow traps occur.
+#
+# Provides:
+#   - Hex:          crypto_hex_encode, crypto_hex_decode
+#   - Base64:       crypto_b64_encode, crypto_b64_decode
+#   - SHA-256:      crypto_sha256 (FIPS 180-4)
+#   - HMAC-SHA256:  crypto_hmac_sha256 (RFC 2104 / RFC 4231)
+#   - ChaCha20:     crypto_chacha20_block, crypto_chacha20_xor (RFC 8439)
+
+shared text crypto_hex_out size 16384
+shared text crypto_b64_out size 16384
+shared text crypto_out size 16384
+shared text crypto_digest size 64
+shared text crypto_hmac_out size 64
+shared text crypto_keystream size 64
+
+shared list crypto_k size 64
+shared list crypto_h size 8
+shared list crypto_w size 64
+shared list crypto_msg size 16384
+shared list crypto_key_bytes size 128
+shared list crypto_ipad size 64
+shared list crypto_opad size 64
+shared list crypto_cc_init size 16
+shared list crypto_cc_work size 16
+shared list crypto_cc_key size 32
+shared list crypto_cc_nonce size 12
+shared crypto_k_ready
+
+# --- 32-bit Modular Bitwise Primitives ---
+
+to crypto_u32 with x:
+    give back x bit_and 0xFFFFFFFF
+
+to crypto_add32 with a, b:
+    give back (a plus b) bit_and 0xFFFFFFFF
+
+to crypto_rotr32 with x, n:
+    set v to x bit_and 0xFFFFFFFF
+    set r to v shift_right n
+    set l to (v shift_left (32 minus n)) bit_and 0xFFFFFFFF
+    give back r bit_or l
+
+to crypto_rotl32 with x, n:
+    set v to x bit_and 0xFFFFFFFF
+    set l to (v shift_left n) bit_and 0xFFFFFFFF
+    set r to v shift_right (32 minus n)
+    give back l bit_or r
+
+to crypto_not32 with x:
+    give back (x bit_xor 0xFFFFFFFF) bit_and 0xFFFFFFFF
+
+# --- Hex Encoder & Decoder ---
+
+to crypto_nibble_char with v:
+    if v is less than 10:
+        give back 48 plus v
+    give back 87 plus v
+
+to crypto_hex_val with ch:
+    if ch is at least 48 and ch is at most 57:
+        give back ch minus 48
+    if ch is at least 97 and ch is at most 102:
+        give back (ch minus 97) plus 10
+    if ch is at least 65 and ch is at most 70:
+        give back (ch minus 65) plus 10
+    give back -1
+
+to crypto_hex_encode with text src:
+    clear crypto_hex_out
+    set n to size of src
+    set i to 0
+    while i is less than n:
+        set b to byte i of src
+        set hi to (b shift_right 4) bit_and 15
+        set lo to b bit_and 15
+        add letter (crypto_nibble_char of hi) to crypto_hex_out
+        add letter (crypto_nibble_char of lo) to crypto_hex_out
+        increase i by 1
+    give back size of crypto_hex_out
+
+to crypto_hex_decode with text hex_s:
+    clear crypto_out
+    set n to size of hex_s
+    set i to 0
+    while (i plus 1) is less than n:
+        set hi to crypto_hex_val of (byte i of hex_s)
+        set lo to crypto_hex_val of (byte (i plus 1) of hex_s)
+        if hi is less than 0 or lo is less than 0:
+            give back -1
+        add letter ((hi shift_left 4) bit_or lo) to crypto_out
+        increase i by 2
+    give back size of crypto_out
+
+# --- Base64 Encoder & Decoder (RFC 4648 Standard) ---
+
+to crypto_b64_char with idx:
+    if idx is less than 26:
+        give back 65 plus idx
+    if idx is less than 52:
+        give back 97 plus (idx minus 26)
+    if idx is less than 62:
+        give back 48 plus (idx minus 52)
+    if idx is 62:
+        give back 43
+    give back 47
+
+to crypto_b64_val with ch:
+    if ch is at least 65 and ch is at most 90:
+        give back ch minus 65
+    if ch is at least 97 and ch is at most 122:
+        give back (ch minus 97) plus 26
+    if ch is at least 48 and ch is at most 57:
+        give back (ch minus 48) plus 52
+    if ch is 43:
+        give back 62
+    if ch is 47:
+        give back 63
+    give back -1
+
+to crypto_b64_encode with text src:
+    clear crypto_b64_out
+    set n to size of src
+    set i to 0
+    while i is less than n:
+        set b0 to byte i of src
+        set b1 to 0
+        set b2 to 0
+        set rem to n minus i
+        if rem is at least 2:
+            set b1 to byte (i plus 1) of src
+        if rem is at least 3:
+            set b2 to byte (i plus 2) of src
+        set tri to ((b0 shift_left 16) bit_or (b1 shift_left 8)) bit_or b2
+        add letter (crypto_b64_char of ((tri shift_right 18) bit_and 63)) to crypto_b64_out
+        add letter (crypto_b64_char of ((tri shift_right 12) bit_and 63)) to crypto_b64_out
+        if rem is at least 2:
+            add letter (crypto_b64_char of ((tri shift_right 6) bit_and 63)) to crypto_b64_out
+        otherwise:
+            add letter 61 to crypto_b64_out
+        if rem is at least 3:
+            add letter (crypto_b64_char of (tri bit_and 63)) to crypto_b64_out
+        otherwise:
+            add letter 61 to crypto_b64_out
+        increase i by 3
+    give back size of crypto_b64_out
+
+to crypto_b64_decode with text b64_s:
+    clear crypto_out
+    set n to size of b64_s
+    set i to 0
+    while (i plus 3) is less than n:
+        set c0 to byte i of b64_s
+        set c1 to byte (i plus 1) of b64_s
+        set c2 to byte (i plus 2) of b64_s
+        set c3 to byte (i plus 3) of b64_s
+        set v0 to crypto_b64_val of c0
+        set v1 to crypto_b64_val of c1
+        set v2 to 0
+        set v3 to 0
+        if c2 is not 61:
+            set v2 to crypto_b64_val of c2
+        if c3 is not 61:
+            set v3 to crypto_b64_val of c3
+        if v0 is less than 0 or v1 is less than 0 or v2 is less than 0 or v3 is less than 0:
+            give back -1
+        set tri to (((v0 shift_left 18) bit_or (v1 shift_left 12)) bit_or ((v2 shift_left 6) bit_or v3))
+        add letter ((tri shift_right 16) bit_and 255) to crypto_out
+        if c2 is not 61:
+            add letter ((tri shift_right 8) bit_and 255) to crypto_out
+        if c3 is not 61:
+            add letter (tri bit_and 255) to crypto_out
+        increase i by 4
+    give back size of crypto_out
+
+# --- FIPS 180-4 SHA-256 ---
+
+to crypto_sha256_init_k:
+    if crypto_k_ready is 0:
+        set item 0 of crypto_k to 0x428a2f98
+        set item 1 of crypto_k to 0x71374491
+        set item 2 of crypto_k to 0xb5c0fbcf
+        set item 3 of crypto_k to 0xe9b5dba5
+        set item 4 of crypto_k to 0x3956c25b
+        set item 5 of crypto_k to 0x59f111f1
+        set item 6 of crypto_k to 0x923f82a4
+        set item 7 of crypto_k to 0xab1c5ed5
+        set item 8 of crypto_k to 0xd807aa98
+        set item 9 of crypto_k to 0x12835b01
+        set item 10 of crypto_k to 0x243185be
+        set item 11 of crypto_k to 0x550c7dc3
+        set item 12 of crypto_k to 0x72be5d74
+        set item 13 of crypto_k to 0x80deb1fe
+        set item 14 of crypto_k to 0x9bdc06a7
+        set item 15 of crypto_k to 0xc19bf174
+        set item 16 of crypto_k to 0xe49b69c1
+        set item 17 of crypto_k to 0xefbe4786
+        set item 18 of crypto_k to 0x0fc19dc6
+        set item 19 of crypto_k to 0x240ca1cc
+        set item 20 of crypto_k to 0x2de92c6f
+        set item 21 of crypto_k to 0x4a7484aa
+        set item 22 of crypto_k to 0x5cb0a9dc
+        set item 23 of crypto_k to 0x76f988da
+        set item 24 of crypto_k to 0x983e5152
+        set item 25 of crypto_k to 0xa831c66d
+        set item 26 of crypto_k to 0xb00327c8
+        set item 27 of crypto_k to 0xbf597fc7
+        set item 28 of crypto_k to 0xc6e00bf3
+        set item 29 of crypto_k to 0xd5a79147
+        set item 30 of crypto_k to 0x06ca6351
+        set item 31 of crypto_k to 0x14292967
+        set item 32 of crypto_k to 0x27b70a85
+        set item 33 of crypto_k to 0x2e1b2138
+        set item 34 of crypto_k to 0x4d2c6dfc
+        set item 35 of crypto_k to 0x53380d13
+        set item 36 of crypto_k to 0x650a7354
+        set item 37 of crypto_k to 0x766a0abb
+        set item 38 of crypto_k to 0x81c2c92e
+        set item 39 of crypto_k to 0x92722c85
+        set item 40 of crypto_k to 0xa2bfe8a1
+        set item 41 of crypto_k to 0xa81a664b
+        set item 42 of crypto_k to 0xc24b8b70
+        set item 43 of crypto_k to 0xc76c51a3
+        set item 44 of crypto_k to 0xd192e819
+        set item 45 of crypto_k to 0xd6990624
+        set item 46 of crypto_k to 0xf40e3585
+        set item 47 of crypto_k to 0x106aa070
+        set item 48 of crypto_k to 0x19a4c116
+        set item 49 of crypto_k to 0x1e376c08
+        set item 50 of crypto_k to 0x2748774c
+        set item 51 of crypto_k to 0x34b0bcb5
+        set item 52 of crypto_k to 0x391c0cb3
+        set item 53 of crypto_k to 0x4ed8aa4a
+        set item 54 of crypto_k to 0x5b9cca4f
+        set item 55 of crypto_k to 0x682e6ff3
+        set item 56 of crypto_k to 0x748f82ee
+        set item 57 of crypto_k to 0x78a5636f
+        set item 58 of crypto_k to 0x84c87814
+        set item 59 of crypto_k to 0x8cc70208
+        set item 60 of crypto_k to 0x90befffa
+        set item 61 of crypto_k to 0xa4506ceb
+        set item 62 of crypto_k to 0xbef9a3f7
+        set item 63 of crypto_k to 0xc67178f2
+        set crypto_k_ready to 1
+
+to crypto_sha256_compress_msg with msg_len:
+    do crypto_sha256_init_k
+    set item 0 of crypto_h to 0x6a09e667
+    set item 1 of crypto_h to 0xbb67ae85
+    set item 2 of crypto_h to 0x3c6ef372
+    set item 3 of crypto_h to 0xa54ff53a
+    set item 4 of crypto_h to 0x510e527f
+    set item 5 of crypto_h to 0x9b05688c
+    set item 6 of crypto_h to 0x1f83d9ab
+    set item 7 of crypto_h to 0x5be0cd19
+    # Append 0x80 padding + zero pad + 64-bit big-endian bit length
+    set bit_len to msg_len times 8
+    set p to msg_len
+    set item p of crypto_msg to 128
+    increase p by 1
+    while (p remainder 64) is not 56:
+        set item p of crypto_msg to 0
+        increase p by 1
+    set bi to 7
+    while bi is at least 0:
+        set item p of crypto_msg to ((bit_len shift_right (bi times 8)) bit_and 255)
+        increase p by 1
+        decrease bi by 1
+    # Process 512-bit blocks
+    set off to 0
+    while off is less than p:
+        set i to 0
+        while i is less than 16:
+            set b0 to item (off plus (i times 4)) of crypto_msg
+            set b1 to item ((off plus (i times 4)) plus 1) of crypto_msg
+            set b2 to item ((off plus (i times 4)) plus 2) of crypto_msg
+            set b3 to item ((off plus (i times 4)) plus 3) of crypto_msg
+            set wv to ((b0 shift_left 24) bit_or (b1 shift_left 16)) bit_or ((b2 shift_left 8) bit_or b3)
+            set item i of crypto_w to wv
+            increase i by 1
+        set i to 16
+        while i is less than 64:
+            set w15 to item (i minus 15) of crypto_w
+            set s0 to ((crypto_rotr32 of w15, 7) bit_xor (crypto_rotr32 of w15, 18)) bit_xor (w15 shift_right 3)
+            set w2 to item (i minus 2) of crypto_w
+            set s1 to ((crypto_rotr32 of w2, 17) bit_xor (crypto_rotr32 of w2, 19)) bit_xor (w2 shift_right 10)
+            set t0 to crypto_add32 of (item (i minus 16) of crypto_w), s0
+            set t1 to crypto_add32 of (item (i minus 7) of crypto_w), s1
+            set item i of crypto_w to (crypto_add32 of t0, t1)
+            increase i by 1
+        set va to item 0 of crypto_h
+        set vb to item 1 of crypto_h
+        set vc to item 2 of crypto_h
+        set vd to item 3 of crypto_h
+        set ve to item 4 of crypto_h
+        set vf to item 5 of crypto_h
+        set vg to item 6 of crypto_h
+        set vh to item 7 of crypto_h
+        set i to 0
+        while i is less than 64:
+            set S1 to ((crypto_rotr32 of ve, 6) bit_xor (crypto_rotr32 of ve, 11)) bit_xor (crypto_rotr32 of ve, 25)
+            set ch to (ve bit_and vf) bit_xor ((crypto_not32 of ve) bit_and vg)
+            set tmp1 to crypto_add32 of vh, S1
+            set tmp1 to crypto_add32 of tmp1, ch
+            set tmp1 to crypto_add32 of tmp1, (item i of crypto_k)
+            set tmp1 to crypto_add32 of tmp1, (item i of crypto_w)
+            set S0 to ((crypto_rotr32 of va, 2) bit_xor (crypto_rotr32 of va, 13)) bit_xor (crypto_rotr32 of va, 22)
+            set maj to ((va bit_and vb) bit_xor (va bit_and vc)) bit_xor (vb bit_and vc)
+            set tmp2 to crypto_add32 of S0, maj
+            set vh to vg
+            set vg to vf
+            set vf to ve
+            set ve to crypto_add32 of vd, tmp1
+            set vd to vc
+            set vc to vb
+            set vb to va
+            set va to crypto_add32 of tmp1, tmp2
+            increase i by 1
+        set item 0 of crypto_h to (crypto_add32 of (item 0 of crypto_h), va)
+        set item 1 of crypto_h to (crypto_add32 of (item 1 of crypto_h), vb)
+        set item 2 of crypto_h to (crypto_add32 of (item 2 of crypto_h), vc)
+        set item 3 of crypto_h to (crypto_add32 of (item 3 of crypto_h), vd)
+        set item 4 of crypto_h to (crypto_add32 of (item 4 of crypto_h), ve)
+        set item 5 of crypto_h to (crypto_add32 of (item 5 of crypto_h), vf)
+        set item 6 of crypto_h to (crypto_add32 of (item 6 of crypto_h), vg)
+        set item 7 of crypto_h to (crypto_add32 of (item 7 of crypto_h), vh)
+        increase off by 64
+    clear crypto_digest
+    clear crypto_hex_out
+    set i to 0
+    while i is less than 8:
+        set hv to item i of crypto_h
+        add letter ((hv shift_right 24) bit_and 255) to crypto_digest
+        add letter ((hv shift_right 16) bit_and 255) to crypto_digest
+        add letter ((hv shift_right 8) bit_and 255) to crypto_digest
+        add letter (hv bit_and 255) to crypto_digest
+        increase i by 1
+    do crypto_hex_encode of crypto_digest
+    give back 32
+
+to crypto_sha256 with text src:
+    set n to size of src
+    set i to 0
+    while i is less than n:
+        set item i of crypto_msg to byte i of src
+        increase i by 1
+    give back crypto_sha256_compress_msg of n
+
+# --- RFC 2104 HMAC-SHA256 ---
+
+to crypto_hmac_sha256 with text key_s, text msg_s:
+    set kn to size of key_s
+    set i to 0
+    while i is less than 64:
+        set item i of crypto_key_bytes to 0
+        increase i by 1
+    if kn is more than 64:
+        do crypto_sha256 of key_s
+        set i to 0
+        while i is less than 32:
+            set item i of crypto_key_bytes to byte i of crypto_digest
+            increase i by 1
+    otherwise:
+        set i to 0
+        while i is less than kn:
+            set item i of crypto_key_bytes to byte i of key_s
+            increase i by 1
+    set i to 0
+    while i is less than 64:
+        set kb to item i of crypto_key_bytes
+        set item i of crypto_ipad to (kb bit_xor 0x36)
+        set item i of crypto_opad to (kb bit_xor 0x5c)
+        increase i by 1
+    # Inner hash: SHA256(ipad || msg)
+    set i to 0
+    while i is less than 64:
+        set item i of crypto_msg to item i of crypto_ipad
+        increase i by 1
+    set mn to size of msg_s
+    set i to 0
+    while i is less than mn:
+        set item (64 plus i) of crypto_msg to byte i of msg_s
+        increase i by 1
+    do crypto_sha256_compress_msg of (64 plus mn)
+    # Outer hash: SHA256(opad || inner_digest)
+    set i to 0
+    while i is less than 64:
+        set item i of crypto_msg to item i of crypto_opad
+        increase i by 1
+    set i to 0
+    while i is less than 32:
+        set item (64 plus i) of crypto_msg to byte i of crypto_digest
+        increase i by 1
+    do crypto_sha256_compress_msg of 96
+    clear crypto_hmac_out
+    set i to 0
+    while i is less than 32:
+        add letter (byte i of crypto_digest) to crypto_hmac_out
+        increase i by 1
+    give back 32
+
+# --- RFC 8439 ChaCha20 Stream Cipher ---
+
+to crypto_qround with ia, ib, ic, id:
+    set qa to item ia of crypto_cc_work
+    set qb to item ib of crypto_cc_work
+    set qc to item ic of crypto_cc_work
+    set qd to item id of crypto_cc_work
+    set qa to crypto_add32 of qa, qb
+    set qd to crypto_rotl32 of (qd bit_xor qa), 16
+    set qc to crypto_add32 of qc, qd
+    set qb to crypto_rotl32 of (qb bit_xor qc), 12
+    set qa to crypto_add32 of qa, qb
+    set qd to crypto_rotl32 of (qd bit_xor qa), 8
+    set qc to crypto_add32 of qc, qd
+    set qb to crypto_rotl32 of (qb bit_xor qc), 7
+    set item ia of crypto_cc_work to qa
+    set item ib of crypto_cc_work to qb
+    set item ic of crypto_cc_work to qc
+    set item id of crypto_cc_work to qd
+
+to crypto_cc_load_u32_le with list_kind, off:
+    # list_kind: 0 = crypto_cc_key, 1 = crypto_cc_nonce
+    if list_kind is 0:
+        set b0 to item off of crypto_cc_key
+        set b1 to item (off plus 1) of crypto_cc_key
+        set b2 to item (off plus 2) of crypto_cc_key
+        set b3 to item (off plus 3) of crypto_cc_key
+    otherwise:
+        set b0 to item off of crypto_cc_nonce
+        set b1 to item (off plus 1) of crypto_cc_nonce
+        set b2 to item (off plus 2) of crypto_cc_nonce
+        set b3 to item (off plus 3) of crypto_cc_nonce
+    give back ((b0 bit_or (b1 shift_left 8)) bit_or ((b2 shift_left 16) bit_or (b3 shift_left 24)))
+
+to crypto_chacha20_block with counter:
+    # Constants "expand 32-byte k"
+    set item 0 of crypto_cc_init to 0x61707865
+    set item 1 of crypto_cc_init to 0x3320646e
+    set item 2 of crypto_cc_init to 0x79622d32
+    set item 3 of crypto_cc_init to 0x6b206574
+    set i to 0
+    while i is less than 8:
+        set item (4 plus i) of crypto_cc_init to (crypto_cc_load_u32_le of 0, (i times 4))
+        increase i by 1
+    set item 12 of crypto_cc_init to (counter bit_and 0xFFFFFFFF)
+    set item 13 of crypto_cc_init to (crypto_cc_load_u32_le of 1, 0)
+    set item 14 of crypto_cc_init to (crypto_cc_load_u32_le of 1, 4)
+    set item 15 of crypto_cc_init to (crypto_cc_load_u32_le of 1, 8)
+    set i to 0
+    while i is less than 16:
+        set item i of crypto_cc_work to item i of crypto_cc_init
+        increase i by 1
+    # 10 double-rounds (20 rounds total)
+    set rd to 0
+    while rd is less than 10:
+        do crypto_qround of 0, 4, 8, 12
+        do crypto_qround of 1, 5, 9, 13
+        do crypto_qround of 2, 6, 10, 14
+        do crypto_qround of 3, 7, 11, 15
+        do crypto_qround of 0, 5, 10, 15
+        do crypto_qround of 1, 6, 11, 12
+        do crypto_qround of 2, 7, 8, 13
+        do crypto_qround of 3, 4, 9, 14
+        increase rd by 1
+    clear crypto_keystream
+    set i to 0
+    while i is less than 16:
+        set wv to crypto_add32 of (item i of crypto_cc_work), (item i of crypto_cc_init)
+        add letter (wv bit_and 255) to crypto_keystream
+        add letter ((wv shift_right 8) bit_and 255) to crypto_keystream
+        add letter ((wv shift_right 16) bit_and 255) to crypto_keystream
+        add letter ((wv shift_right 24) bit_and 255) to crypto_keystream
+        increase i by 1
+    give back 64
+
+to crypto_chacha20_xor with text key_s, text nonce_s, counter, text data_s:
+    set i to 0
+    while i is less than 32:
+        if i is less than size of key_s:
+            set item i of crypto_cc_key to byte i of key_s
+        otherwise:
+            set item i of crypto_cc_key to 0
+        increase i by 1
+    set i to 0
+    while i is less than 12:
+        if i is less than size of nonce_s:
+            set item i of crypto_cc_nonce to byte i of nonce_s
+        otherwise:
+            set item i of crypto_cc_nonce to 0
+        increase i by 1
+    clear crypto_out
+    set n to size of data_s
+    set blk to counter
+    set off to 0
+    while off is less than n:
+        do crypto_chacha20_block of blk
+        set j to 0
+        while j is less than 64 and (off plus j) is less than n:
+            set cb to (byte (off plus j) of data_s) bit_xor (byte j of crypto_keystream)
+            add letter cb to crypto_out
+            increase j by 1
+        set off to off plus 64
+        increase blk by 1
+    give back size of crypto_out

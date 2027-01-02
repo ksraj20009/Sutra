@@ -818,7 +818,7 @@ check_elf_arm64 "$TMP/a12.arm64" && pass "app 12_arm64_hello.sutra (ELF64 EM_AAR
 echo ""
 echo "=== 20. Sutra v6 Core, Diagnostics, Defs, Aliases, OS Syscalls & CLI ==="
 VER_OUT="$("$SUTRA" --version 2>&1 || true)"
-[ "$VER_OUT" = "Sutra v8.0.0" ] && pass "v8.0 --version prints Sutra v8.0.0" || { echo "  got: [$VER_OUT]"; fail "v8.0 --version prints Sutra v8.0.0"; }
+[ "$VER_OUT" = "Sutra v9.0.0" ] && pass "v9.0 --version prints Sutra v9.0.0" || { echo "  got: [$VER_OUT]"; fail "v9.0 --version prints Sutra v9.0.0"; }
 HELP_RC=0
 HELP_OUT="$("$SUTRA" --help 2>&1)" || HELP_RC=$?
 [ "$HELP_RC" -eq 0 ] && [[ "$HELP_OUT" == *"Usage:"* && "$HELP_OUT" == *"--check-json"* ]] && pass "v6 --help prints usage and flags" || { echo "  rc=$HELP_RC out=$HELP_OUT"; fail "v6 --help prints usage and flags"; }
@@ -1316,8 +1316,8 @@ st_libs, libs_hdrs, libs_body = req("GET", "/api/libraries")
 libs_j = json.loads(libs_body) if libs_body.startswith("{") else {}
 lib_names = {x.get("name") for x in libs_j.get("libraries", []) if isinstance(x, dict)}
 s22.append((
-    "v7 studio GET /api/libraries returns ok:true with 16 libs",
-    st_libs == 200 and libs_j.get("ok") is True and len(libs_j.get("libraries", [])) == 16 and {"stats", "web", "ai", "quantum"}.issubset(lib_names),
+    "v9 studio GET /api/libraries returns ok:true with 20 libs",
+    st_libs == 200 and libs_j.get("ok") is True and len(libs_j.get("libraries", [])) == 20 and {"stats", "web", "ai", "quantum", "llm", "media", "crypto", "cyber"}.issubset(lib_names),
     f"st={st_libs} ok={libs_j.get('ok')} count={len(libs_j.get('libraries', []))}",
 ))
 st_rd_lib, _, rd_lib_body = req("POST", "/api/file/read", {"path": "stdlib/stats.sutra"})
@@ -1368,16 +1368,16 @@ PY
 fi
 
 echo ""
-echo "=== 22. Sutra v7 (--libs, 16 Stdlib Libraries, catalog.json, /api/libraries, Site & Branding Assets) ==="
+echo "=== 22. Sutra v9 (--libs, 20 Stdlib Libraries, catalog.json, /api/libraries, Site & Branding Assets) ==="
 # ./sutra --libs (from repo root) matches all 16 stdlib/*.sutra files
 LIBS_RC=0
 LIBS_OUT="$(cd "$ROOT" && "$SUTRA" --libs 2>&1)" || LIBS_RC=$?
-python3 - "$ROOT" "$LIBS_RC" "$LIBS_OUT" << 'PY' && pass "v7 ./sutra --libs lists all 16 sorted stdlib/*.sutra files" || { echo "  rc=$LIBS_RC out=$LIBS_OUT"; fail "v7 ./sutra --libs lists all 16 sorted stdlib/*.sutra files"; }
+python3 - "$ROOT" "$LIBS_RC" "$LIBS_OUT" << 'PY' && pass "v9 ./sutra --libs lists all 20 sorted stdlib/*.sutra files" || { echo "  rc=$LIBS_RC out=$LIBS_OUT"; fail "v9 ./sutra --libs lists all 20 sorted stdlib/*.sutra files"; }
 import os, sys
 root, rc, out = sys.argv[1], int(sys.argv[2]), sys.argv[3].strip().splitlines()
 expected = sorted(f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra"))
 assert rc == 0, rc
-assert len(expected) == 16, expected
+assert len(expected) == 20, expected
 assert out == expected, (out, expected)
 PY
 
@@ -1389,22 +1389,22 @@ LIBS_MISS_ERR="$(cd "${TMPDIR:-/tmp}" && "$SUTRA" --libs 2>&1 >/dev/null)" || LI
 # ./sutractl libs returns 16 libs
 SLIBS_RC=0
 SLIBS_OUT="$(cd "$ROOT" && "$ROOT/sutractl" libs 2>&1)" || SLIBS_RC=$?
-python3 - "$ROOT" "$SLIBS_RC" "$SLIBS_OUT" << 'PY' && pass "v7 ./sutractl libs returns 16 stdlib files" || { echo "  rc=$SLIBS_RC out=$SLIBS_OUT"; fail "v7 ./sutractl libs returns 16 stdlib files"; }
+python3 - "$ROOT" "$SLIBS_RC" "$SLIBS_OUT" << 'PY' && pass "v9 ./sutractl libs returns 20 stdlib files" || { echo "  rc=$SLIBS_RC out=$SLIBS_OUT"; fail "v9 ./sutractl libs returns 20 stdlib files"; }
 import os, sys
 root, rc, out = sys.argv[1], int(sys.argv[2]), sys.argv[3].strip().splitlines()
 expected = sorted(f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra"))
 assert rc == 0, rc
-assert len(out) == 16 and sorted(out) == expected, (out, expected)
+assert len(out) == 20 and sorted(out) == expected, (out, expected)
 PY
 
 # stdlib/catalog.json validates and matches all 16 stdlib/*.sutra files
-python3 - "$ROOT" << 'PY' && pass "v7 stdlib/catalog.json valid with 16 entries matching stdlib/*.sutra" || fail "v7 stdlib/catalog.json valid with 16 entries matching stdlib/*.sutra"
+python3 - "$ROOT" << 'PY' && pass "v9 stdlib/catalog.json valid with 20 entries matching stdlib/*.sutra" || fail "v9 stdlib/catalog.json valid with 20 entries matching stdlib/*.sutra"
 import json, os, sys
 root = sys.argv[1]
 cat = json.load(open(os.path.join(root, "stdlib", "catalog.json"), "r", encoding="utf-8"))
-assert cat.get("ok") is True and cat.get("version") == "8.0.0", cat
+assert cat.get("ok") is True and cat.get("version") == "9.0.0", cat
 libs = cat.get("libraries", [])
-assert len(libs) == 16, len(libs)
+assert len(libs) == 20, len(libs)
 disk = {f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra")}
 cat_files = {e["file"] for e in libs}
 assert cat_files == disk, (cat_files ^ disk)
@@ -1587,7 +1587,7 @@ if [ -s "$TMP/s22_studio.txt" ]; then
         esac
     done < "$TMP/s22_studio.txt"
 else
-    fail "v7 studio GET /api/libraries returns ok:true with 16 libs"
+    fail "v9 studio GET /api/libraries returns ok:true with 20 libs"
     fail "v7 studio POST /api/file/read opens stdlib/stats.sutra"
     fail "v7 studio GET /favicon.ico returns 200 image/svg+xml"
 fi
@@ -1725,7 +1725,7 @@ assert m["display"] == "standalone" and m["start_url"] == "./studio.html", m
 purposes = {ic.get("sizes"): ic.get("purpose") for ic in m["icons"]}
 assert purposes.get("192x192") == "any" and purposes.get("512x512") == "maskable", purposes
 sw = open(os.path.join(root, "site", "sw.js"), "r", encoding="utf-8").read()
-assert "sutra-v8.0.0" in sw and "./studio.html" in sw and "./playground.html" in sw and "./sutra.wasm" in sw
+assert "sutra-v9.0.0" in sw and "./studio.html" in sw and "./playground.html" in sw and "./sutra.wasm" in sw
 st = open(os.path.join(root, "site", "studio.html"), "r", encoding="utf-8").read()
 assert 'href="manifest.json"' in st and "serviceWorker.register" in st
 PY
@@ -1911,6 +1911,203 @@ PY
 # 8. AI Agent Sandbox showcase app
 V8_SB_OUT="$("$SUTRA" < "$ROOT/apps/15_ai_agent_sandbox.sutra" > "$TMP/app15" && chmod +x "$TMP/app15" && "$TMP/app15")"
 [[ "$V8_SB_OUT" == *"Agent MAC4 score=110 total=120"* && "$V8_SB_OUT" == *"Checks: screen=1 file=0 override=0"* ]] && pass "v8.0 apps/15_ai_agent_sandbox.sutra native execution" || { echo "  got: [$V8_SB_OUT]"; fail "v8.0 apps/15_ai_agent_sandbox.sutra native execution"; }
+
+
+echo ""
+echo "=== 26. Sutra v9.0.0 (Cross-OS/Kernel, Threads/AVX2/mmap, GPU AST, LLM, Media, Crypto, Cyber) ==="
+
+# 1. allow all + deny override + 0x hex + bitwise ops
+V9_BW_OUT="$("$SUTRA" > "$TMP/v9_bw" << 'EOF' && chmod +x "$TMP/v9_bw" && "$TMP/v9_bw"
+allow all
+set a to 0xF0
+set b to 0x3C
+say (a bit_and b)
+say (a bit_or b)
+say (a bit_xor b)
+say (0x0A shift_left 2)
+say (0x50 shift_right 2)
+say ((bit_not 0) bit_and 0xFF)
+EOF
+)"
+[ "$V9_BW_OUT" = $'48\n252\n204\n40\n20\n255' ] && pass "v9.0 allow all + 0x hex + native bitwise ops" || { echo "  got: [$V9_BW_OUT]"; fail "v9.0 allow all + 0x hex + native bitwise ops"; }
+expect_compile_fail "v9.0 deny file overrides allow all" $'allow all\ndeny file "secret.txt"\nwrite "x" to file "secret.txt"' "BLOCKED:"
+
+# 2. Cross-OS & bare-metal emitters (win64 PE32+, macos_arm64, macos_x64, freestanding Multiboot2)
+printf 'target win64\nallow screen\nsay "Win64 OK"\n' | "$SUTRA" > "$TMP/v9.exe"
+printf 'target macos_arm64\nallow screen\nsay "MacARM OK"\n' | "$SUTRA" > "$TMP/v9_arm64.macho"
+printf 'target macos_x64\nallow screen\nsay "MacX64 OK"\n' | "$SUTRA" > "$TMP/v9_x64.macho"
+printf 'target freestanding\nallow all\nsay "Kernel OK"\n' | "$SUTRA" > "$TMP/v9_kernel.elf"
+python3 - "$TMP/v9.exe" "$TMP/v9_arm64.macho" "$TMP/v9_x64.macho" "$TMP/v9_kernel.elf" << 'PY' && pass "v9.0 PE32+ win64, Mach-O macos_arm64/x64, and Multiboot2 freestanding headers valid" || fail "v9.0 cross-OS/freestanding headers"
+import struct, sys
+pe, ma, mx, ke = [open(p, "rb").read() for p in sys.argv[1:]]
+assert pe[:2] == b"MZ"
+pe_off = struct.unpack_from("<I", pe, 60)[0]
+assert pe[pe_off:pe_off+4] == b"PE\x00\x00"
+mach, nsec = struct.unpack_from("<HH", pe, pe_off+4)
+opt_magic = struct.unpack_from("<H", pe, pe_off+24)[0]
+assert (mach, nsec, opt_magic) == (0x8664, 3, 0x20B) and b"KERNEL32.DLL" in pe
+assert struct.unpack_from("<II", ma, 0) == (0xFEEDFACF, 0x0100000C) and b"/usr/lib/dyld" in ma
+assert struct.unpack_from("<II", mx, 0) == (0xFEEDFACF, 0x01000007) and b"/usr/lib/dyld" in mx
+assert ke[:4] == b"\x7fELF" and ke[4] == 1 and struct.unpack_from("<H", ke, 18)[0] == 3
+assert b"\x0f\x05" not in ke
+mb_idx = ke.find(struct.pack("<I", 0xE85250D6))
+assert mb_idx >= 0
+magic, arch, hlen, csum = struct.unpack_from("<IIII", ke, mb_idx)
+assert ((magic + arch + hlen + csum) & 0xFFFFFFFF) == 0
+PY
+
+# 3. spawn/join multi-threading + zero-copy mmap file + AVX2 dot
+printf "SUTRA-V9-MMAP!" > "$TMP/v9_mmap.txt"
+"$SUTRA" > "$TMP/v9_p2" << EOF && chmod +x "$TMP/v9_p2"
+allow os
+allow hw
+allow ai
+allow file "$TMP/v9_mmap.txt"
+to sum_to with n:
+    set acc to 0
+    for i from 1 to n:
+        increase acc by i
+    give back acc
+spawn sum_to with 100 into t1
+spawn sum_to with 200 into t2
+join t1 into r1
+join t2 into r2
+say r1
+say r2
+mmap file "$TMP/v9_mmap.txt" into mp, mn
+say mn
+say peek8 mp
+say peek8 (mp plus 13)
+munmap file mp, mn
+shared decimals av size 7
+shared decimals bv size 7
+set k to 0
+while k is less than 7:
+    set item k of av to (decimal of (k plus 1))
+    set item k of bv to 0.5
+    increase k by 1
+say dot of av, bv
+EOF
+V9_P2_OUT="$("$TMP/v9_p2")"
+[ "$V9_P2_OUT" = $'5050\n20100\n14\n83\n33\n14' ] && pass "v9.0 spawn/join threads + mmap/peek8/munmap + AVX2 dot" || { echo "  got: [$V9_P2_OUT]"; fail "v9.0 spawn/join + mmap + AVX2 dot"; }
+expect_compile_fail "v9.0 mmap blocked without permission" "mmap file \"$TMP/v9_mmap.txt\" into p, n" "BLOCKED:"
+
+# 4. Real AST/K-IR lowering in target cuda and target wgsl
+CUDA_A="$(printf 'allow ai\ntarget cuda\nto saxpy with a, x, y:\n    set r to (a times x) plus y\n    give back r\n' | "$SUTRA")"
+CUDA_B="$(printf 'allow ai\ntarget cuda\nto sq_cap with v:\n    set q to v times v\n    if q is more than 9:\n        give back 9\n    otherwise:\n        give back q\n' | "$SUTRA")"
+WGSL_A="$(printf 'allow ai\ntarget wgsl\nto saxpy with a, x, y:\n    set r to (a times x) plus y\n    give back r\n' | "$SUTRA")"
+python3 - "$CUDA_A" "$CUDA_B" "$WGSL_A" << 'PY' && pass "v9.0 real AST/K-IR GPU codegen (CUDA + WGSL distinct outputs)" || fail "v9.0 GPU AST codegen"
+import sys
+ca, cb, wa = sys.argv[1:]
+assert "void saxpy" in ca and "(a * x) + y" in ca and "sutra_matmul" not in ca
+assert "void sq_cap" in cb and "if (q > 9)" in cb and "else {" in cb and ca != cb
+assert "fn saxpy" in wa and "(a * x) + y" in wa and "sutra_relu" not in wa
+PY
+
+# 5. Pure-Sutra LLM trainer + SLLM & GGUF v3 checkpoint verification
+APP16_OUT="$("$SUTRA" < "$ROOT/apps/16_mini_llm_train.sutra" > "$TMP/app16" && chmod +x "$TMP/app16" && "$TMP/app16")"
+python3 - "$APP16_OUT" << 'PY' && pass "v9.0 apps/16_mini_llm_train.sutra (BPE, AdamW, SLLM, GGUF v3)" || { echo "  got: [$APP16_OUT]"; fail "v9.0 apps/16_mini_llm_train.sutra"; }
+import struct, sys
+out = sys.argv[1]
+assert "bpe_roundtrip (11): the cat sat" in out, out
+assert "ckpt_ok: 1" in out and "pred_match: 0 == 0" in out, out
+sllm = open("/tmp/sutra_mini_llm.sllm", "rb").read()
+gguf = open("/tmp/sutra_mini_llm.gguf", "rb").read()
+assert sllm[:4] == b"SLLM" and gguf[:4] == b"GGUF" and struct.unpack_from("<I", gguf, 4)[0] == 3
+PY
+rm -f /tmp/sutra_mini_llm.sllm /tmp/sutra_mini_llm.gguf
+
+# 6. Pure-Sutra 3D media renderer + PNG/BMP/PPM/Y4M validation
+APP17_OUT="$("$SUTRA" < "$ROOT/apps/17_3d_video_renderer.sutra" > "$TMP/app17" && chmod +x "$TMP/app17" && "$TMP/app17")"
+python3 - "$APP17_OUT" << 'PY' && pass "v9.0 apps/17_3d_video_renderer.sutra (PNG CRC/zlib, BMP, PPM, 60f Y4M)" || { echo "  got: [$APP17_OUT]"; fail "v9.0 apps/17_3d_video_renderer.sutra"; }
+import struct, sys, zlib
+png = open("/tmp/sutra_cube_frame0.png", "rb").read()
+assert png[:8] == b"\x89PNG\r\n\x1a\n"
+off, idat = 8, b""
+while off < len(png):
+    n = struct.unpack(">I", png[off:off+4])[0]
+    ct = png[off+4:off+8]
+    dat = png[off+8:off+8+n]
+    assert struct.unpack(">I", png[off+8+n:off+12+n])[0] == (zlib.crc32(ct + dat) & 0xFFFFFFFF)
+    if ct == b"IDAT": idat += dat
+    off += 12 + n
+assert len(zlib.decompress(idat)) == 48 * (1 + 64 * 4)
+assert open("/tmp/sutra_cube_frame0.bmp", "rb").read()[:2] == b"BM"
+assert open("/tmp/sutra_cube_frame0.ppm", "rb").read().startswith(b"P6\n64 48\n255\n")
+y4m = open("/tmp/sutra_cube.y4m", "rb").read()
+parts = y4m.split(b"FRAME\n")
+assert y4m.startswith(b"YUV4MPEG2 W64 H48 F30:1") and len(parts) == 61 and len(set(parts[1:])) >= 50
+PY
+rm -f /tmp/sutra_cube.y4m /tmp/sutra_cube_frame0.png /tmp/sutra_cube_frame0.bmp /tmp/sutra_cube_frame0.ppm
+
+# 7. Crypto NIST/RFC vectors + TCP/UDP timeout sockets + defensive cyber suite
+APP18_OUT="$("$SUTRA" < "$ROOT/apps/18_sec_audit_suite.sutra" > "$TMP/app18" && chmod +x "$TMP/app18" && "$TMP/app18")"
+python3 - "$APP18_OUT" << 'PY' && pass "v9.0 apps/18_sec_audit_suite.sutra (loopback, ELF64, strings, secrets, SHA-256, HMAC)" || { echo "  got: [$APP18_OUT]"; fail "v9.0 apps/18_sec_audit_suite.sutra"; }
+import hashlib, hmac, sys
+out = sys.argv[1]
+assert "remote_rejected: -2" in out and "loopback_port_1: 0" in out, out
+assert "elf_ok: 1 machine: 62" in out and "strings_found: " in out and "strings_found: 0" not in out, out
+assert "clean_hits: 0" in out and "synth_hits: 2" in out, out
+assert hashlib.sha256(b"abc").hexdigest() in out, out
+assert hmac.new(b"Jefe", b"what do ya want for nothing?", hashlib.sha256).hexdigest() in out, out
+PY
+
+# ChaCha20 RFC 8439 + Base64 + Hex + live HTTP security header audit & PE32+ inspection
+python3 - "$SUTRA" "$TMP" << 'PY' && pass "v9.0 ChaCha20 RFC 8439, Base64/Hex, HTTP header audit, PE32+ inspection" || fail "v9.0 crypto/cyber extra checks"
+import os, socket, subprocess, sys, threading
+sutra, tmp = sys.argv[1], sys.argv[2]
+srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+srv.bind(("127.0.0.1", 0))
+port = srv.getsockname()[1]
+srv.listen(2)
+def serve():
+    for _ in range(2):
+        c, _ = srv.accept()
+        c.recv(1024)
+        c.sendall(b"HTTP/1.0 200 OK\r\nContent-Security-Policy: default-src 'self'\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n\r\n")
+        c.close()
+    srv.close()
+threading.Thread(target=serve, daemon=True).start()
+pe_path = os.path.join(tmp, "v9.exe")
+code = f"""allow net
+allow hw
+allow os
+allow file "{pe_path}"
+use "stdlib/crypto.sutra"
+use "stdlib/cyber.sutra"
+do crypto_b64_encode of "foobar"
+say crypto_b64_out
+do crypto_hex_encode of "Sutra"
+say crypto_hex_out
+set k to 0
+while k is less than 32:
+    set item k of crypto_cc_key to k
+    increase k by 1
+set n to 0
+while n is less than 12:
+    set item n of crypto_cc_nonce to 0
+    increase n by 1
+set item 7 of crypto_cc_nonce to 0x4a
+do crypto_chacha20_block of 1
+do crypto_hex_encode of crypto_keystream
+say crypto_hex_out
+say cyber_check_local_port of "127.0.0.1", {port}, 1000
+say cyber_audit_http_headers of "127.0.0.1", {port}, "/", 1000
+mmap file "{pe_path}" into wp, wn
+say cyber_inspect_pe32p of wp, wn
+say cyber_bin_machine
+munmap file wp, wn
+"""
+b = subprocess.run([sutra], input=code.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+assert b.returncode == 0, b.stderr.decode()
+exe = os.path.join(tmp, "v9_cc")
+open(exe, "wb").write(b.stdout); os.chmod(exe, 0o755)
+lines = subprocess.check_output([exe]).decode().splitlines()
+assert lines[0] == "Zm9vYmFy", lines
+assert lines[1] == "5375747261", lines
+assert lines[2] == "224f51f3401bd9e12fde276fb8631ded8c131f823d2c06e27e4fcaec9ef3cf788a3b0aa372600a92b57974cded2b9334794cba40c63e34cdea212c4cf07d41b7", lines
+assert lines[3:] == ["1", "3", "1", "34404"], lines
+PY
 
 echo ""
 echo "======================================"

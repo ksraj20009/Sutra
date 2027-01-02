@@ -1,13 +1,13 @@
-# Sutra v8.0.0 Windows Helper (WSL2)
+# Sutra v9.0.0 Windows Helper (WSL2)
 # Note: Native Windows .exe (PE32+) binaries are NOT built yet.
-# This script installs the native Linux x86-64 Sutra v8.0.0 release inside WSL2.
+# This script installs the native Linux x86-64 Sutra v9.0.0 release inside WSL2.
 
 param(
     [string]$Release = "latest",
     [string]$Repo = "ksraj20009/sutra-lang"
 )
 
-Write-Host "Sutra v8.0.0 Windows Setup Helper"
+Write-Host "Sutra v9.0.0 Windows Setup Helper"
 Write-Host "Note: Native Windows .exe (PE32+) is not built yet."
 Write-Host "Sutra runs natively inside WSL2 (Linux x86-64) or offline in any browser (sutra-studio-offline.html)."
 Write-Host ""

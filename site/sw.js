@@ -1,5 +1,5 @@
-/* Sutra Studio v8.0.0 Offline Service Worker (cache-first for same-origin static assets) */
-const CACHE_NAME = "sutra-v8.0.0";
+/* Sutra Studio v9.0.0 Offline Service Worker (cache-first for same-origin static assets) */
+const CACHE_NAME = "sutra-v9.0.0";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",

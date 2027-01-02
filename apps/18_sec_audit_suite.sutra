@@ -1,0 +1,45 @@
+# Sutra v9.0.0 Showcase App 18 — Defensive Security Audit & Integrity Suite
+# Demonstrates:
+#   - Loopback-only TCP port readiness check (rejects remote hosts with -2)
+#   - ELF64 binary header & printable strings inspection (on ./sutra)
+#   - Local secret/credential marker scanner (synthetic fixtures built at runtime)
+#   - FIPS 180-4 SHA-256 integrity verification (stdlib/crypto.sutra)
+allow net
+allow hw
+allow os
+allow file "./sutra"
+
+use "stdlib/crypto.sutra"
+use "stdlib/cyber.sutra"
+
+# 1. Loopback guard & closed port check
+set remote_res to cyber_check_local_port of "8.8.8.8", 53, 200
+say "remote_rejected: {remote_res}"
+set local_closed to cyber_check_local_port of "127.0.0.1", 1, 100
+say "loopback_port_1: {local_closed}"
+
+# 2. Inspect ./sutra ELF64 header & extract strings via zero-copy mmap
+mmap file "./sutra" into bin_ptr, bin_len
+set elf_ok to cyber_inspect_elf64 of bin_ptr, bin_len
+say "elf_ok: {elf_ok} machine: {cyber_bin_machine} phnum: {cyber_bin_phnum}"
+set str_cnt to cyber_extract_strings of bin_ptr, bin_len, 6
+say "strings_found: {str_cnt}"
+munmap file bin_ptr, bin_len
+
+# 3. Secret marker scan (clean text vs dynamically constructed synthetic marker)
+set clean_hits to cyber_scan_secrets of "app_name=sutra mode=release"
+say "clean_hits: {clean_hits}"
+shared text synth_cfg size 128
+clear synth_cfg
+add "api_" to synth_cfg
+add "key=DEMO_ONLY_NOT_REAL " to synth_cfg
+add "pass" to synth_cfg
+add "word=placeholder" to synth_cfg
+set synth_hits to cyber_scan_secrets of synth_cfg
+say "synth_hits: {synth_hits}"
+
+# 4. SHA-256 & HMAC-SHA256 integrity check
+do crypto_sha256 of "abc"
+say "sha256_abc: {crypto_hex_out}"
+do crypto_hmac_sha256 of "Jefe", "what do ya want for nothing?"
+say "hmac_rfc4231: {crypto_hex_out}"

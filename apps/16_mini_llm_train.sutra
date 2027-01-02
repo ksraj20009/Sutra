@@ -1,0 +1,132 @@
+# Sutra v9.0.0 Showcase App 16 — Pure-Sutra Mini Transformer LLM Trainer
+# Demonstrates:
+#   - BPE tokenizer training + exact encode/decode round-trip
+#   - 1-layer Causal Self-Attention + LayerNorm + Residual + LM Head
+#   - Analytical backpropagation + AdamW optimizer (decreasing loss)
+#   - Autoregressive text generation
+#   - Binary checkpoint save/reload (SLLM exact + GGUF v3 IEEE-754 F32)
+allow ai
+allow os
+allow hw
+allow file "/tmp/sutra_mini_llm.sllm"
+allow file "/tmp/sutra_mini_llm.gguf"
+
+use "stdlib/llm.sutra"
+
+# 1. Train BPE tokenizer on an English pattern corpus
+shared text corpus size 128
+set corpus to "the cat sat on the mat. the dog ran to the log. "
+set n_merges to llm_bpe_train of corpus, 8
+say "bpe_merges: {n_merges}"
+set enc_n to llm_bpe_encode of "the cat sat"
+set dec_n to llm_bpe_decode of enc_n
+say "bpe_roundtrip ({dec_n}): {llm_text_out}"
+
+# 2. Build tiny character-level vocabulary for the Transformer
+shared text vocab_str size 64
+set vocab_str to " .acdeghlmnorst"
+set V to size of vocab_str
+set D to 8
+set T to 6
+set seq_len to size of corpus
+
+shared list corpus_ids size 128
+set ci to 0
+while ci is less than seq_len:
+    set ch to byte ci of corpus
+    set found to 0
+    set vi to 0
+    while vi is less than V:
+        if byte vi of vocab_str is ch:
+            set found to vi
+        increase vi by 1
+    set item ci of corpus_ids to found
+    increase ci by 1
+
+# 3. Initialize 1-layer Causal Transformer and train with AdamW
+do llm_init of V, D, T, 42
+
+set init_loss to 0.0
+set final_loss to 0.0
+set ep to 0
+while ep is less than 45:
+    do llm_zero_grads
+    set win_loss to 0.0
+    set wins to 0
+    set start to 0
+    while (start plus T) is less than seq_len:
+        set k to 0
+        while k is at most T:
+            set item k of llm_tok_ids to item (start plus k) of corpus_ids
+            increase k by 1
+        do llm_forward of T
+        set bl to llm_backward of T
+        set win_loss to win_loss plus bl
+        increase wins by 1
+        increase start by 3
+    set avg_loss to win_loss divided by (decimal of wins)
+    if ep is 0:
+        set init_loss to avg_loss
+    set final_loss to avg_loss
+    do llm_adamw_step of 0.06, 0.001
+    if ep is 0 or ep is 20 or ep is 44:
+        say "epoch {ep} loss: {avg_loss}"
+    increase ep by 1
+set loss_drop to init_loss minus final_loss
+say "loss_drop: {loss_drop}"
+
+# 4. Autoregressive generation from prompt "the c"
+shared text gen_out size 64
+clear gen_out
+set prompt to "the c"
+set plen to size of prompt
+set pi to 0
+while pi is less than plen:
+    set ch to byte pi of prompt
+    add letter ch to gen_out
+    set found to 0
+    set vi to 0
+    while vi is less than V:
+        if byte vi of vocab_str is ch:
+            set found to vi
+        increase vi by 1
+    set item pi of llm_tok_ids to found
+    increase pi by 1
+
+set ctx_n to plen
+set gi to 0
+while gi is less than 12:
+    do llm_forward of ctx_n
+    set nxt to llm_argmax_last of ctx_n
+    add letter (byte nxt of vocab_str) to gen_out
+    if ctx_n is less than T:
+        set item ctx_n of llm_tok_ids to nxt
+        increase ctx_n by 1
+    otherwise:
+        set si to 0
+        while si is less than (T minus 1):
+            set item si of llm_tok_ids to item (si plus 1) of llm_tok_ids
+            increase si by 1
+        set item (T minus 1) of llm_tok_ids to nxt
+    increase gi by 1
+say "generated: {gen_out}"
+
+# 5. Save & reload SLLM checkpoint and verify prediction parity
+do llm_forward of ctx_n
+set pred_before to llm_argmax_last of ctx_n
+set sllm_bytes to llm_build_sllm
+write llm_bin_buf to file "/tmp/sutra_mini_llm.sllm"
+say "sllm_bytes: {sllm_bytes}"
+
+set gguf_bytes to llm_build_gguf
+write llm_bin_buf to file "/tmp/sutra_mini_llm.gguf"
+say "gguf_bytes: {gguf_bytes}"
+
+do llm_init of V, D, T, 999
+mmap file "/tmp/sutra_mini_llm.sllm" into mp, mlen
+set ok to llm_load_sllm_ptr of mp, mlen
+munmap file mp, mlen
+do llm_forward of ctx_n
+set pred_after to llm_argmax_last of ctx_n
+say "ckpt_ok: {ok}"
+say "pred_match: {pred_before} == {pred_after}"

@@ -1,6 +1,6 @@
 # Sutra v8 Unified Kāraka-IR (K-IR)
 
-Every Sutra program passes through the single 5-stage Pāṇinian pipeline inside [`src/sutra.sutra`](../src/sutra.sutra) (`Sutra v8.0.0`, **400,232 bytes** static Linux x86-64 ELF64, `needs_library == 0`):
+Every Sutra program passes through the single 5-stage Pāṇinian pipeline inside [`src/sutra.sutra`](../src/sutra.sutra) (`Sutra v9.0.0`, **481,016 bytes** static Linux x86-64 ELF64, `needs_library == 0`):
 
 1. **Padaccheda (Split)** — Tokenizes plain-English source into exact words, numbers, decimals, strings, layout indents, and line/column spans (`col` tracked alongside `line_no`, `begin`, `span`); loads `use` and `use defs` imports via `sys_openat`/`sys_read` with cycle protection.
 2. **Anvaya (Understand)** — Parses declarations, conversational aliases (`make`/`when`/`repeat`/`ask user`), `define`/`keep` bindings, expressions (rejecting unbracketed mixed precedence with `E006`), and domain blocks into the unified **Kāraka Frame** table (`kir_*`).
@@ -8,7 +8,7 @@ Every Sutra program passes through the single 5-stage Pāṇinian pipeline insid
 4. **Anuvāda (Translate)** — Emits the selected target (`out_target = 0..11`) from the same compiler pipeline:
    - **Verified Core:**
      - `target elf` (`0`, default): standalone static Linux x86-64 ELF64 binary (zero libc, zero section headers).
-     - `target ir` (`1`): human-readable Kāraka-IR frame dump (`# Sutra v8.0.0 Unified Karaka-IR (K-IR) Dump`).
+     - `target ir` (`1`): human-readable Kāraka-IR frame dump (`# Sutra v9.0.0 Unified Karaka-IR (K-IR) Dump`).
      - `target qasm` (`3`): OpenQASM 3.0 quantum circuit.
      - `target html` (`4`): single-file offline reactive HTML/CSS/JS application.
      - `target sql` (`5`): standard SQL DDL/DML (`CREATE TABLE`, `INSERT INTO`, `DELETE FROM`, `SELECT ... WHERE ...`).

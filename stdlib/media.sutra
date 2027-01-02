@@ -1,0 +1,695 @@
+# Sutra v9.0.0 Standard Library — Pure-Sutra Graphics, Image & Video Engine
+#
+# No special capabilities required for rendering and encoding.
+# Importing applications add `allow file "..."` (or `allow os`) only when
+# writing encoded buffers to disk.
+#
+# Provides:
+#   - RGBA Framebuffer: media_init, media_clear, media_blend_px, media_gradient_v
+#   - 2D Rasterizers:   media_line_aa (Xiaolin Wu), media_circle, media_fill_circle,
+#                       media_fill_tri, media_polygon
+#   - 3D Pipeline:      media_sin, media_cos, media_rot_project, media_draw_cube
+#   - Image Encoders:   media_encode_ppm (P6), media_encode_bmp (24-bit),
+#                       media_encode_png (RGBA uncompressed zlib + CRC-32 + Adler-32)
+#   - Video Encoder:    media_y4m_begin, media_y4m_append_frame (YUV4MPEG2 4:2:0)
+
+shared media_w
+shared media_h
+shared media_px_out
+shared media_py_out
+shared decimal media_pz_out
+shared media_chunk_start
+shared list media_px size 131072
+shared list media_poly_x size 64
+shared list media_poly_y size 64
+shared list media_crc_tab size 256
+shared media_crc_ready
+
+# Scratch vertex/face buffers for 3D cube rendering
+shared decimals media_vx size 8
+shared decimals media_vy size 8
+shared decimals media_vz size 8
+shared list media_sx size 8
+shared list media_sy size 8
+shared decimals media_sz size 8
+shared list media_face_ord size 6
+shared decimals media_face_z size 6
+
+shared text media_buf size 131072
+shared text media_raw size 131072
+shared text media_video_buf size 524288
+shared text m_digs size 32
+
+# --- Internal Math & Binary Helpers ---
+
+to media_clamp with v, lo, hi:
+    if v is less than lo:
+        give back lo
+    if v is more than hi:
+        give back hi
+    give back v
+
+to decimal media_abs_d with decimal x:
+    if x is less than 0.0:
+        give back 0.0 minus x
+    give back x
+
+to decimal media_sin with decimal rad:
+    set x to rad
+    set two_pi to 6.2831853072
+    set pi to 3.1415926536
+    while x is more than pi:
+        set x to x minus two_pi
+    while x is less than (0.0 minus pi):
+        set x to x plus two_pi
+    set x2 to x times x
+    set term to x
+    set acc to x
+    set n to 1
+    while n is at most 7:
+        set denom to decimal of ((2 times n) times ((2 times n) plus 1))
+        set term to (0.0 minus (term times x2)) divided by denom
+        set acc to acc plus term
+        increase n by 1
+    give back acc
+
+to decimal media_cos with decimal rad:
+    give back media_sin of (rad plus 1.5707963268)
+
+to media_u32_le_buf with val:
+    set v to val bit_and 0xFFFFFFFF
+    add letter (v bit_and 255) to media_buf
+    add letter ((v shift_right 8) bit_and 255) to media_buf
+    add letter ((v shift_right 16) bit_and 255) to media_buf
+    add letter ((v shift_right 24) bit_and 255) to media_buf
+
+to media_u16_le_buf with val:
+    set v to val bit_and 0xFFFF
+    add letter (v bit_and 255) to media_buf
+    add letter ((v shift_right 8) bit_and 255) to media_buf
+
+to media_u32_be_buf with val:
+    set v to val bit_and 0xFFFFFFFF
+    add letter ((v shift_right 24) bit_and 255) to media_buf
+    add letter ((v shift_right 16) bit_and 255) to media_buf
+    add letter ((v shift_right 8) bit_and 255) to media_buf
+    add letter (v bit_and 255) to media_buf
+
+to media_append_int_ascii with val, to_video:
+    clear m_digs
+    set v to val
+    if v is 0:
+        if to_video is 1:
+            add letter 48 to media_video_buf
+        otherwise:
+            add letter 48 to media_buf
+    otherwise:
+        while v is more than 0:
+            add letter (48 plus (v remainder 10)) to m_digs
+            set v to v divided by 10
+        set dn to size of m_digs
+        set di to dn minus 1
+        while di is at least 0:
+            if to_video is 1:
+                add letter (byte di of m_digs) to media_video_buf
+            otherwise:
+                add letter (byte di of m_digs) to media_buf
+            decrease di by 1
+
+to media_str_to_buf with text s:
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        add letter (byte i of s) to media_buf
+        increase i by 1
+
+to media_str_to_vid with text s:
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        add letter (byte i of s) to media_video_buf
+        increase i by 1
+
+to media_crc_init:
+    if media_crc_ready is 0:
+        set i to 0
+        while i is less than 256:
+            set c to i
+            set k to 0
+            while k is less than 8:
+                if (c bit_and 1) is 1:
+                    set c to (c shift_right 1) bit_xor 0xEDB88320
+                otherwise:
+                    set c to c shift_right 1
+                increase k by 1
+            set item i of media_crc_tab to c
+            increase i by 1
+        set media_crc_ready to 1
+
+to media_crc32_range with start_off, end_off:
+    do media_crc_init
+    set c to 0xFFFFFFFF
+    set i to start_off
+    while i is less than end_off:
+        set b to byte i of media_buf
+        set idx to (c bit_xor b) bit_and 255
+        set c to (c shift_right 8) bit_xor (item idx of media_crc_tab)
+        increase i by 1
+    give back (c bit_xor 0xFFFFFFFF) bit_and 0xFFFFFFFF
+
+# --- RGBA Framebuffer ---
+
+to media_init with w, h:
+    set media_w to w
+    set media_h to h
+    do media_clear of 0, 0, 0, 255
+
+to media_clear with r, g, b, a:
+    set pr to media_clamp of r, 0, 255
+    set pg to media_clamp of g, 0, 255
+    set pb to media_clamp of b, 0, 255
+    set pa to media_clamp of a, 0, 255
+    set p0 to (pr shift_left 24) bit_or (pg shift_left 16)
+    set p1 to (pb shift_left 8) bit_or pa
+    set packed to p0 bit_or p1
+    set n to media_w times media_h
+    set i to 0
+    while i is less than n:
+        set item i of media_px to packed
+        increase i by 1
+
+to media_blend_px with x, y, r, g, b, a:
+    if x is at least 0 and x is less than media_w and y is at least 0 and y is less than media_h:
+        set sa to media_clamp of a, 0, 255
+        if sa is more than 0:
+            set idx to (y times media_w) plus x
+            set sr to media_clamp of r, 0, 255
+            set sg to media_clamp of g, 0, 255
+            set sb to media_clamp of b, 0, 255
+            if sa is 255:
+                set o0 to (sr shift_left 24) bit_or (sg shift_left 16)
+                set o1 to (sb shift_left 8) bit_or 255
+                set item idx of media_px to (o0 bit_or o1)
+            otherwise:
+                set dst to item idx of media_px
+                set dr to (dst shift_right 24) bit_and 255
+                set dg to (dst shift_right 16) bit_and 255
+                set db to (dst shift_right 8) bit_and 255
+                set da to dst bit_and 255
+                set inv to 255 minus sa
+                set out_r to ((sr times sa) plus (dr times inv)) divided by 255
+                set out_g to ((sg times sa) plus (dg times inv)) divided by 255
+                set out_b to ((sb times sa) plus (db times inv)) divided by 255
+                set out_a to sa plus ((da times inv) divided by 255)
+                set out_r to media_clamp of out_r, 0, 255
+                set out_g to media_clamp of out_g, 0, 255
+                set out_b to media_clamp of out_b, 0, 255
+                set out_a to media_clamp of out_a, 0, 255
+                set o0 to (out_r shift_left 24) bit_or (out_g shift_left 16)
+                set o1 to (out_b shift_left 8) bit_or out_a
+                set item idx of media_px to (o0 bit_or o1)
+
+to media_gradient_v with r0, g0, b0, r1, g1, b1:
+    set denom to media_h minus 1
+    if denom is less than 1:
+        set denom to 1
+    set y to 0
+    while y is less than media_h:
+        set r to r0 plus (((r1 minus r0) times y) divided by denom)
+        set g to g0 plus (((g1 minus g0) times y) divided by denom)
+        set b to b0 plus (((b1 minus b0) times y) divided by denom)
+        set p0 to (r shift_left 24) bit_or (g shift_left 16)
+        set p1 to (b shift_left 8) bit_or 255
+        set packed to p0 bit_or p1
+        set x to 0
+        set row_base to y times media_w
+        while x is less than media_w:
+            set item (row_base plus x) of media_px to packed
+            increase x by 1
+        increase y by 1
+
+# --- 2D Drawing Primitives ---
+
+to media_line_aa with x0, y0, x1, y1, r, g, b, a:
+    # Xiaolin Wu anti-aliased line rasterizer
+    set ax0 to decimal of x0
+    set ay0 to decimal of y0
+    set ax1 to decimal of x1
+    set ay1 to decimal of y1
+    set dx to media_abs_d of (ax1 minus ax0)
+    set dy to media_abs_d of (ay1 minus ay0)
+    set steep to 0
+    if dy is more than dx:
+        set steep to 1
+        set tmp to ax0
+        set ax0 to ay0
+        set ay0 to tmp
+        set tmp to ax1
+        set ax1 to ay1
+        set ay1 to tmp
+    if ax0 is more than ax1:
+        set tmp to ax0
+        set ax0 to ax1
+        set ax1 to tmp
+        set tmp to ay0
+        set ay0 to ay1
+        set ay1 to tmp
+    set ddx to ax1 minus ax0
+    set ddy to ay1 minus ay0
+    set grad to 1.0
+    if ddx is more than 0.0001:
+        set grad to ddy divided by ddx
+    set xi to round of ax0
+    set xend to round of ax1
+    set intery to ay0 plus (grad times ((decimal of xi) minus ax0))
+    while xi is at most xend:
+        set yi to whole of intery
+        set frac to intery minus (decimal of yi)
+        if frac is less than 0.0:
+            set frac to frac plus 1.0
+            decrease yi by 1
+        set a1 to round of ((decimal of a) times (1.0 minus frac))
+        set a2 to round of ((decimal of a) times frac)
+        if steep is 1:
+            do media_blend_px of yi, xi, r, g, b, a1
+            do media_blend_px of (yi plus 1), xi, r, g, b, a2
+        otherwise:
+            do media_blend_px of xi, yi, r, g, b, a1
+            do media_blend_px of xi, (yi plus 1), r, g, b, a2
+        set intery to intery plus grad
+        increase xi by 1
+
+to media_circle with cx, cy, rad, r, g, b, a:
+    set x to rad
+    set y to 0
+    set err to 1 minus rad
+    while x is at least y:
+        do media_blend_px of (cx plus x), (cy plus y), r, g, b, a
+        do media_blend_px of (cx plus y), (cy plus x), r, g, b, a
+        do media_blend_px of (cx minus y), (cy plus x), r, g, b, a
+        do media_blend_px of (cx minus x), (cy plus y), r, g, b, a
+        do media_blend_px of (cx minus x), (cy minus y), r, g, b, a
+        do media_blend_px of (cx minus y), (cy minus x), r, g, b, a
+        do media_blend_px of (cx plus y), (cy minus x), r, g, b, a
+        do media_blend_px of (cx plus x), (cy minus y), r, g, b, a
+        increase y by 1
+        if err is less than 0:
+            set err to err plus ((2 times y) plus 1)
+        otherwise:
+            decrease x by 1
+            set err to err plus ((2 times (y minus x)) plus 1)
+
+to media_fill_circle with cx, cy, rad, r, g, b, a:
+    set y to 0 minus rad
+    while y is at most rad:
+        set x to 0 minus rad
+        while x is at most rad:
+            set d2 to (x times x) plus (y times y)
+            if d2 is at most (rad times rad):
+                do media_blend_px of (cx plus x), (cy plus y), r, g, b, a
+            increase x by 1
+        increase y by 1
+
+to media_edge with ax, ay, bxx, byy, ppx, py:
+    give back ((ppx minus ax) times (byy minus ay)) minus ((py minus ay) times (bxx minus ax))
+
+to media_fill_tri with x0, y0, x1, y1, x2, y2, r, g, b, a:
+    set minx to x0
+    if x1 is less than minx:
+        set minx to x1
+    if x2 is less than minx:
+        set minx to x2
+    set maxx to x0
+    if x1 is more than maxx:
+        set maxx to x1
+    if x2 is more than maxx:
+        set maxx to x2
+    set miny to y0
+    if y1 is less than miny:
+        set miny to y1
+    if y2 is less than miny:
+        set miny to y2
+    set maxy to y0
+    if y1 is more than maxy:
+        set maxy to y1
+    if y2 is more than maxy:
+        set maxy to y2
+    set minx to media_clamp of minx, 0, (media_w minus 1)
+    set maxx to media_clamp of maxx, 0, (media_w minus 1)
+    set miny to media_clamp of miny, 0, (media_h minus 1)
+    set maxy to media_clamp of maxy, 0, (media_h minus 1)
+    set area to media_edge of x0, y0, x1, y1, x2, y2
+    if area is not 0:
+        set py to miny
+        while py is at most maxy:
+            set pxl to minx
+            while pxl is at most maxx:
+                set w0 to media_edge of x1, y1, x2, y2, pxl, py
+                set w1 to media_edge of x2, y2, x0, y0, pxl, py
+                set w2 to media_edge of x0, y0, x1, y1, pxl, py
+                if (area is more than 0 and w0 is at least 0 and w1 is at least 0 and w2 is at least 0) or (area is less than 0 and w0 is at most 0 and w1 is at most 0 and w2 is at most 0):
+                    do media_blend_px of pxl, py, r, g, b, a
+                increase pxl by 1
+            increase py by 1
+
+to media_polygon with n_verts, r, g, b, a:
+    if n_verts is at least 3:
+        set i to 1
+        while (i plus 1) is less than n_verts:
+            do media_fill_tri of (item 0 of media_poly_x), (item 0 of media_poly_y), (item i of media_poly_x), (item i of media_poly_y), (item (i plus 1) of media_poly_x), (item (i plus 1) of media_poly_y), r, g, b, a
+            increase i by 1
+
+# --- 3D Perspective Projection & Shaded Rotating Cube ---
+
+to media_rot_project with decimal x, decimal y, decimal z, decimal ax, decimal ay, decimal dist, decimal fov:
+    set cy to media_cos of ay
+    set sy to media_sin of ay
+    set cx to media_cos of ax
+    set sx to media_sin of ax
+    # Rotate around Y, then X
+    set x1 to (x times cy) plus (z times sy)
+    set z1 to (z times cy) minus (x times sy)
+    set y2 to (y times cx) minus (z1 times sx)
+    set z2 to (y times sx) plus (z1 times cx)
+    set zz to z2 plus dist
+    if zz is less than 0.2:
+        set zz to 0.2
+    set pscale to fov divided by zz
+    set media_px_out to (media_w divided by 2) plus (round of (x1 times pscale))
+    set media_py_out to (media_h divided by 2) minus (round of (y2 times pscale))
+    set media_pz_out to zz
+
+to media_draw_quad with v0, v1, v2, v3, r, g, b:
+    set x0 to item v0 of media_sx
+    set y0 to item v0 of media_sy
+    set x1 to item v1 of media_sx
+    set y1 to item v1 of media_sy
+    set x2 to item v2 of media_sx
+    set y2 to item v2 of media_sy
+    set x3 to item v3 of media_sx
+    set y3 to item v3 of media_sy
+    do media_fill_tri of x0, y0, x1, y1, x2, y2, r, g, b, 255
+    do media_fill_tri of x0, y0, x2, y2, x3, y3, r, g, b, 255
+    do media_line_aa of x0, y0, x1, y1, 20, 20, 20, 220
+    do media_line_aa of x1, y1, x2, y2, 20, 20, 20, 220
+    do media_line_aa of x2, y2, x3, y3, 20, 20, 20, 220
+    do media_line_aa of x3, y3, x0, y0, 20, 20, 20, 220
+
+to media_draw_cube with decimal ax, decimal ay, decimal dist, decimal fov, decimal sc:
+    # 8 cube corners
+    set ns to 0.0 minus sc
+    set item 0 of media_vx to ns
+    set item 0 of media_vy to ns
+    set item 0 of media_vz to ns
+    set item 1 of media_vx to sc
+    set item 1 of media_vy to ns
+    set item 1 of media_vz to ns
+    set item 2 of media_vx to sc
+    set item 2 of media_vy to sc
+    set item 2 of media_vz to ns
+    set item 3 of media_vx to ns
+    set item 3 of media_vy to sc
+    set item 3 of media_vz to ns
+    set item 4 of media_vx to ns
+    set item 4 of media_vy to ns
+    set item 4 of media_vz to sc
+    set item 5 of media_vx to sc
+    set item 5 of media_vy to ns
+    set item 5 of media_vz to sc
+    set item 6 of media_vx to sc
+    set item 6 of media_vy to sc
+    set item 6 of media_vz to sc
+    set item 7 of media_vx to ns
+    set item 7 of media_vy to sc
+    set item 7 of media_vz to sc
+    set i to 0
+    while i is less than 8:
+        do media_rot_project of (item i of media_vx), (item i of media_vy), (item i of media_vz), ax, ay, dist, fov
+        set item i of media_sx to media_px_out
+        set item i of media_sy to media_py_out
+        set item i of media_sz to media_pz_out
+        increase i by 1
+    # Average Z depth per face (back-to-front painter's sort)
+    set item 0 of media_face_z to (((item 0 of media_sz) plus (item 1 of media_sz)) plus ((item 2 of media_sz) plus (item 3 of media_sz)))
+    set item 1 of media_face_z to (((item 4 of media_sz) plus (item 5 of media_sz)) plus ((item 6 of media_sz) plus (item 7 of media_sz)))
+    set item 2 of media_face_z to (((item 0 of media_sz) plus (item 1 of media_sz)) plus ((item 5 of media_sz) plus (item 4 of media_sz)))
+    set item 3 of media_face_z to (((item 2 of media_sz) plus (item 3 of media_sz)) plus ((item 7 of media_sz) plus (item 6 of media_sz)))
+    set item 4 of media_face_z to (((item 1 of media_sz) plus (item 2 of media_sz)) plus ((item 6 of media_sz) plus (item 5 of media_sz)))
+    set item 5 of media_face_z to (((item 0 of media_sz) plus (item 3 of media_sz)) plus ((item 7 of media_sz) plus (item 4 of media_sz)))
+    set i to 0
+    while i is less than 6:
+        set item i of media_face_ord to i
+        increase i by 1
+    # Sort descending by Z (farthest face drawn first)
+    set a to 0
+    while a is less than 6:
+        set b to a plus 1
+        while b is less than 6:
+            set fa to item a of media_face_ord
+            set fb to item b of media_face_ord
+            if item fb of media_face_z is more than item fa of media_face_z:
+                set item a of media_face_ord to fb
+                set item b of media_face_ord to fa
+            increase b by 1
+        increase a by 1
+    set k to 0
+    while k is less than 6:
+        set f to item k of media_face_ord
+        if f is 0:
+            do media_draw_quad of 0, 1, 2, 3, 255, 90, 31
+        otherwise if f is 1:
+            do media_draw_quad of 4, 5, 6, 7, 230, 230, 230
+        otherwise if f is 2:
+            do media_draw_quad of 0, 1, 5, 4, 48, 48, 52
+        otherwise if f is 3:
+            do media_draw_quad of 2, 3, 7, 6, 195, 195, 200
+        otherwise if f is 4:
+            do media_draw_quad of 1, 2, 6, 5, 110, 110, 118
+        otherwise:
+            do media_draw_quad of 0, 3, 7, 4, 155, 155, 162
+        increase k by 1
+
+# --- Image Encoders (PPM P6, BMP 24-bit, Uncompressed PNG RGBA) ---
+
+to media_encode_ppm:
+    clear media_buf
+    do media_str_to_buf of "P6"
+    add letter 10 to media_buf
+    do media_append_int_ascii of media_w, 0
+    add letter 32 to media_buf
+    do media_append_int_ascii of media_h, 0
+    add letter 10 to media_buf
+    do media_str_to_buf of "255"
+    add letter 10 to media_buf
+    set n to media_w times media_h
+    set i to 0
+    while i is less than n:
+        set pxl to item i of media_px
+        add letter ((pxl shift_right 24) bit_and 255) to media_buf
+        add letter ((pxl shift_right 16) bit_and 255) to media_buf
+        add letter ((pxl shift_right 8) bit_and 255) to media_buf
+        increase i by 1
+    give back size of media_buf
+
+to media_encode_bmp:
+    clear media_buf
+    set row_bytes to media_w times 3
+    set pad to (4 minus (row_bytes remainder 4)) remainder 4
+    set stride to row_bytes plus pad
+    set img_size to stride times media_h
+    set file_size to 54 plus img_size
+    # BITMAPFILEHEADER (14 B)
+    add letter 66 to media_buf
+    add letter 77 to media_buf
+    do media_u32_le_buf of file_size
+    do media_u32_le_buf of 0
+    do media_u32_le_buf of 54
+    # BITMAPINFOHEADER (40 B)
+    do media_u32_le_buf of 40
+    do media_u32_le_buf of media_w
+    do media_u32_le_buf of media_h
+    do media_u16_le_buf of 1
+    do media_u16_le_buf of 24
+    do media_u32_le_buf of 0
+    do media_u32_le_buf of img_size
+    do media_u32_le_buf of 2835
+    do media_u32_le_buf of 2835
+    do media_u32_le_buf of 0
+    do media_u32_le_buf of 0
+    # Bottom-up BGR rows
+    set y to media_h minus 1
+    while y is at least 0:
+        set row_base to y times media_w
+        set x to 0
+        while x is less than media_w:
+            set pxl to item (row_base plus x) of media_px
+            add letter ((pxl shift_right 8) bit_and 255) to media_buf
+            add letter ((pxl shift_right 16) bit_and 255) to media_buf
+            add letter ((pxl shift_right 24) bit_and 255) to media_buf
+            increase x by 1
+        set p to 0
+        while p is less than pad:
+            add letter 0 to media_buf
+            increase p by 1
+        decrease y by 1
+    give back size of media_buf
+
+to media_png_begin_chunk with text ctype, data_len:
+    do media_u32_be_buf of data_len
+    set media_chunk_start to size of media_buf
+    do media_str_to_buf of ctype
+
+to media_png_end_chunk:
+    set end_off to size of media_buf
+    set crc to media_crc32_range of media_chunk_start, end_off
+    do media_u32_be_buf of crc
+
+to media_encode_png:
+    # Build raw filtered scanlines (filter byte 0 + RGBA) + Adler-32
+    clear media_raw
+    set s1 to 1
+    set s2 to 0
+    set y to 0
+    while y is less than media_h:
+        add letter 0 to media_raw
+        set s2 to (s2 plus s1) remainder 65521
+        set row_base to y times media_w
+        set x to 0
+        while x is less than media_w:
+            set pxl to item (row_base plus x) of media_px
+            set rr to (pxl shift_right 24) bit_and 255
+            set gg to (pxl shift_right 16) bit_and 255
+            set bb to (pxl shift_right 8) bit_and 255
+            set aa to pxl bit_and 255
+            add letter rr to media_raw
+            set s1 to (s1 plus rr) remainder 65521
+            set s2 to (s2 plus s1) remainder 65521
+            add letter gg to media_raw
+            set s1 to (s1 plus gg) remainder 65521
+            set s2 to (s2 plus s1) remainder 65521
+            add letter bb to media_raw
+            set s1 to (s1 plus bb) remainder 65521
+            set s2 to (s2 plus s1) remainder 65521
+            add letter aa to media_raw
+            set s1 to (s1 plus aa) remainder 65521
+            set s2 to (s2 plus s1) remainder 65521
+            increase x by 1
+        increase y by 1
+    set raw_len to size of media_raw
+    set adler to (s2 shift_left 16) bit_or s1
+    # Compute zlib stored-block framing size (blocks of up to 65535 B)
+    set n_blocks to 1
+    if raw_len is more than 0:
+        set n_blocks to ((raw_len plus 65534) divided by 65535)
+    set idat_len to (2 plus (n_blocks times 5)) plus (raw_len plus 4)
+
+    clear media_buf
+    # PNG 8-byte signature
+    add letter 137 to media_buf
+    add letter 80 to media_buf
+    add letter 78 to media_buf
+    add letter 71 to media_buf
+    add letter 13 to media_buf
+    add letter 10 to media_buf
+    add letter 26 to media_buf
+    add letter 10 to media_buf
+    # IHDR chunk (13 B)
+    do media_png_begin_chunk of "IHDR", 13
+    do media_u32_be_buf of media_w
+    do media_u32_be_buf of media_h
+    add letter 8 to media_buf
+    add letter 6 to media_buf
+    add letter 0 to media_buf
+    add letter 0 to media_buf
+    add letter 0 to media_buf
+    do media_png_end_chunk
+    # IDAT chunk (zlib header 0x78 0x01 + uncompressed DEFLATE blocks + Adler-32)
+    do media_png_begin_chunk of "IDAT", idat_len
+    add letter 120 to media_buf
+    add letter 1 to media_buf
+    set off to 0
+    while off is less than raw_len:
+        set rem to raw_len minus off
+        set blen to rem
+        set bfinal to 1
+        if blen is more than 65535:
+            set blen to 65535
+            set bfinal to 0
+        set nlen to blen bit_xor 0xFFFF
+        add letter bfinal to media_buf
+        do media_u16_le_buf of blen
+        do media_u16_le_buf of nlen
+        set bi to 0
+        while bi is less than blen:
+            add letter (byte (off plus bi) of media_raw) to media_buf
+            increase bi by 1
+        set off to off plus blen
+    do media_u32_be_buf of adler
+    do media_png_end_chunk
+    # IEND chunk (0 B)
+    do media_png_begin_chunk of "IEND", 0
+    do media_png_end_chunk
+    give back size of media_buf
+
+# --- YUV4MPEG2 (.y4m) Lossless 4:2:0 Video Writer ---
+
+to media_y4m_begin with fps:
+    clear media_video_buf
+    do media_str_to_vid of "YUV4MPEG2 W"
+    do media_append_int_ascii of media_w, 1
+    do media_str_to_vid of " H"
+    do media_append_int_ascii of media_h, 1
+    do media_str_to_vid of " F"
+    do media_append_int_ascii of fps, 1
+    do media_str_to_vid of ":1 Ip A1:1 C420jpeg"
+    add letter 10 to media_video_buf
+
+to media_y4m_append_frame:
+    do media_str_to_vid of "FRAME"
+    add letter 10 to media_video_buf
+    # BT.601 Y luma plane (full resolution)
+    set y to 0
+    while y is less than media_h:
+        set row_base to y times media_w
+        set x to 0
+        while x is less than media_w:
+            set pxl to item (row_base plus x) of media_px
+            set rr to (pxl shift_right 24) bit_and 255
+            set gg to (pxl shift_right 16) bit_and 255
+            set bb to (pxl shift_right 8) bit_and 255
+            set yy to 16 plus ((((66 times rr) plus (129 times gg)) plus (25 times bb)) divided by 256)
+            set yy to media_clamp of yy, 16, 235
+            add letter yy to media_video_buf
+            increase x by 1
+        increase y by 1
+    # Cb plane (2x2 subsampled)
+    set y to 0
+    while y is less than media_h:
+        set row_base to y times media_w
+        set x to 0
+        while x is less than media_w:
+            set pxl to item (row_base plus x) of media_px
+            set rr to (pxl shift_right 24) bit_and 255
+            set gg to (pxl shift_right 16) bit_and 255
+            set bb to (pxl shift_right 8) bit_and 255
+            set cb to 128 plus (((((0 minus 38) times rr) minus (74 times gg)) plus (112 times bb)) divided by 256)
+            set cb to media_clamp of cb, 16, 240
+            add letter cb to media_video_buf
+            increase x by 2
+        increase y by 2
+    # Cr plane (2x2 subsampled)
+    set y to 0
+    while y is less than media_h:
+        set row_base to y times media_w
+        set x to 0
+        while x is less than media_w:
+            set pxl to item (row_base plus x) of media_px
+            set rr to (pxl shift_right 24) bit_and 255
+            set gg to (pxl shift_right 16) bit_and 255
+            set bb to (pxl shift_right 8) bit_and 255
+            set cr to 128 plus (((((112 times rr) minus (94 times gg)) minus (18 times bb)) divided by 256))
+            set cr to media_clamp of cr, 16, 240
+            add letter cr to media_video_buf
+            increase x by 2
+        increase y by 2
+    give back size of media_video_buf

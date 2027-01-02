@@ -3,7 +3,7 @@ on: [push, pull_request]
 
 jobs:
   linux:
-    name: Linux x86-64 (Self-Host, Tests, Hardware, ARM64 QEMU)
+    name: Linux x86-64 (Self-Host, Tests, Hardware, ARM64 QEMU, v9 Cross-Emitters)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -69,21 +69,66 @@ jobs:
             if (e.sutra_cap_check(1n, 1n, 1n) !== 0n) process.exit(1);
             console.log("sutra.wasm verified OK");
           '
+      - name: Build v9.0.0 Native Cross-OS & Bare-Metal Artifacts
+        run: |
+          mkdir -p /tmp/sutra_xplat
+          cat > /tmp/sutra_xplat/win64_test.sutra << 'EOF'
+          target win64
+          allow screen
+          say "Namaste from Sutra v9 Win64!"
+          set a to 20
+          set b to 22
+          say (a plus b)
+          EOF
+          ./sutra < /tmp/sutra_xplat/win64_test.sutra > /tmp/sutra_xplat/sutra_v9_win64.exe
+          cat > /tmp/sutra_xplat/macos_arm64_test.sutra << 'EOF'
+          target macos_arm64
+          allow screen
+          say "Namaste from Sutra v9 macOS ARM64!"
+          EOF
+          ./sutra < /tmp/sutra_xplat/macos_arm64_test.sutra > /tmp/sutra_xplat/sutra_v9_macos_arm64
+          cat > /tmp/sutra_xplat/macos_x64_test.sutra << 'EOF'
+          target macos_x64
+          allow screen
+          say "Namaste from Sutra v9 macOS x64!"
+          EOF
+          ./sutra < /tmp/sutra_xplat/macos_x64_test.sutra > /tmp/sutra_xplat/sutra_v9_macos_x64
+          cat > /tmp/sutra_xplat/kernel.sutra << 'EOF'
+          target freestanding
+          allow all
+          say "Sutra v9 Kernel Boot OK"
+          EOF
+          ./sutra < /tmp/sutra_xplat/kernel.sutra > /tmp/sutra_xplat/sutra_v9_kernel.elf
+          ls -lh /tmp/sutra_xplat/
+      - name: Upload Cross-OS Test Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: sutra-v9-cross-os
+          path: |
+            /tmp/sutra_xplat/sutra_v9_win64.exe
+            /tmp/sutra_xplat/sutra_v9_macos_arm64
+            /tmp/sutra_xplat/sutra_v9_macos_x64
+            /tmp/sutra_xplat/sutra_v9_kernel.elf
       - name: Run AI Agent Sandbox Benchmark
         run: bash scripts/bench_sandbox.sh
 
   macos:
-    name: macOS (Cross-Platform Scripts, WASM, PWA)
+    name: macOS (Native Mach-O ARM64 Execution, Scripts, WASM, PWA)
+    needs: linux
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sutra-v9-cross-os
+          path: cross_os
       - name: Check shell scripts, JSON catalog, JS, and sutra.wasm
         run: |
           bash -n sutractl install/linux/install.sh install/macos/install_macos.sh scripts/bench_sandbox.sh
-          python3 -c 'import json; c=json.load(open("stdlib/catalog.json")); assert c["ok"] and len(c["libraries"])==16'
+          python3 -c 'import json; c=json.load(open("stdlib/catalog.json")); assert c["ok"] and len(c["libraries"])==20'
           node -e '
             const fs = require("fs");
             if (!WebAssembly.validate(fs.readFileSync("site/sutra.wasm"))) process.exit(1);
@@ -93,17 +138,29 @@ jobs:
               if (!m) process.exit(1);
               new Function(m[1]);
             }
-            console.log("macOS checks OK (native execution uses Linux container/OrbStack/Colima + browser WASM)");
+            console.log("macOS static checks OK");
           '
+      - name: Ad-hoc sign and execute generated Mach-O ARM64 binary
+        run: |
+          uname -m
+          chmod +x cross_os/sutra_v9_macos_arm64
+          codesign -f -s - cross_os/sutra_v9_macos_arm64
+          ./cross_os/sutra_v9_macos_arm64 | tee macos_out.txt
+          grep -q "Namaste from Sutra v9 macOS ARM64!" macos_out.txt
 
   windows:
-    name: Windows (PowerShell, WASM, PWA)
+    name: Windows (Native PE32+ Execution, PowerShell, WASM, PWA)
+    needs: linux
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sutra-v9-cross-os
+          path: cross_os
       - name: Check PowerShell installer syntax
         shell: pwsh
         run: |
@@ -113,4 +170,14 @@ jobs:
           Write-Host "sutra-windows.ps1 parsed OK"
       - name: Check JSON catalog, JS, and sutra.wasm
         run: |
-          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('stdlib/catalog.json','utf8'));if(!c.ok||c.libraries.length!==16)process.exit(1);if(!WebAssembly.validate(fs.readFileSync('site/sutra.wasm')))process.exit(1);for(const p of ['studio/ui/index.html','site/studio.html','site/index.html','site/playground.html']){const h=fs.readFileSync(p,'utf8');const m=h.match(/<script[^>]*>([\s\S]*?)<\/script>/);if(!m)process.exit(1);new Function(m[1]);}console.log('Windows checks OK (native execution uses WSL2 + browser WASM)');"
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('stdlib/catalog.json','utf8'));if(!c.ok||c.libraries.length!==20)process.exit(1);if(!WebAssembly.validate(fs.readFileSync('site/sutra.wasm')))process.exit(1);for(const p of ['studio/ui/index.html','site/studio.html','site/index.html','site/playground.html']){const h=fs.readFileSync(p,'utf8');const m=h.match(/<script[^>]*>([\s\S]*?)<\/script>/);if(!m)process.exit(1);new Function(m[1]);}console.log('Windows static checks OK');"
+      - name: Execute generated native Windows PE32+ .exe
+        shell: pwsh
+        run: |
+          $out = & .\cross_os\sutra_v9_win64.exe
+          $ec = $LASTEXITCODE
+          Write-Host "EXIT=$ec"
+          $out | Write-Host
+          if ($ec -ne 0) { throw "win64 exe exited $ec" }
+          if (($out -join "`n") -notmatch "Namaste from Sutra v9 Win64!") { throw "missing greeting" }
+          if (($out -join "`n") -notmatch "42") { throw "missing 42" }

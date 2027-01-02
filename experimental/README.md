@@ -1,6 +1,6 @@
 # Sutra Experimental & Deferred Targets
 
-This document clearly separates Sutra v8.0.0's **verified, native core surface** from **emitted-only / CI-verified targets** and **deferred future work**.
+This document clearly separates Sutra v9.0.0's **verified, native core surface** from **CI-verified cross-OS / hardware targets** and **deferred future work**.
 
 ## 1. Verified Core Surface (100% Native / Executed)
 
@@ -13,29 +13,31 @@ These targets and features are real, executable, and verified on this Linux x86-
 | `target check` / `--check` | **Verified** | Multi-error structured JSON diagnostics (`line`, `col`, `severity`, `code`, `message`, `hint`; `W001` warnings exit `0` with `"ok": true`) |
 | `target sql` | **Verified** | Emits SQL DDL/DML (`CREATE TABLE`, `INSERT`, `DELETE`, `SELECT ... WHERE`), verified with `sqlite3` (or Python `sqlite3` fallback) |
 | `target html` | **Verified** | Emits single-file offline reactive HTML/CSS/JS applications |
-| `target wasm` | **Verified** | Emits binary WebAssembly (`.wasm`) modules, including the 1,303-byte `site/sutra.wasm` kernel (`19` exports, verified in Node.js) |
+| `target wasm` | **Verified** | Emits binary WebAssembly (`.wasm`) modules, including the 1,303-byte `site/sutra.wasm` kernel (`31` exports, verified in Node.js) |
 | `target qasm` + native quantum sim | **Verified** | OpenQASM 3.0 emission plus native double-precision complex SSE2 state-vector simulation (`h`, `x`, `y`, `z`, `s`, `t`, `cnot`, `cz`, `swap`, `qmeas`, `qprob`, `qprob1`) |
 | Bit-for-bit self-hosting | **Verified** | Stage 1 -> Stage 2 -> Stage 3 reproducible build (`sutra == sutra2 == sutra3`) |
-| Capability sandbox (`allow` / `deny`) | **Verified (native)** | Static enforcement with *Utsarga–Apavāda* (`deny` overrides `allow`) across screen, input, file, folder, env, os, program, port, db, net, ai, hw, quantum, ffi |
+| Capability sandbox (`allow` / `deny` / `allow all`) | **Verified (native)** | Static enforcement with *Utsarga–Apavāda* (`deny` overrides `allow`, including `allow all`) across screen, input, file, folder, env, os, program, port, db, net, ai, hw, quantum, ffi |
+| Linux multi-threading & zero-copy I/O | **Verified (native)** | `spawn`/`join` (`sys_clone` + `futex`), `mmap file`/`munmap file`, raw `peek`/`poke`/`inb`/`outb`, CPUID-gated AVX2 `dot`/`matmul` (with SSE2 fallback) |
+| Timeout TCP/UDP sockets | **Verified (native)** | `connect_timeout`, `udp_socket`, `recv_timeout`, `socket_send`, `socket_close` (`allow net`) |
+| Pure-Sutra v9 domains | **Verified (native)** | `stdlib/llm.sutra` (BPE, Causal Self-Attention, AdamW, `SLLM` + `GGUF` v3 F32), `stdlib/media.sutra` (RGBA, AA lines, 3D cube, PPM/BMP/PNG, `.y4m` video), `stdlib/crypto.sutra` (SHA-256, HMAC-SHA256, ChaCha20, Base64, Hex), defensive `stdlib/cyber.sutra` |
 
-## 2. Cross-Toolchain & Experimental Targets
+## 2. Cross-OS, Hardware & GPU Targets
 
-These targets emit valid output artifacts directly from Sutra's compiler. On minimal hosts without simulators/emulators they are opcode-checked or syntax-inspected; GitHub Actions CI (`ubuntu-latest`) installs `iverilog`, `verilator`, and `qemu-user` to lint, simulate, and execute the Verilog and ARM64 suites:
+| Target | Status | Notes |
+| --- | --- | --- |
+| `target win64` | **Emitted + CI: `windows-latest` execution** | Standalone Windows x86-64 PE32+ `.exe` (DOS stub + PE32+ + `.text` + `.idata` importing `KERNEL32.DLL` `GetStdHandle`/`WriteFile`/`ExitProcess`). Verified by header/objdump locally and executed on `windows-latest` in CI. |
+| `target macos_arm64` | **Emitted + CI: `macos-latest` execution** | Mach-O 64-bit (`MH_MAGIC_64`, `0x0100000C`, `LC_MAIN`). Ad-hoc signed (`codesign -f -s -`) and executed on `macos-latest` in CI. |
+| `target macos_x64` | **Emitted + opcode-checked** | Mach-O 64-bit (`MH_MAGIC_64`, `0x01000007`, `LC_MAIN`, BSD syscalls). Header and opcode-checked locally and in CI. |
+| `target freestanding` | **Emitted + header/disasm-checked** | Bare-metal ELF32 Multiboot2 kernel image (zero Linux syscalls, VGA `0xB8000` + serial COM1 `0x3F8`). Bootable via GRUB2/QEMU Multiboot2 ISO (not booted in CI without GRUB ISO image). |
+| `target arm64` | **CI: `qemu-aarch64` / local: opcode-checked** | Standalone AArch64 ELF64 (`EM_AARCH64=183`, Linux `svc #0` syscalls `64`/`93`): strings, ints, `plus`/`minus`/`times`, `if`/`when`/`otherwise`, `while`/`for`, `to` actions + `give back`, `itoa64`. |
+| `target verilog` / `verilog_tb` | **CI: `iverilog` + `verilator` / local: emitted** | Verilog-2001 RTL modules (multi-bit buses, bitwise ops, FSM `state`/`when`/`next`) and matching auto-generated `_tb.v` testbenches. |
+| `target cuda` | **Real AST/K-IR codegen (emitted only)** | Lowers user-defined `to` actions and referenced K-IR tensor ops (`matmul`, `relu`, `sigmoid`) into CUDA C++ kernels. Requires an NVIDIA GPU and `nvcc` to execute. |
+| `target wgsl` | **Real AST/K-IR codegen (emitted only)** | Lowers user-defined `to` actions and referenced K-IR tensor ops (`relu`, `sigmoid`) into WebGPU WGSL compute shaders. Requires a WebGPU runtime/driver to execute. |
 
-| Target | Example App | Status | Notes |
-| --- | --- | --- | --- |
-| `target arm64` | `apps/12_arm64_hello.sutra` | **CI: `qemu-aarch64` / local: opcode-checked** | Emits standalone AArch64 ELF64 (`EM_AARCH64=183`, Linux `svc #0` syscalls `64`/`93`): literal `say`/`show`/`print`, int vars, `plus`/`minus`/`times`, `if`/`when`/`otherwise`, `while`/`for` loops, `to` actions + `give back`, and signed 64-bit `itoa64`. |
-| `target verilog` / `verilog_tb` | `apps/14_chip_mac_array.sutra` | **CI: `iverilog` + `verilator` / local: emitted** | Emits Verilog-2001 RTL modules (multi-bit buses, bitwise ops, FSM `state`/`when`/`next`) and matching auto-generated `_tb.v` testbenches. |
-| `target cuda` | `apps/11_gpu_kernels_cuda.sutra` | **Emitted only** | Emits CUDA C++ kernel source (`sutra_relu`, `sutra_sigmoid`, `sutra_matmul`). Requires an NVIDIA GPU and `nvcc` to compile and execute. |
-| `target wgsl` | `apps/11_gpu_kernels_wgsl.sutra` | **Emitted only** | Emits WebGPU WGSL compute shader source (`relu`, `sigmoid`). Requires a WebGPU runtime/driver or browser GPU host to execute. |
+## 3. Deferred Items (Not Implemented in Sutra v9.0.0)
 
-Treat `target cuda` and `target wgsl` as **experimental code generation** until compiled and tested on their target GPU toolchains.
-
-## 3. Deferred Items (Not Implemented in Sutra v8.0.0)
-
-The following items are intentionally out of scope for Sutra v8.0.0 and deferred until dedicated subsystems are built:
-
-- **Native Windows PE32+ `.exe` & macOS Mach-O emitters:** Windows uses WSL2 + browser WASM/PWA; macOS uses OrbStack/Colima/Docker + browser WASM/PWA.
-- **Pure-assembly TLS 1.3 / HTTPS:** Native networking currently provides raw TCP / plain HTTP (`serve`, `serve parallel`, `fetch`). Full TLS 1.3 cryptography (X25519/P-256, AES-GCM/ChaCha20-Poly1305, X.509 chain verification) is deferred.
-- **Direct X11 / Wayland / Win32 pixel GUI:** Sutra Studio and UI apps use HTML/CSS/JS over local HTTP or `target html` (with an optional Python/browser desktop wrapper), rather than raw display-server protocol clients or software pixel rasterizers.
-- **Bare-metal kernel drivers:** Sutra compiles user-space Linux binaries backed by Linux syscalls. Ring-0 interrupt handlers, DMA drivers, bootloaders, and freestanding hardware bring-up are deferred.
+- **Pure-assembly TLS 1.3 / HTTPS:** Native networking currently provides raw TCP/UDP sockets with timeouts and plain HTTP (`serve`, `serve parallel`, `fetch`). Full TLS 1.3 cryptography (X25519/P-256, AES-GCM/ChaCha20-Poly1305, X.509 verification) is deferred.
+- **Native X11 / Wayland / Win32 windowing GUI:** Sutra now includes a pure-Sutra RGBA software framebuffer and image/video writers (`stdlib/media.sutra`), while interactive UI continues to use Sutra Studio / `target html`.
+- **Full self-hosted compiler binaries for Windows/macOS/ARM64:** The cross-OS emitters compile Sutra programs *from Linux x86-64* into PE32+, Mach-O 64, and AArch64 binaries, while the full self-hosted `./sutra` compiler executable itself remains Linux x86-64 ELF64 (plus `site/sutra.wasm` in the browser).
+- **Compressed PNG / H.264/MP4 encoding:** `stdlib/media.sutra` emits lossless uncompressed PNG (zlib stored blocks + CRC-32 + Adler-32), BMP, PPM, and YUV4MPEG2 (`.y4m`) video directly readable by FFmpeg/VLC.
+- **Offensive network scanning / fuzzing:** `stdlib/cyber.sutra` intentionally provides defensive-only auditing (loopback-only port check, single-request HTTP security-header posture audit, binary header/strings inspection, and local secret marker scanning).

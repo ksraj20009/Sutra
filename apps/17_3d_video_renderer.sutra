@@ -1,0 +1,52 @@
+# Sutra v9.0.0 Showcase App 17 — 60-Frame Rotating 3D Cube Video Renderer
+# Renders pure-Sutra RGBA frames with gradient background, anti-aliased orbit
+# circle, shaded 3D rotating cube, and exports:
+#   - /tmp/sutra_cube.y4m (60-frame YUV4MPEG2 4:2:0 video, playable in VLC/FFmpeg)
+#   - /tmp/sutra_cube_frame0.png (uncompressed RGBA PNG with CRC-32 & Adler-32)
+#   - /tmp/sutra_cube_frame0.bmp (24-bit uncompressed BMP)
+#   - /tmp/sutra_cube_frame0.ppm (binary P6 PPM)
+allow file "/tmp/sutra_cube.y4m"
+allow file "/tmp/sutra_cube_frame0.png"
+allow file "/tmp/sutra_cube_frame0.bmp"
+allow file "/tmp/sutra_cube_frame0.ppm"
+
+use "stdlib/media.sutra"
+
+do media_init of 64, 48
+do media_y4m_begin of 30
+
+set fi to 0
+set vid_bytes to 0
+set png_bytes to 0
+set bmp_bytes to 0
+set ppm_bytes to 0
+
+while fi is less than 60:
+    do media_gradient_v of 18, 18, 22, 48, 48, 56
+    do media_circle of 32, 24, 19, 255, 90, 31, 140
+    set ay to (decimal of fi) times 0.10472
+    set ax to 0.45 plus ((decimal of fi) times 0.05236)
+    do media_draw_cube of ax, ay, 4.2, 52.0, 1.0
+    if fi is 0:
+        set item 0 of media_poly_x to 4
+        set item 0 of media_poly_y to 4
+        set item 1 of media_poly_x to 10
+        set item 1 of media_poly_y to 4
+        set item 2 of media_poly_x to 7
+        set item 2 of media_poly_y to 9
+        do media_polygon of 3, 255, 90, 31, 200
+        set png_bytes to media_encode_png
+        write media_buf to file "/tmp/sutra_cube_frame0.png"
+        set bmp_bytes to media_encode_bmp
+        write media_buf to file "/tmp/sutra_cube_frame0.bmp"
+        set ppm_bytes to media_encode_ppm
+        write media_buf to file "/tmp/sutra_cube_frame0.ppm"
+    set vid_bytes to media_y4m_append_frame
+    increase fi by 1
+
+write media_video_buf to file "/tmp/sutra_cube.y4m"
+say "frames: 60"
+say "y4m_bytes: {vid_bytes}"
+say "png_bytes: {png_bytes}"
+say "bmp_bytes: {bmp_bytes}"
+say "ppm_bytes: {ppm_bytes}"

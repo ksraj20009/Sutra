@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#111111">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Sutra Studio v8.0.0</title>
+  <title>Sutra Studio v9.0.0</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="sutra_icon_192.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='2' fill='%23111111'/%3E%3Cpath d='M16.2 7.4C15.5 6.1 14 5.4 12 5.4c-2.5 0-4.2 1.2-4.2 3.1 0 1.9 1.5 2.7 4.2 3.3 2.8.6 4.4 1.5 4.4 3.5 0 2.1-1.9 3.3-4.5 3.3-2.2 0-3.9-.8-4.7-2.2' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='square'/%3E%3Cline x1='2.5' y1='12' x2='21.5' y2='12' stroke='%23ffffff' stroke-width='2.2'/%3E%3C/svg%3E">
@@ -2189,7 +2189,7 @@
           <line x1="2" y1="12" x2="22" y2="12" stroke="currentColor" stroke-width="2.2"/>
         </svg>
         <span>Sutra Studio</span>
-        <span class="version-badge">v8.0</span>
+        <span class="version-badge">v9.0</span>
       </div>
 
       <span class="tb-sep" aria-hidden="true"></span>
@@ -2550,7 +2550,7 @@
       <span id="sbCompileMs">compile: —</span>
       <span id="sbDefs">Defs: 0 symbols</span>
       <span class="sb-right">
-        <span id="sbMode">Sutra v8.0</span>
+        <span id="sbMode">Sutra v9.0</span>
         <span id="sbScope">Scope: Workspace</span>
         <span id="sbHints">Ctrl+K Commands &middot; Ctrl+Enter Run &middot; Ctrl+S Save</span>
       </span>
@@ -2601,7 +2601,7 @@
     (() => {
       "use strict";
 
-      /* ---- Constants: Sutra v8.0 vocabulary ---- */
+      /* ---- Constants: Sutra v9.0 vocabulary ---- */
       const SUTRA_KEYWORDS = [
         "to", "give", "back", "set", "create", "make", "be", "if", "when", "otherwise", "else",
         "while", "repeat", "times", "try", "fails", "it", "use", "defs", "define", "keep", "as",
@@ -2627,11 +2627,11 @@
       /* ---- Offline Demo Workspace ---- */
       const DEMO_FILES = {
         "demo.sutra": [
-          "# Sutra v8.0 Interactive Studio Demo",
+          "# Sutra v9.0 Interactive Studio Demo",
           "allow screen",
           'use defs "demo.defs.sutra"',
           "",
-          "define app_title as \"Sutra Studio v8.0\"",
+          "define app_title as \"Sutra Studio v9.0\"",
           'keep greeting as "Namaste"',
           "",
           "to compute_score with n:",
@@ -5192,7 +5192,7 @@ code{background:${codeBg};border:1px solid ${bdr};padding:0 4px;font-family:ui-m
           // Ensure an editable tab exists even in empty dir
           state.tabs.push({
             path: joinPath(state.currentDir, "scratch.sutra"),
-            content: '# Sutra v8.0 Scratchpad\nallow screen\nshow "Hello from Sutra Studio!"\n',
+            content: '# Sutra v9.0 Scratchpad\nallow screen\nshow "Hello from Sutra Studio!"\n',
             savedContent: "",
             defsPath: joinPath(state.currentDir, "scratch.defs.sutra"),
             defsContent: "# Paired custom definitions\n",

@@ -1,6 +1,6 @@
-# Installing Sutra v8.0.0 on macOS
+# Installing Sutra v9.0.0 on macOS
 
-> **Status note:** Native macOS Mach-O binaries (x86-64 or Apple Silicon) are **not built yet**. Sutra v8.0.0 currently targets Linux x86-64 ELF64 natively.
+> **Status note:** Sutra v9.0.0 **emits** standalone Mach-O 64-bit binaries (`target macos_arm64` and `target macos_x64`, with `macos_arm64` ad-hoc signed and CI-executed on `macos-latest`). The full self-hosted compiler executable itself runs on Linux x86-64 (via OrbStack/Colima/Docker on macOS) or in the browser (`sutra.wasm`).
 
 ## Option 1: Docker / Colima / OrbStack (Full Native Linux Compiler)
 

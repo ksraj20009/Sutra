@@ -1,6 +1,6 @@
-# Installing Sutra v8.0.0 on Windows
+# Installing Sutra v9.0.0 on Windows
 
-> **Status note:** A native Windows `.exe` (PE32+) compiler binary is **not built yet**. Sutra v8.0.0 natively emits static Linux x86-64 ELF64 binaries.
+> **Status note:** Sutra v9.0.0 **emits** standalone Windows x86-64 PE32+ `.exe` binaries (`target win64`, CI-executed on `windows-latest`) from Linux/WSL2. The full self-hosted compiler executable itself runs on Linux x86-64 (via WSL2 on Windows) or in the browser (`sutra.wasm`).
 
 You have two real, working options on Windows today:
 

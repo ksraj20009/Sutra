@@ -1,0 +1,964 @@
+# Sutra v9.0.0 Standard Library — Pure-Sutra LLM & Transformer Engine
+#
+# Required capabilities in the importing program:
+#   - `allow ai`   : for AVX2/SSE2 `matmul` kernel acceleration in attention/head
+#   - `allow file` / `allow os` : only when calling `llm_save_*` / `llm_load_*`
+#
+# Note: Intentionally omits top-level `allow` statements so the importing
+# application retains full capability sandbox control (Utsarga-Apavada).
+#
+# Provides:
+#   - Numerics: llm_exp, llm_ln, llm_append_u32_le, llm_append_u64_le, llm_append_f32_le
+#   - BPE Tokenizer: llm_bpe_train, llm_bpe_encode, llm_bpe_decode
+#   - Layers: llm_layernorm_fwd, llm_softmax_fwd, llm_causal_attn_fwd, llm_ce_loss
+#   - Optimizer: llm_adamw_step
+#   - End-to-end 1-layer Causal Transformer (init, forward, backward, step, generate)
+#   - Checkpoints: SLLM binary save/load (exact round-trip) & GGUF v3 F32 exporter
+
+# --- Capacity Constants (small enough for fast native training, easily tuned) ---
+shared llm_V
+shared llm_D
+shared llm_T
+shared llm_step_num
+shared llm_bpe_n
+shared llm_bpe_vocab
+shared llm_tok_len
+shared llm_dec_ok
+shared decimal llm_last_loss
+shared llm_ckpt_ok
+shared llm_best_tok
+shared llm_rng_state
+
+# BPE merge rules: merge i combines (bpe_left[i], bpe_right[i]) -> (256 + i)
+shared list llm_bpe_left size 128
+shared list llm_bpe_right size 128
+shared list llm_bpe_toks size 2048
+shared list llm_bpe_tmp size 2048
+shared list llm_tok_ids size 2048
+shared text llm_text_out size 4096
+shared text llm_bin_buf size 131072
+
+# --- Transformer Parameters (max V=64, D=16, T=16) ---
+shared decimals llm_Wemb size 1024
+shared decimals llm_Wpos size 256
+shared decimals llm_Wq size 256
+shared decimals llm_Wk size 256
+shared decimals llm_Wv size 256
+shared decimals llm_Wo size 256
+shared decimals llm_ln_g size 16
+shared decimals llm_ln_b size 16
+shared decimals llm_Whead size 1024
+shared decimals llm_bhead size 64
+
+# --- Gradients ---
+shared decimals llm_gWemb size 1024
+shared decimals llm_gWpos size 256
+shared decimals llm_gWq size 256
+shared decimals llm_gWk size 256
+shared decimals llm_gWv size 256
+shared decimals llm_gWo size 256
+shared decimals llm_gln_g size 16
+shared decimals llm_gln_b size 16
+shared decimals llm_gWhead size 1024
+shared decimals llm_gbhead size 64
+
+# --- AdamW Moments (m & v) ---
+shared decimals llm_mWemb size 1024
+shared decimals llm_vWemb size 1024
+shared decimals llm_mWpos size 256
+shared decimals llm_vWpos size 256
+shared decimals llm_mWq size 256
+shared decimals llm_vWq size 256
+shared decimals llm_mWk size 256
+shared decimals llm_vWk size 256
+shared decimals llm_mWv size 256
+shared decimals llm_vWv size 256
+shared decimals llm_mWo size 256
+shared decimals llm_vWo size 256
+shared decimals llm_mln_g size 16
+shared decimals llm_vln_g size 16
+shared decimals llm_mln_b size 16
+shared decimals llm_vln_b size 16
+shared decimals llm_mWhead size 1024
+shared decimals llm_vWhead size 1024
+shared decimals llm_mbhead size 64
+shared decimals llm_vbhead size 64
+
+# --- Forward/Backward Scratch Activations ---
+shared decimals llm_x size 256
+shared decimals llm_xn size 256
+shared decimals llm_ln_mean size 16
+shared decimals llm_ln_rstd size 16
+shared decimals llm_Q size 256
+shared decimals llm_K size 256
+shared decimals llm_Vmat size 256
+shared decimals llm_scores size 256
+shared decimals llm_probs size 256
+shared decimals llm_ctx size 256
+shared decimals llm_attn_out size 256
+shared decimals llm_h size 256
+shared decimals llm_logits size 1024
+shared decimals llm_sm size 1024
+shared decimals llm_dlogits size 1024
+shared decimals llm_dh size 256
+shared decimals llm_dattn size 256
+shared decimals llm_dctx size 256
+shared decimals llm_dprobs size 256
+shared decimals llm_dscores size 256
+shared decimals llm_dQ size 256
+shared decimals llm_dK size 256
+shared decimals llm_dV size 256
+shared decimals llm_dxn size 256
+shared decimals llm_dx size 256
+shared decimals llm_tmp_vec size 64
+shared decimals llm_tmp_out size 64
+shared decimals llm_tmp_mat size 256
+
+# --- Pure-Sutra Numerical Helpers ---
+
+to decimal llm_abs with decimal x:
+    if x is less than 0.0:
+        give back (0.0 minus x)
+    give back x
+
+to decimal llm_exp with decimal x:
+    set v to x
+    if v is more than 20.0:
+        set v to 20.0
+    if v is less than -20.0:
+        set v to -20.0
+    # Range reduction: v = k * ln(2) + r
+    set ln2 to 0.6931471806
+    set kf to v divided by ln2
+    set k to round of kf
+    set r to v minus ((decimal of k) times ln2)
+    set term to 1.0
+    set acc to 1.0
+    set n to 1
+    while n is at most 14:
+        set term to (term times r) divided by (decimal of n)
+        set acc to acc plus term
+        increase n by 1
+    if k is more than 0:
+        set i to 0
+        while i is less than k:
+            set acc to acc times 2.0
+            increase i by 1
+    otherwise if k is less than 0:
+        set kk to 0 minus k
+        set i to 0
+        while i is less than kk:
+            set acc to acc divided by 2.0
+            increase i by 1
+    give back acc
+
+to decimal llm_ln with decimal x:
+    if x is at most 0.0:
+        give back -20.0
+    set v to x
+    set k to 0
+    while v is at least 2.0:
+        set v to v divided by 2.0
+        increase k by 1
+    while v is less than 1.0:
+        set v to v times 2.0
+        decrease k by 1
+    # atanh series: ln(v) = 2 * sum_{j=0..10} u^(2j+1)/(2j+1), u = (v-1)/(v+1)
+    set u to (v minus 1.0) divided by (v plus 1.0)
+    set u2 to u times u
+    set powu to u
+    set acc to 0.0
+    set j to 0
+    while j is less than 12:
+        set d to decimal of ((j times 2) plus 1)
+        set acc to acc plus (powu divided by d)
+        set powu to powu times u2
+        increase j by 1
+    give back (2.0 times acc) plus ((decimal of k) times 0.6931471806)
+
+to decimal llm_rand_signed:
+    # Deterministic LCG returning roughly [-1.0, 1.0]
+    set s to llm_rng_state
+    if s is 0:
+        set s to 1337
+    set s to ((s times 1103515245) plus 12345) remainder 2147483647
+    if s is less than 0:
+        set s to 0 minus s
+    set llm_rng_state to s
+    set m to s remainder 20001
+    give back ((decimal of (m minus 10000)) divided by 10000.0)
+
+# --- Binary Serialization Helpers (LE) ---
+
+to llm_append_u32_le with val:
+    set v to val bit_and 0xFFFFFFFF
+    add letter (v bit_and 255) to llm_bin_buf
+    add letter ((v shift_right 8) bit_and 255) to llm_bin_buf
+    add letter ((v shift_right 16) bit_and 255) to llm_bin_buf
+    add letter ((v shift_right 24) bit_and 255) to llm_bin_buf
+
+to llm_append_u64_le with val:
+    set lo to val bit_and 0xFFFFFFFF
+    set hi to (val shift_right 32) bit_and 0xFFFFFFFF
+    do llm_append_u32_le of lo
+    do llm_append_u32_le of hi
+
+to llm_append_i64_le with val:
+    set v to val
+    set neg to 0
+    if v is less than 0:
+        set neg to 1
+        set v to (0 minus v) minus 1
+    set lo to v bit_and 0xFFFFFFFF
+    set hi to (v shift_right 32) bit_and 0xFFFFFFFF
+    if neg is 1:
+        set lo to lo bit_xor 0xFFFFFFFF
+        set hi to hi bit_xor 0xFFFFFFFF
+    do llm_append_u32_le of lo
+    do llm_append_u32_le of hi
+
+to llm_append_f32_le with decimal x:
+    # Exact IEEE-754 single-precision encoder
+    if x is 0.0:
+        do llm_append_u32_le of 0
+    otherwise:
+        set sign_bit to 0
+        set v to x
+        if v is less than 0.0:
+            set sign_bit to 1
+            set v to 0.0 minus v
+        set e to 127
+        while v is at least 2.0 and e is less than 255:
+            set v to v divided by 2.0
+            increase e by 1
+        while v is less than 1.0 and e is more than 0:
+            set v to v times 2.0
+            decrease e by 1
+        if e is at most 0:
+            do llm_append_u32_le of (sign_bit shift_left 31)
+        otherwise if e is at least 255:
+            set inf_bits to (sign_bit shift_left 31) bit_or 0x7F800000
+            do llm_append_u32_le of inf_bits
+        otherwise:
+            set mant to round of ((v minus 1.0) times 8388608.0)
+            if mant is at least 8388608:
+                set mant to 0
+                increase e by 1
+            set b1 to (sign_bit shift_left 31) bit_or (e shift_left 23)
+            set bits to b1 bit_or mant
+            do llm_append_u32_le of bits
+
+to llm_append_str with text s:
+    set n to size of s
+    set i to 0
+    while i is less than n:
+        add letter (byte i of s) to llm_bin_buf
+        increase i by 1
+
+to llm_read_i64_le with ptr, off:
+    set res to 0
+    set i to 0
+    while i is less than 8:
+        set bv to peek8 (ptr plus (off plus i))
+        set sh to bv shift_left (i times 8)
+        set res to res bit_or sh
+        increase i by 1
+    give back res
+
+to llm_read_u32_le with ptr, off:
+    set b0 to peek8 (ptr plus off)
+    set b1 to peek8 (ptr plus (off plus 1))
+    set b2 to peek8 (ptr plus (off plus 2))
+    set b3 to peek8 (ptr plus (off plus 3))
+    set r0 to b0 bit_or (b1 shift_left 8)
+    set r1 to (b2 shift_left 16) bit_or (b3 shift_left 24)
+    give back r0 bit_or r1
+
+# --- Byte-Pair Encoding (BPE) Tokenizer ---
+
+to llm_bpe_train with text src_txt, max_merges:
+    set n to size of src_txt
+    if n is more than 2048:
+        set n to 2048
+    set i to 0
+    while i is less than n:
+        set item i of llm_bpe_toks to byte i of src_txt
+        increase i by 1
+    set cur_n to n
+    set merges to 0
+    while merges is less than max_merges and merges is less than 128 and cur_n is more than 2:
+        set best_cnt to 1
+        set best_l to -1
+        set best_r to -1
+        set a to 0
+        while a is less than (cur_n minus 1):
+            set la to item a of llm_bpe_toks
+            set ra to item (a plus 1) of llm_bpe_toks
+            set cnt to 1
+            set b to a plus 1
+            while b is less than (cur_n minus 1):
+                if item b of llm_bpe_toks is la and item (b plus 1) of llm_bpe_toks is ra:
+                    increase cnt by 1
+                increase b by 1
+            if cnt is more than best_cnt:
+                set best_cnt to cnt
+                set best_l to la
+                set best_r to ra
+            increase a by 1
+        if best_l is less than 0:
+            set a to cur_n
+            set cur_n to 0
+        otherwise:
+            set new_tok to 256 plus merges
+            set item merges of llm_bpe_left to best_l
+            set item merges of llm_bpe_right to best_r
+            increase merges by 1
+            set out_i to 0
+            set p to 0
+            while p is less than cur_n:
+                if (p plus 1) is less than cur_n and item p of llm_bpe_toks is best_l and item (p plus 1) of llm_bpe_toks is best_r:
+                    set item out_i of llm_bpe_tmp to new_tok
+                    increase p by 2
+                otherwise:
+                    set item out_i of llm_bpe_tmp to item p of llm_bpe_toks
+                    increase p by 1
+                increase out_i by 1
+            set p to 0
+            while p is less than out_i:
+                set item p of llm_bpe_toks to item p of llm_bpe_tmp
+                increase p by 1
+            set cur_n to out_i
+    set llm_bpe_n to merges
+    set llm_bpe_vocab to 256 plus merges
+    give back merges
+
+to llm_bpe_encode with text s:
+    set n to size of s
+    if n is more than 2048:
+        set n to 2048
+    set i to 0
+    while i is less than n:
+        set item i of llm_tok_ids to byte i of s
+        increase i by 1
+    set cur_n to n
+    set m to 0
+    while m is less than llm_bpe_n:
+        set bl to item m of llm_bpe_left
+        set br to item m of llm_bpe_right
+        set nt to 256 plus m
+        set out_i to 0
+        set p to 0
+        while p is less than cur_n:
+            if (p plus 1) is less than cur_n and item p of llm_tok_ids is bl and item (p plus 1) of llm_tok_ids is br:
+                set item out_i of llm_bpe_tmp to nt
+                increase p by 2
+            otherwise:
+                set item out_i of llm_bpe_tmp to item p of llm_tok_ids
+                increase p by 1
+            increase out_i by 1
+        set p to 0
+        while p is less than out_i:
+            set item p of llm_tok_ids to item p of llm_bpe_tmp
+            increase p by 1
+        set cur_n to out_i
+        increase m by 1
+    set llm_tok_len to cur_n
+    give back cur_n
+
+to llm_bpe_emit_tok with tok_id:
+    if tok_id is less than 256:
+        add letter tok_id to llm_text_out
+    otherwise:
+        set mi to tok_id minus 256
+        if mi is at least 0 and mi is less than llm_bpe_n:
+            do llm_bpe_emit_tok of item mi of llm_bpe_left
+            do llm_bpe_emit_tok of item mi of llm_bpe_right
+
+to llm_bpe_decode with count:
+    clear llm_text_out
+    set i to 0
+    while i is less than count:
+        do llm_bpe_emit_tok of item i of llm_tok_ids
+        increase i by 1
+    give back size of llm_text_out
+
+# --- Standalone Layer Helpers ---
+
+to llm_softmax_fwd with off, n:
+    set mx to item off of llm_logits
+    set i to 1
+    while i is less than n:
+        set v to item (off plus i) of llm_logits
+        if v is more than mx:
+            set mx to v
+        increase i by 1
+    set denom to 0.0
+    set i to 0
+    while i is less than n:
+        set e to llm_exp of ((item (off plus i) of llm_logits) minus mx)
+        set item (off plus i) of llm_sm to e
+        set denom to denom plus e
+        increase i by 1
+    set i to 0
+    while i is less than n:
+        set item (off plus i) of llm_sm to ((item (off plus i) of llm_sm) divided by denom)
+        increase i by 1
+
+to decimal llm_ce_loss with off, n, target_id:
+    do llm_softmax_fwd of off, n
+    set pt to item (off plus target_id) of llm_sm
+    if pt is less than 0.000000001:
+        set pt to 0.000000001
+    set i to 0
+    while i is less than n:
+        set g to item (off plus i) of llm_sm
+        if i is target_id:
+            set g to g minus 1.0
+        set item (off plus i) of llm_dlogits to g
+        increase i by 1
+    give back (0.0 minus (llm_ln of pt))
+
+to llm_layernorm_fwd with seq_n:
+    set D to llm_D
+    set eps to 0.00001
+    set t to 0
+    while t is less than seq_n:
+        set base to t times D
+        set mu to 0.0
+        set d to 0
+        while d is less than D:
+            set mu to mu plus (item (base plus d) of llm_x)
+            increase d by 1
+        set mu to mu divided by (decimal of D)
+        set item t of llm_ln_mean to mu
+        set vr to 0.0
+        set d to 0
+        while d is less than D:
+            set diff to (item (base plus d) of llm_x) minus mu
+            set vr to vr plus (diff times diff)
+            increase d by 1
+        set vr to vr divided by (decimal of D)
+        set rstd to 1.0 divided by (root of (vr plus eps))
+        set item t of llm_ln_rstd to rstd
+        set d to 0
+        while d is less than D:
+            set norm to ((item (base plus d) of llm_x) minus mu) times rstd
+            set item (base plus d) of llm_xn to ((norm times (item d of llm_ln_g)) plus (item d of llm_ln_b))
+            increase d by 1
+        increase t by 1
+
+to llm_causal_attn_fwd with seq_n:
+    set D to llm_D
+    set T to llm_T
+    set inv_sq to 1.0 divided by (root of (decimal of D))
+    # Q, K, Vmat = xn @ Wq/Wk/Wv via AVX2/SSE2 matmul
+    matmul llm_xn, llm_Wq into llm_Q size seq_n, D, D
+    matmul llm_xn, llm_Wk into llm_K size seq_n, D, D
+    matmul llm_xn, llm_Wv into llm_Vmat size seq_n, D, D
+    set t to 0
+    while t is less than seq_n:
+        set qbase to t times D
+        set sbase to t times T
+        set mx to -1000000.0
+        set j to 0
+        while j is at most t:
+            set kbase to j times D
+            set acc to 0.0
+            set d to 0
+            while d is less than D:
+                set acc to acc plus ((item (qbase plus d) of llm_Q) times (item (kbase plus d) of llm_K))
+                increase d by 1
+            set sc to acc times inv_sq
+            set item (sbase plus j) of llm_scores to sc
+            if sc is more than mx:
+                set mx to sc
+            increase j by 1
+        set denom to 0.0
+        set j to 0
+        while j is at most t:
+            set e to llm_exp of ((item (sbase plus j) of llm_scores) minus mx)
+            set item (sbase plus j) of llm_probs to e
+            set denom to denom plus e
+            increase j by 1
+        set j to 0
+        while j is at most t:
+            set item (sbase plus j) of llm_probs to ((item (sbase plus j) of llm_probs) divided by denom)
+            increase j by 1
+        set j to t plus 1
+        while j is less than seq_n:
+            set item (sbase plus j) of llm_probs to 0.0
+            increase j by 1
+        set d to 0
+        while d is less than D:
+            set acc to 0.0
+            set j to 0
+            while j is at most t:
+                set acc to acc plus ((item (sbase plus j) of llm_probs) times (item ((j times D) plus d) of llm_Vmat))
+                increase j by 1
+            set item (qbase plus d) of llm_ctx to acc
+            increase d by 1
+        increase t by 1
+    matmul llm_ctx, llm_Wo into llm_attn_out size seq_n, D, D
+
+# --- 1-Layer Causal Transformer Lifecycle ---
+
+to llm_init with vocab_n, d_model, seq_len, seed:
+    set llm_V to vocab_n
+    set llm_D to d_model
+    set llm_T to seq_len
+    set llm_step_num to 0
+    set llm_rng_state to seed
+    set scale to 0.35
+    set i to 0
+    while i is less than (vocab_n times d_model):
+        set item i of llm_Wemb to ((llm_rand_signed) times scale)
+        set item i of llm_Whead to ((llm_rand_signed) times scale)
+        set item i of llm_mWemb to 0.0
+        set item i of llm_vWemb to 0.0
+        set item i of llm_mWhead to 0.0
+        set item i of llm_vWhead to 0.0
+        increase i by 1
+    set i to 0
+    while i is less than (seq_len times d_model):
+        set item i of llm_Wpos to ((llm_rand_signed) times 0.1)
+        set item i of llm_mWpos to 0.0
+        set item i of llm_vWpos to 0.0
+        increase i by 1
+    set i to 0
+    while i is less than (d_model times d_model):
+        set item i of llm_Wq to ((llm_rand_signed) times scale)
+        set item i of llm_Wk to ((llm_rand_signed) times scale)
+        set item i of llm_Wv to ((llm_rand_signed) times scale)
+        set item i of llm_Wo to ((llm_rand_signed) times scale)
+        set item i of llm_mWq to 0.0
+        set item i of llm_vWq to 0.0
+        set item i of llm_mWk to 0.0
+        set item i of llm_vWk to 0.0
+        set item i of llm_mWv to 0.0
+        set item i of llm_vWv to 0.0
+        set item i of llm_mWo to 0.0
+        set item i of llm_vWo to 0.0
+        increase i by 1
+    set i to 0
+    while i is less than d_model:
+        set item i of llm_ln_g to 1.0
+        set item i of llm_ln_b to 0.0
+        set item i of llm_mln_g to 0.0
+        set item i of llm_vln_g to 0.0
+        set item i of llm_mln_b to 0.0
+        set item i of llm_vln_b to 0.0
+        increase i by 1
+    set i to 0
+    while i is less than vocab_n:
+        set item i of llm_bhead to 0.0
+        set item i of llm_mbhead to 0.0
+        set item i of llm_vbhead to 0.0
+        increase i by 1
+
+to llm_zero_grads:
+    set V to llm_V
+    set D to llm_D
+    set T to llm_T
+    set i to 0
+    while i is less than (V times D):
+        set item i of llm_gWemb to 0.0
+        set item i of llm_gWhead to 0.0
+        increase i by 1
+    set i to 0
+    while i is less than (T times D):
+        set item i of llm_gWpos to 0.0
+        increase i by 1
+    set i to 0
+    while i is less than (D times D):
+        set item i of llm_gWq to 0.0
+        set item i of llm_gWk to 0.0
+        set item i of llm_gWv to 0.0
+        set item i of llm_gWo to 0.0
+        increase i by 1
+    set i to 0
+    while i is less than D:
+        set item i of llm_gln_g to 0.0
+        set item i of llm_gln_b to 0.0
+        increase i by 1
+    set i to 0
+    while i is less than V:
+        set item i of llm_gbhead to 0.0
+        increase i by 1
+
+to llm_forward with seq_n:
+    set V to llm_V
+    set D to llm_D
+    # Embed + position
+    set t to 0
+    while t is less than seq_n:
+        set tid to item t of llm_tok_ids
+        set tbase to t times D
+        set ebase to tid times D
+        set d to 0
+        while d is less than D:
+            set item (tbase plus d) of llm_x to ((item (ebase plus d) of llm_Wemb) plus (item (tbase plus d) of llm_Wpos))
+            increase d by 1
+        increase t by 1
+    do llm_layernorm_fwd of seq_n
+    do llm_causal_attn_fwd of seq_n
+    # Residual connection: h = x + attn_out
+    set i to 0
+    while i is less than (seq_n times D):
+        set item i of llm_h to ((item i of llm_x) plus (item i of llm_attn_out))
+        increase i by 1
+    # LM head: logits = h @ Whead + bhead
+    matmul llm_h, llm_Whead into llm_logits size seq_n, D, V
+    set t to 0
+    while t is less than seq_n:
+        set lbase to t times V
+        set v to 0
+        while v is less than V:
+            set item (lbase plus v) of llm_logits to ((item (lbase plus v) of llm_logits) plus (item v of llm_bhead))
+            increase v by 1
+        increase t by 1
+
+to decimal llm_backward with seq_n:
+    # Expects targets in llm_tok_ids[1..seq_n] for inputs llm_tok_ids[0..seq_n-1]
+    set V to llm_V
+    set D to llm_D
+    set T to llm_T
+    set inv_n to 1.0 divided by (decimal of seq_n)
+    set inv_sq to 1.0 divided by (root of (decimal of D))
+    set loss_sum to 0.0
+    set t to 0
+    while t is less than seq_n:
+        set target_id to item (t plus 1) of llm_tok_ids
+        set lbase to t times V
+        set lv to llm_ce_loss of lbase, V, target_id
+        set loss_sum to loss_sum plus lv
+        set v to 0
+        while v is less than V:
+            set item (lbase plus v) of llm_dlogits to ((item (lbase plus v) of llm_dlogits) times inv_n)
+            increase v by 1
+        increase t by 1
+    # Zero intermediate activation grads
+    set i to 0
+    while i is less than (seq_n times D):
+        set item i of llm_dh to 0.0
+        set item i of llm_dctx to 0.0
+        set item i of llm_dQ to 0.0
+        set item i of llm_dK to 0.0
+        set item i of llm_dV to 0.0
+        set item i of llm_dxn to 0.0
+        increase i by 1
+    # 1. Backprop LM head
+    set t to 0
+    while t is less than seq_n:
+        set hbase to t times D
+        set lbase to t times V
+        set v to 0
+        while v is less than V:
+            set dl to item (lbase plus v) of llm_dlogits
+            set item v of llm_gbhead to ((item v of llm_gbhead) plus dl)
+            set d to 0
+            while d is less than D:
+                set widx to (d times V) plus v
+                set item widx of llm_gWhead to ((item widx of llm_gWhead) plus ((item (hbase plus d) of llm_h) times dl))
+                set item (hbase plus d) of llm_dh to ((item (hbase plus d) of llm_dh) plus ((item widx of llm_Whead) times dl))
+                increase d by 1
+            increase v by 1
+        increase t by 1
+    # 2. Backprop residual + Wo
+    set t to 0
+    while t is less than seq_n:
+        set b to t times D
+        set d to 0
+        while d is less than D:
+            set dhv to item (b plus d) of llm_dh
+            set item (b plus d) of llm_dx to dhv
+            set item (b plus d) of llm_dattn to dhv
+            increase d by 1
+        set j to 0
+        while j is less than D:
+            set da to item (b plus j) of llm_dattn
+            set d to 0
+            while d is less than D:
+                set widx to (d times D) plus j
+                set item widx of llm_gWo to ((item widx of llm_gWo) plus ((item (b plus d) of llm_ctx) times da))
+                set item (b plus d) of llm_dctx to ((item (b plus d) of llm_dctx) plus ((item widx of llm_Wo) times da))
+                increase d by 1
+            increase j by 1
+        increase t by 1
+    # 3. Backprop Causal Attention
+    set t to 0
+    while t is less than seq_n:
+        set qbase to t times D
+        set sbase to t times T
+        set j to 0
+        while j is at most t:
+            set kbase to j times D
+            set pv to item (sbase plus j) of llm_probs
+            set dp to 0.0
+            set d to 0
+            while d is less than D:
+                set dc to item (qbase plus d) of llm_dctx
+                set dp to dp plus (dc times (item (kbase plus d) of llm_Vmat))
+                set item (kbase plus d) of llm_dV to ((item (kbase plus d) of llm_dV) plus (pv times dc))
+                increase d by 1
+            set item (sbase plus j) of llm_dprobs to dp
+            increase j by 1
+        set dot_pd to 0.0
+        set j to 0
+        while j is at most t:
+            set dot_pd to dot_pd plus ((item (sbase plus j) of llm_probs) times (item (sbase plus j) of llm_dprobs))
+            increase j by 1
+        set j to 0
+        while j is at most t:
+            set pv to item (sbase plus j) of llm_probs
+            set ds to (pv times ((item (sbase plus j) of llm_dprobs) minus dot_pd)) times inv_sq
+            set kbase to j times D
+            set d to 0
+            while d is less than D:
+                set item (qbase plus d) of llm_dQ to ((item (qbase plus d) of llm_dQ) plus (ds times (item (kbase plus d) of llm_K)))
+                set item (kbase plus d) of llm_dK to ((item (kbase plus d) of llm_dK) plus (ds times (item (qbase plus d) of llm_Q)))
+                increase d by 1
+            increase j by 1
+        increase t by 1
+    # 4. Backprop Wq, Wk, Wv -> dxn
+    set t to 0
+    while t is less than seq_n:
+        set b to t times D
+        set j to 0
+        while j is less than D:
+            set dq to item (b plus j) of llm_dQ
+            set dk to item (b plus j) of llm_dK
+            set dv to item (b plus j) of llm_dV
+            set d to 0
+            while d is less than D:
+                set widx to (d times D) plus j
+                set xv to item (b plus d) of llm_xn
+                set item widx of llm_gWq to ((item widx of llm_gWq) plus (xv times dq))
+                set item widx of llm_gWk to ((item widx of llm_gWk) plus (xv times dk))
+                set item widx of llm_gWv to ((item widx of llm_gWv) plus (xv times dv))
+                set dxn_add to (((item widx of llm_Wq) times dq) plus ((item widx of llm_Wk) times dk)) plus ((item widx of llm_Wv) times dv)
+                set item (b plus d) of llm_dxn to ((item (b plus d) of llm_dxn) plus dxn_add)
+                increase d by 1
+            increase j by 1
+        increase t by 1
+    # 5. Backprop LayerNorm
+    set inv_d to 1.0 divided by (decimal of D)
+    set t to 0
+    while t is less than seq_n:
+        set b to t times D
+        set mu to item t of llm_ln_mean
+        set rstd to item t of llm_ln_rstd
+        set s1 to 0.0
+        set s2 to 0.0
+        set d to 0
+        while d is less than D:
+            set xh to ((item (b plus d) of llm_x) minus mu) times rstd
+            set dy to item (b plus d) of llm_dxn
+            set item d of llm_gln_g to ((item d of llm_gln_g) plus (dy times xh))
+            set item d of llm_gln_b to ((item d of llm_gln_b) plus dy)
+            set dxhat to dy times (item d of llm_ln_g)
+            set s1 to s1 plus dxhat
+            set s2 to s2 plus (dxhat times xh)
+            increase d by 1
+        set d to 0
+        while d is less than D:
+            set xh to ((item (b plus d) of llm_x) minus mu) times rstd
+            set dxhat to (item (b plus d) of llm_dxn) times (item d of llm_ln_g)
+            set dln to (rstd times inv_d) times (((decimal of D) times dxhat) minus (s1 plus (xh times s2)))
+            set item (b plus d) of llm_dx to ((item (b plus d) of llm_dx) plus dln)
+            increase d by 1
+        increase t by 1
+    # 6. Backprop Embeddings + Positional Encodings
+    set t to 0
+    while t is less than seq_n:
+        set tid to item t of llm_tok_ids
+        set tbase to t times D
+        set ebase to tid times D
+        set d to 0
+        while d is less than D:
+            set gx to item (tbase plus d) of llm_dx
+            set item (ebase plus d) of llm_gWemb to ((item (ebase plus d) of llm_gWemb) plus gx)
+            set item (tbase plus d) of llm_gWpos to ((item (tbase plus d) of llm_gWpos) plus gx)
+            increase d by 1
+        increase t by 1
+    set llm_last_loss to (loss_sum times inv_n)
+    give back llm_last_loss
+
+to llm_adamw_arr with decimals w, decimals g, decimals m, decimals v, n, decimal lr, decimal b1, decimal b2, decimal wd, decimal bc1, decimal bc2:
+    set one_b1 to 1.0 minus b1
+    set one_b2 to 1.0 minus b2
+    set eps to 0.00000001
+    set i to 0
+    while i is less than n:
+        set gi to item i of g
+        set mi to (b1 times (item i of m)) plus (one_b1 times gi)
+        set vi to (b2 times (item i of v)) plus (one_b2 times (gi times gi))
+        set item i of m to mi
+        set item i of v to vi
+        set mh to mi divided by bc1
+        set vh to vi divided by bc2
+        set wi to item i of w
+        set upd to (mh divided by ((root of vh) plus eps)) plus (wd times wi)
+        set item i of w to (wi minus (lr times upd))
+        increase i by 1
+
+to llm_adamw_step with decimal lr, decimal wd:
+    increase llm_step_num by 1
+    set b1 to 0.9
+    set b2 to 0.999
+    set p1 to 1.0
+    set p2 to 1.0
+    set k to 0
+    while k is less than llm_step_num:
+        set p1 to p1 times b1
+        set p2 to p2 times b2
+        increase k by 1
+    set bc1 to 1.0 minus p1
+    set bc2 to 1.0 minus p2
+    set V to llm_V
+    set D to llm_D
+    set T to llm_T
+    do llm_adamw_arr of llm_Wemb, llm_gWemb, llm_mWemb, llm_vWemb, (V times D), lr, b1, b2, wd, bc1, bc2
+    do llm_adamw_arr of llm_Wpos, llm_gWpos, llm_mWpos, llm_vWpos, (T times D), lr, b1, b2, wd, bc1, bc2
+    do llm_adamw_arr of llm_Wq, llm_gWq, llm_mWq, llm_vWq, (D times D), lr, b1, b2, wd, bc1, bc2
+    do llm_adamw_arr of llm_Wk, llm_gWk, llm_mWk, llm_vWk, (D times D), lr, b1, b2, wd, bc1, bc2
+    do llm_adamw_arr of llm_Wv, llm_gWv, llm_mWv, llm_vWv, (D times D), lr, b1, b2, wd, bc1, bc2
+    do llm_adamw_arr of llm_Wo, llm_gWo, llm_mWo, llm_vWo, (D times D), lr, b1, b2, wd, bc1, bc2
+    do llm_adamw_arr of llm_ln_g, llm_gln_g, llm_mln_g, llm_vln_g, D, lr, b1, b2, 0.0, bc1, bc2
+    do llm_adamw_arr of llm_ln_b, llm_gln_b, llm_mln_b, llm_vln_b, D, lr, b1, b2, 0.0, bc1, bc2
+    do llm_adamw_arr of llm_Whead, llm_gWhead, llm_mWhead, llm_vWhead, (D times V), lr, b1, b2, wd, bc1, bc2
+    do llm_adamw_arr of llm_bhead, llm_gbhead, llm_mbhead, llm_vbhead, V, lr, b1, b2, 0.0, bc1, bc2
+
+to llm_argmax_last with seq_n:
+    set V to llm_V
+    set base to (seq_n minus 1) times V
+    set best_i to 0
+    set best_v to item base of llm_logits
+    set v to 1
+    while v is less than V:
+        set val to item (base plus v) of llm_logits
+        if val is more than best_v:
+            set best_v to val
+            set best_i to v
+        increase v by 1
+    set llm_best_tok to best_i
+    give back best_i
+
+# --- Checkpoint Export (SLLM Exact Fixed-Point + GGUF v3 IEEE-754 F32) ---
+
+to llm_pack_arr_i64 with decimals a, n:
+    set i to 0
+    while i is less than n:
+        set q to round of ((item i of a) times 1000000.0)
+        do llm_append_i64_le of q
+        increase i by 1
+
+to llm_pack_arr_f32 with decimals a, n:
+    set i to 0
+    while i is less than n:
+        do llm_append_f32_le of item i of a
+        increase i by 1
+
+to llm_build_sllm:
+    clear llm_bin_buf
+    do llm_append_str of "SLLM"
+    do llm_append_u32_le of 1
+    do llm_append_u32_le of llm_V
+    do llm_append_u32_le of llm_D
+    do llm_append_u32_le of llm_T
+    do llm_append_u32_le of llm_step_num
+    set V to llm_V
+    set D to llm_D
+    set T to llm_T
+    do llm_pack_arr_i64 of llm_Wemb, (V times D)
+    do llm_pack_arr_i64 of llm_Wpos, (T times D)
+    do llm_pack_arr_i64 of llm_Wq, (D times D)
+    do llm_pack_arr_i64 of llm_Wk, (D times D)
+    do llm_pack_arr_i64 of llm_Wv, (D times D)
+    do llm_pack_arr_i64 of llm_Wo, (D times D)
+    do llm_pack_arr_i64 of llm_ln_g, D
+    do llm_pack_arr_i64 of llm_ln_b, D
+    do llm_pack_arr_i64 of llm_Whead, (D times V)
+    do llm_pack_arr_i64 of llm_bhead, V
+    give back size of llm_bin_buf
+
+to llm_unpack_arr_i64 with decimals a, n, ptr, off:
+    set i to 0
+    while i is less than n:
+        set q to llm_read_i64_le of ptr, (off plus (i times 8))
+        set item i of a to ((decimal of q) divided by 1000000.0)
+        increase i by 1
+    give back off plus (n times 8)
+
+to llm_load_sllm_ptr with ptr, total_len:
+    set llm_ckpt_ok to 0
+    if total_len is at least 24:
+        set m0 to peek8 ptr
+        set m1 to peek8 (ptr plus 1)
+        set m2 to peek8 (ptr plus 2)
+        set m3 to peek8 (ptr plus 3)
+        if m0 is 83 and m1 is 76 and m2 is 76 and m3 is 77:
+            set V to llm_read_u32_le of ptr, 8
+            set D to llm_read_u32_le of ptr, 12
+            set T to llm_read_u32_le of ptr, 16
+            set st to llm_read_u32_le of ptr, 20
+            set llm_V to V
+            set llm_D to D
+            set llm_T to T
+            set llm_step_num to st
+            set off to 24
+            set off to llm_unpack_arr_i64 of llm_Wemb, (V times D), ptr, off
+            set off to llm_unpack_arr_i64 of llm_Wpos, (T times D), ptr, off
+            set off to llm_unpack_arr_i64 of llm_Wq, (D times D), ptr, off
+            set off to llm_unpack_arr_i64 of llm_Wk, (D times D), ptr, off
+            set off to llm_unpack_arr_i64 of llm_Wv, (D times D), ptr, off
+            set off to llm_unpack_arr_i64 of llm_Wo, (D times D), ptr, off
+            set off to llm_unpack_arr_i64 of llm_ln_g, D, ptr, off
+            set off to llm_unpack_arr_i64 of llm_ln_b, D, ptr, off
+            set off to llm_unpack_arr_i64 of llm_Whead, (D times V), ptr, off
+            set off to llm_unpack_arr_i64 of llm_bhead, V, ptr, off
+            set llm_ckpt_ok to 1
+    give back llm_ckpt_ok
+
+to llm_build_gguf:
+    # Minimal valid GGUF v3 binary with IEEE-754 F32 tensor `weights.flat`
+    set V to llm_V
+    set D to llm_D
+    set T to llm_T
+    set n_elems to (((V times D) plus (T times D)) plus (((4 times (D times D)) plus (2 times D)) plus ((D times V) plus V)))
+    clear llm_bin_buf
+    do llm_append_str of "GGUF"
+    do llm_append_u32_le of 3
+    do llm_append_u64_le of 1
+    do llm_append_u64_le of 2
+    # KV 1: general.architecture = "sutra_llm" (type 8 = GGUF_TYPE_STRING)
+    do llm_append_u64_le of 20
+    do llm_append_str of "general.architecture"
+    do llm_append_u32_le of 8
+    do llm_append_u64_le of 9
+    do llm_append_str of "sutra_llm"
+    # KV 2: sutra.d_model = D (type 4 = GGUF_TYPE_UINT32)
+    do llm_append_u64_le of 13
+    do llm_append_str of "sutra.d_model"
+    do llm_append_u32_le of 4
+    do llm_append_u32_le of D
+    # Tensor info: "weights.flat", n_dims=1, dims=[n_elems], type=0 (F32), offset=0
+    do llm_append_u64_le of 12
+    do llm_append_str of "weights.flat"
+    do llm_append_u32_le of 1
+    do llm_append_u64_le of n_elems
+    do llm_append_u32_le of 0
+    do llm_append_u64_le of 0
+    # Pad tensor data section to 32-byte alignment
+    while ((size of llm_bin_buf) remainder 32) is not 0:
+        add letter 0 to llm_bin_buf
+    do llm_pack_arr_f32 of llm_Wemb, (V times D)
+    do llm_pack_arr_f32 of llm_Wpos, (T times D)
+    do llm_pack_arr_f32 of llm_Wq, (D times D)
+    do llm_pack_arr_f32 of llm_Wk, (D times D)
+    do llm_pack_arr_f32 of llm_Wv, (D times D)
+    do llm_pack_arr_f32 of llm_Wo, (D times D)
+    do llm_pack_arr_f32 of llm_ln_g, D
+    do llm_pack_arr_f32 of llm_ln_b, D
+    do llm_pack_arr_f32 of llm_Whead, (D times V)
+    do llm_pack_arr_f32 of llm_bhead, V
+    give back size of llm_bin_buf
