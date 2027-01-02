@@ -1,6 +1,6 @@
-# Sutra v9.0.0 Formal Grammar (EBNF)
+# Sutra v10.0.0 Formal Grammar (EBNF)
 
-This document is the formal Extended Backus–Naur Form (EBNF) specification for **Sutra v9.0.0** as implemented by the self-hosted compiler [`src/sutra.sutra`](../src/sutra.sutra) (`./sutra --version` → `Sutra v9.0.0`, static Linux x86-64 ELF64, `needs_library == 0`).
+This document is the formal Extended Backus–Naur Form (EBNF) specification for **Sutra v10.0.0** as implemented by the self-hosted compiler [`src/sutra.sutra`](../src/sutra.sutra) (`./sutra --version` → `Sutra v10.0.0`, static Linux x86-64 ELF64, `needs_library == 0`).
 
 Notation:
 - `::=` defines a non-terminal production.

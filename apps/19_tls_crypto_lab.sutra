@@ -1,0 +1,157 @@
+# Sutra v10.0.0 Showcase — Pure-Sutra TLS 1.3 Cryptographic Primitives Lab
+# Verifies official RFC test vectors with zero external dependencies:
+#   1. RFC 5869 Section A.1 (HKDF-SHA256 Test Case 1)
+#   2. RFC 8439 Section 2.5.2 (Poly1305 MAC)
+#   3. RFC 8439 Section 2.8.2 (ChaCha20-Poly1305 AEAD seal + open + tamper reject)
+#   4. RFC 7748 Section 6.1 (X25519 Alice/Bob key exchange)
+#   5. End-to-end ECDHE -> HKDF session key -> AEAD encrypted message round-trip
+
+allow screen
+use "stdlib/crypto_tls.sutra"
+
+say "=== Sutra v10 TLS 1.3 Crypto Lab (RFC Test Vectors) ==="
+
+# 1. RFC 5869 Test Case 1 (HKDF-SHA256)
+set ikm_n to tls_hex_to_bytes of "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b", 1
+set salt_n to tls_hex_to_bytes of "000102030405060708090a0b0c", 0
+set info_n to tls_hex_to_bytes of "f0f1f2f3f4f5f6f7f8f9", 2
+do hkdf_extract of salt_n, ikm_n
+do tls_bytes_to_hex of 0, 32
+say "hkdf_prk:"
+say tls_hex_out
+if tls_hex_out is "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5":
+    say "HKDF_PRK: PASS"
+otherwise:
+    say "HKDF_PRK: FAIL"
+    stop
+
+do hkdf_expand of info_n, 42
+do tls_bytes_to_hex of 1, 42
+say "hkdf_okm:"
+say tls_hex_out
+if tls_hex_out is "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865":
+    say "HKDF_OKM: PASS"
+otherwise:
+    say "HKDF_OKM: FAIL"
+    stop
+
+# 2. RFC 8439 Section 2.5.2 (Poly1305)
+do tls_hex_to_bytes of "85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b", 3
+set pmsg to "Cryptographic Forum Research Group"
+set pmlen to size of pmsg
+set i to 0
+while i is less than pmlen:
+    set item i of tls_p_msg to byte i of pmsg
+    increase i by 1
+do poly1305_mac of pmlen
+do tls_bytes_to_hex of 2, 16
+say "poly1305_tag:"
+say tls_hex_out
+if tls_hex_out is "a8061dc1305136c6c22b8baf0c0127a9":
+    say "POLY1305: PASS"
+otherwise:
+    say "POLY1305: FAIL"
+    stop
+
+# 3. RFC 8439 Section 2.8.2 (ChaCha20-Poly1305 AEAD)
+do tls_hex_to_bytes of "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f", 5
+do tls_hex_to_bytes of "070000004041424344454647", 6
+set aad_n to tls_hex_to_bytes of "50515253c0c1c2c3c4c5c6c7", 7
+set pt_s to "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it."
+set pt_n to size of pt_s
+set i to 0
+while i is less than pt_n:
+    set item i of tls_aead_pt to byte i of pt_s
+    increase i by 1
+do aead_chacha20_poly1305_seal of aad_n, pt_n
+do tls_bytes_to_hex of 4, 16
+say "aead_tag:"
+say tls_hex_out
+if tls_hex_out is "1ae10b594f09e26a7e902ecbd0600691":
+    say "AEAD_TAG: PASS"
+otherwise:
+    say "AEAD_TAG: FAIL"
+    stop
+
+# Open & verify valid ciphertext
+set ok_open to aead_chacha20_poly1305_open of aad_n, pt_n
+if ok_open is 1:
+    say "AEAD_OPEN: PASS"
+otherwise:
+    say "AEAD_OPEN: FAIL"
+    stop
+
+# Tamper 1 bit of ciphertext -> MUST fail
+set orig_b to item 0 of tls_aead_ct
+set item 0 of tls_aead_ct to (orig_b bit_xor 1)
+set ok_tamper to aead_chacha20_poly1305_open of aad_n, pt_n
+set item 0 of tls_aead_ct to orig_b
+if ok_tamper is 0:
+    say "AEAD_TAMPER_REJECT: PASS"
+otherwise:
+    say "AEAD_TAMPER_REJECT: FAIL"
+    stop
+
+# 4. RFC 7748 Section 6.1 (X25519 Alice & Bob key exchange)
+# Basepoint u = 9
+set i to 0
+while i is less than 32:
+    set item i of tls_x_pk to 0
+    increase i by 1
+set item 0 of tls_x_pk to 9
+do tls_hex_to_bytes of "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a", 11
+do x25519_scalarmult
+do tls_bytes_to_hex of 6, 32
+say "alice_pub:"
+say tls_hex_out
+if tls_hex_out is "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a":
+    say "X25519_ALICE_PUB: PASS"
+otherwise:
+    say "X25519_ALICE_PUB: FAIL"
+    stop
+
+# Shared secret: Alice sk * Bob pub
+do tls_hex_to_bytes of "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f", 12
+do x25519_scalarmult
+do tls_bytes_to_hex of 6, 32
+say "shared_secret:"
+say tls_hex_out
+if tls_hex_out is "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742":
+    say "X25519_SHARED_SECRET: PASS"
+otherwise:
+    say "X25519_SHARED_SECRET: FAIL"
+    stop
+
+# 5. End-to-end: derive session key with HKDF from X25519 secret, seal & open
+set i to 0
+while i is less than 32:
+    set item i of tls_hkdf_ikm to item i of tls_x_out
+    increase i by 1
+set s_lbl to "sutra-tls13-demo"
+set s_len to size of s_lbl
+set i to 0
+while i is less than s_len:
+    set item i of tls_hkdf_info to byte i of s_lbl
+    increase i by 1
+do hkdf_extract of 0, 32
+do hkdf_expand of s_len, 32
+set i to 0
+while i is less than 32:
+    set item i of tls_aead_key to item i of tls_hkdf_okm
+    increase i by 1
+set msg2 to "Zero-dependency Sutra TLS 1.3 handshake primitives!"
+set m2n to size of msg2
+set i to 0
+while i is less than m2n:
+    set item i of tls_aead_pt to byte i of msg2
+    increase i by 1
+do aead_chacha20_poly1305_seal of 0, m2n
+set item 0 of tls_aead_pt to 0
+set ok2 to aead_chacha20_poly1305_open of 0, m2n
+if ok2 is 1 and (item 0 of tls_aead_pt) is (byte 0 of msg2):
+    say "E2E_ECDHE_HKDF_AEAD: PASS"
+otherwise:
+    say "E2E_ECDHE_HKDF_AEAD: FAIL"
+    stop
+
+say "ALL TLS 1.3 CRYPTO VECTOR CHECKS PASSED"

@@ -1,0 +1,760 @@
+# Sutra v10.0.0 Standard Library — Pure-Sutra TLS 1.3 Cryptographic Primitives
+# No top-level `allow` required (100% pure computation, zero external deps).
+# Note: This module provides the core TLS 1.3 cryptographic building blocks
+# (key schedule, AEAD, and ECDHE key agreement). Full TLS 1.3 wire record framing,
+# handshake state machine, and X.509 root CA trust store are NOT included here.
+#
+# Standards implemented:
+#   - RFC 5869  HKDF-SHA256 (hkdf_extract, hkdf_expand)
+#   - RFC 8439  Poly1305 one-time MAC (poly1305_mac)
+#   - RFC 8439  ChaCha20-Poly1305 AEAD (aead_chacha20_poly1305_seal / open)
+#   - RFC 7748  X25519 Curve25519 ECDHE (x25519_scalarmult)
+#
+# All byte buffers are binary-safe `shared list` integer arrays (values 0..255)
+# so arbitrary 0x00 bytes are preserved accurately.
+
+use "stdlib/crypto.sutra"
+
+# ---- Shared binary-safe scratch & I/O buffers ----
+shared text tls_hex_out size 16384
+shared list tls_hex_buf size 8192
+
+shared list tls_hmac_key size 128
+shared list tls_hmac_in size 4096
+shared list tls_hmac_out size 32
+
+shared list tls_hkdf_salt size 128
+shared list tls_hkdf_ikm size 256
+shared list tls_hkdf_prk size 32
+shared list tls_hkdf_info size 256
+shared list tls_hkdf_okm size 256
+shared list tls_hkdf_t size 32
+
+shared list tls_p_key size 32
+shared list tls_p_msg size 4096
+shared list tls_p_tag size 16
+shared list tls_p_r size 5
+shared list tls_p_s size 5
+shared list tls_p_h size 5
+shared list tls_p_blk size 17
+
+shared list tls_aead_key size 32
+shared list tls_aead_nonce size 12
+shared list tls_aead_aad size 512
+shared list tls_aead_pt size 2048
+shared list tls_aead_ct size 2048
+shared list tls_aead_tag size 16
+shared list tls_aead_chk size 16
+shared list tls_aead_otk size 32
+
+# X25519 16-limb (radix 2^16) buffers for GF(2^255 - 19)
+shared list tls_x_sk size 32
+shared list tls_x_pk size 32
+shared list tls_x_out size 32
+shared list tls_x_z size 32
+shared list tls_x_a size 16
+shared list tls_x_b size 16
+shared list tls_x_c size 16
+shared list tls_x_d size 16
+shared list tls_x_e size 16
+shared list tls_x_f size 16
+shared list tls_x_x size 80
+shared list tls_x_t0 size 16
+shared list tls_x_t1 size 16
+shared list tls_x_t2 size 16
+shared list tls_x_t3 size 16
+shared list tls_x_acc size 31
+shared list tls_x_inv_t size 16
+shared list tls_x_inv_c size 16
+shared list tls_x_tmp_m size 16
+
+# ---- Hex <-> Byte-list helpers ----
+to tls_hex_to_bytes with text hex_s, dst_id:
+    set hn to size of hex_s
+    set out_n to 0
+    set hi to 0
+    while (hi plus 1) is less than hn:
+        set v1 to crypto_hex_val of (byte hi of hex_s)
+        set v2 to crypto_hex_val of (byte (hi plus 1) of hex_s)
+        set bv to (v1 shift_left 4) bit_or v2
+        if dst_id is 0:
+            set item out_n of tls_hkdf_salt to bv
+        otherwise if dst_id is 1:
+            set item out_n of tls_hkdf_ikm to bv
+        otherwise if dst_id is 2:
+            set item out_n of tls_hkdf_info to bv
+        otherwise if dst_id is 3:
+            set item out_n of tls_p_key to bv
+        otherwise if dst_id is 4:
+            set item out_n of tls_p_msg to bv
+        otherwise if dst_id is 5:
+            set item out_n of tls_aead_key to bv
+        otherwise if dst_id is 6:
+            set item out_n of tls_aead_nonce to bv
+        otherwise if dst_id is 7:
+            set item out_n of tls_aead_aad to bv
+        otherwise if dst_id is 8:
+            set item out_n of tls_aead_pt to bv
+        otherwise if dst_id is 9:
+            set item out_n of tls_aead_ct to bv
+        otherwise if dst_id is 10:
+            set item out_n of tls_aead_tag to bv
+        otherwise if dst_id is 11:
+            set item out_n of tls_x_sk to bv
+        otherwise if dst_id is 12:
+            set item out_n of tls_x_pk to bv
+        increase out_n by 1
+        increase hi by 2
+    give back out_n
+
+to tls_bytes_to_hex with src_id, blen:
+    clear tls_hex_out
+    set hi to 0
+    while hi is less than blen:
+        set bv to 0
+        if src_id is 0:
+            set bv to item hi of tls_hkdf_prk
+        otherwise if src_id is 1:
+            set bv to item hi of tls_hkdf_okm
+        otherwise if src_id is 2:
+            set bv to item hi of tls_p_tag
+        otherwise if src_id is 3:
+            set bv to item hi of tls_aead_ct
+        otherwise if src_id is 4:
+            set bv to item hi of tls_aead_tag
+        otherwise if src_id is 5:
+            set bv to item hi of tls_aead_pt
+        otherwise if src_id is 6:
+            set bv to item hi of tls_x_out
+        otherwise if src_id is 7:
+            set bv to item hi of tls_hmac_out
+        add letter (crypto_nibble_char of ((bv shift_right 4) bit_and 15)) to tls_hex_out
+        add letter (crypto_nibble_char of (bv bit_and 15)) to tls_hex_out
+        increase hi by 1
+    give back (blen times 2)
+
+# ---- Binary-safe HMAC-SHA256 (operates on tls_hmac_key / tls_hmac_in -> tls_hmac_out) ----
+to tls_hmac_sha256_bytes with klen, mlen:
+    set i to 0
+    while i is less than 64:
+        set item i of crypto_key_bytes to 0
+        increase i by 1
+    if klen is more than 64:
+        set i to 0
+        while i is less than klen:
+            set item i of crypto_msg to item i of tls_hmac_key
+            increase i by 1
+        do crypto_sha256_compress_msg of klen
+        set i to 0
+        while i is less than 32:
+            set item i of crypto_key_bytes to byte i of crypto_digest
+            increase i by 1
+    otherwise:
+        set i to 0
+        while i is less than klen:
+            set item i of crypto_key_bytes to item i of tls_hmac_key
+            increase i by 1
+    set i to 0
+    while i is less than 64:
+        set kb to item i of crypto_key_bytes
+        set item i of crypto_ipad to (kb bit_xor 0x36)
+        set item i of crypto_opad to (kb bit_xor 0x5c)
+        increase i by 1
+    set i to 0
+    while i is less than 64:
+        set item i of crypto_msg to item i of crypto_ipad
+        increase i by 1
+    set i to 0
+    while i is less than mlen:
+        set item (64 plus i) of crypto_msg to item i of tls_hmac_in
+        increase i by 1
+    do crypto_sha256_compress_msg of (64 plus mlen)
+    set i to 0
+    while i is less than 64:
+        set item i of crypto_msg to item i of crypto_opad
+        increase i by 1
+    set i to 0
+    while i is less than 32:
+        set item (64 plus i) of crypto_msg to byte i of crypto_digest
+        increase i by 1
+    do crypto_sha256_compress_msg of 96
+    set i to 0
+    while i is less than 32:
+        set item i of tls_hmac_out to byte i of crypto_digest
+        increase i by 1
+    give back 32
+
+# ---- RFC 5869 HKDF-SHA256 ----
+# Extract: salt in tls_hkdf_salt[0..salt_len], IKM in tls_hkdf_ikm[0..ikm_len] -> tls_hkdf_prk[0..32]
+to hkdf_extract with salt_len, ikm_len:
+    set eff_slen to salt_len
+    if eff_slen is 0:
+        set i to 0
+        while i is less than 32:
+            set item i of tls_hmac_key to 0
+            increase i by 1
+        set eff_slen to 32
+    otherwise:
+        set i to 0
+        while i is less than salt_len:
+            set item i of tls_hmac_key to item i of tls_hkdf_salt
+            increase i by 1
+    set i to 0
+    while i is less than ikm_len:
+        set item i of tls_hmac_in to item i of tls_hkdf_ikm
+        increase i by 1
+    do tls_hmac_sha256_bytes of eff_slen, ikm_len
+    set i to 0
+    while i is less than 32:
+        set item i of tls_hkdf_prk to item i of tls_hmac_out
+        increase i by 1
+    give back 32
+
+# Expand: PRK in tls_hkdf_prk[0..32], info in tls_hkdf_info[0..info_len] -> tls_hkdf_okm[0..okm_len]
+to hkdf_expand with info_len, okm_len:
+    set nblk to (okm_len plus 31) divided by 32
+    set tlen to 0
+    set out_p to 0
+    set ctr to 1
+    while ctr is at most nblk:
+        set i to 0
+        while i is less than 32:
+            set item i of tls_hmac_key to item i of tls_hkdf_prk
+            increase i by 1
+        set mp to 0
+        set i to 0
+        while i is less than tlen:
+            set item mp of tls_hmac_in to item i of tls_hkdf_t
+            increase mp by 1
+            increase i by 1
+        set i to 0
+        while i is less than info_len:
+            set item mp of tls_hmac_in to item i of tls_hkdf_info
+            increase mp by 1
+            increase i by 1
+        set item mp of tls_hmac_in to ctr
+        increase mp by 1
+        do tls_hmac_sha256_bytes of 32, mp
+        set i to 0
+        while i is less than 32:
+            set bv to item i of tls_hmac_out
+            set item i of tls_hkdf_t to bv
+            if out_p is less than okm_len:
+                set item out_p of tls_hkdf_okm to bv
+                increase out_p by 1
+            increase i by 1
+        set tlen to 32
+        increase ctr by 1
+    give back okm_len
+
+# ---- RFC 8439 Poly1305 One-Time MAC (26-bit limb arithmetic mod 2^130 - 5) ----
+to tls_load_u32_le_p with off:
+    set b0 to item off of tls_p_key
+    set b1 to item (off plus 1) of tls_p_key
+    set b2 to item (off plus 2) of tls_p_key
+    set b3 to item (off plus 3) of tls_p_key
+    give back ((b0 bit_or (b1 shift_left 8)) bit_or ((b2 shift_left 16) bit_or (b3 shift_left 24)))
+
+to tls_blk_u32_le with off:
+    set b0 to item off of tls_p_blk
+    set b1 to item (off plus 1) of tls_p_blk
+    set b2 to item (off plus 2) of tls_p_blk
+    set b3 to item (off plus 3) of tls_p_blk
+    give back ((b0 bit_or (b1 shift_left 8)) bit_or ((b2 shift_left 16) bit_or (b3 shift_left 24)))
+
+to poly1305_mac with msg_len:
+    # Load and clamp r (bytes 0..15) into 5 x 26-bit limbs
+    set t0 to tls_load_u32_le_p of 0
+    set t1 to tls_load_u32_le_p of 4
+    set t2 to tls_load_u32_le_p of 8
+    set t3 to tls_load_u32_le_p of 12
+    set r0 to t0 bit_and 0x03ffffff
+    set r1 to (((t0 shift_right 26) bit_or (t1 shift_left 6)) bit_and 0x03ffff03)
+    set r2 to (((t1 shift_right 20) bit_or (t2 shift_left 12)) bit_and 0x03ffc0ff)
+    set r3 to (((t2 shift_right 14) bit_or (t3 shift_left 18)) bit_and 0x03f03fff)
+    set r4 to ((t3 shift_right 8) bit_and 0x000fffff)
+    set s1 to r1 times 5
+    set s2 to r2 times 5
+    set s3 to r3 times 5
+    set s4 to r4 times 5
+    set h0 to 0
+    set h1 to 0
+    set h2 to 0
+    set h3 to 0
+    set h4 to 0
+    set off to 0
+    while off is less than msg_len:
+        set rem to msg_len minus off
+        set take to 16
+        if rem is less than 16:
+            set take to rem
+        set i to 0
+        while i is less than 17:
+            set item i of tls_p_blk to 0
+            increase i by 1
+        set i to 0
+        while i is less than take:
+            set item i of tls_p_blk to item (off plus i) of tls_p_msg
+            increase i by 1
+        set item take of tls_p_blk to 1
+        # Add block to h (26-bit limbs)
+        set m0 to tls_blk_u32_le of 0
+        set m1 to tls_blk_u32_le of 4
+        set m2 to tls_blk_u32_le of 8
+        set m3 to tls_blk_u32_le of 12
+        set hibit to (item 16 of tls_p_blk) shift_left 24
+        increase h0 by (m0 bit_and 0x03ffffff)
+        increase h1 by (((m0 shift_right 26) bit_or (m1 shift_left 6)) bit_and 0x03ffffff)
+        increase h2 by (((m1 shift_right 20) bit_or (m2 shift_left 12)) bit_and 0x03ffffff)
+        increase h3 by (((m2 shift_right 14) bit_or (m3 shift_left 18)) bit_and 0x03ffffff)
+        increase h4 by ((m3 shift_right 8) bit_or hibit)
+        # h = (h * r) mod (2^130 - 5)
+        set d0 to (((h0 times r0) plus (h1 times s4)) plus ((h2 times s3) plus (h3 times s2))) plus (h4 times s1)
+        set d1 to (((h0 times r1) plus (h1 times r0)) plus ((h2 times s4) plus (h3 times s3))) plus (h4 times s2)
+        set d2 to (((h0 times r2) plus (h1 times r1)) plus ((h2 times r0) plus (h3 times s4))) plus (h4 times s3)
+        set d3 to (((h0 times r3) plus (h1 times r2)) plus ((h2 times r1) plus (h3 times r0))) plus (h4 times s4)
+        set d4 to (((h0 times r4) plus (h1 times r3)) plus ((h2 times r2) plus (h3 times r1))) plus (h4 times r0)
+        # Partial carry propagation
+        set c to d0 shift_right 26
+        set h0 to d0 bit_and 0x03ffffff
+        increase d1 by c
+        set c to d1 shift_right 26
+        set h1 to d1 bit_and 0x03ffffff
+        increase d2 by c
+        set c to d2 shift_right 26
+        set h2 to d2 bit_and 0x03ffffff
+        increase d3 by c
+        set c to d3 shift_right 26
+        set h3 to d3 bit_and 0x03ffffff
+        increase d4 by c
+        set c to d4 shift_right 26
+        set h4 to d4 bit_and 0x03ffffff
+        increase h0 by (c times 5)
+        set c to h0 shift_right 26
+        set h0 to h0 bit_and 0x03ffffff
+        increase h1 by c
+        increase off by take
+    # Fully carry h
+    set c to h1 shift_right 26
+    set h1 to h1 bit_and 0x03ffffff
+    increase h2 by c
+    set c to h2 shift_right 26
+    set h2 to h2 bit_and 0x03ffffff
+    increase h3 by c
+    set c to h3 shift_right 26
+    set h3 to h3 bit_and 0x03ffffff
+    increase h4 by c
+    set c to h4 shift_right 26
+    set h4 to h4 bit_and 0x03ffffff
+    increase h0 by (c times 5)
+    set c to h0 shift_right 26
+    set h0 to h0 bit_and 0x03ffffff
+    increase h1 by c
+    # Compute g = h + 5 - 2^130
+    set g0 to h0 plus 5
+    set c to g0 shift_right 26
+    set g0 to g0 bit_and 0x03ffffff
+    set g1 to h1 plus c
+    set c to g1 shift_right 26
+    set g1 to g1 bit_and 0x03ffffff
+    set g2 to h2 plus c
+    set c to g2 shift_right 26
+    set g2 to g2 bit_and 0x03ffffff
+    set g3 to h3 plus c
+    set c to g3 shift_right 26
+    set g3 to g3 bit_and 0x03ffffff
+    set g4 to (h4 plus c) minus 0x04000000
+    # Select g if h >= p (g4 >= 0), else h
+    if g4 is at least 0:
+        set h0 to g0
+        set h1 to g1
+        set h2 to g2
+        set h3 to g3
+        set h4 to g4
+    # Pack h into 4 x 32-bit words
+    set w0 to (h0 bit_or (h1 shift_left 26)) bit_and 0xffffffff
+    set w1 to ((h1 shift_right 6) bit_or (h2 shift_left 20)) bit_and 0xffffffff
+    set w2 to ((h2 shift_right 12) bit_or (h3 shift_left 14)) bit_and 0xffffffff
+    set w3 to ((h3 shift_right 18) bit_or (h4 shift_left 8)) bit_and 0xffffffff
+    # Add s (bytes 16..31) mod 2^128
+    set f0 to w0 plus (tls_load_u32_le_p of 16)
+    set f1 to w1 plus (tls_load_u32_le_p of 20) plus (f0 shift_right 32)
+    set f2 to w2 plus (tls_load_u32_le_p of 24) plus (f1 shift_right 32)
+    set f3 to w3 plus (tls_load_u32_le_p of 28) plus (f2 shift_right 32)
+    set f0 to f0 bit_and 0xffffffff
+    set f1 to f1 bit_and 0xffffffff
+    set f2 to f2 bit_and 0xffffffff
+    set f3 to f3 bit_and 0xffffffff
+    set item 0 of tls_p_tag to (f0 bit_and 255)
+    set item 1 of tls_p_tag to ((f0 shift_right 8) bit_and 255)
+    set item 2 of tls_p_tag to ((f0 shift_right 16) bit_and 255)
+    set item 3 of tls_p_tag to ((f0 shift_right 24) bit_and 255)
+    set item 4 of tls_p_tag to (f1 bit_and 255)
+    set item 5 of tls_p_tag to ((f1 shift_right 8) bit_and 255)
+    set item 6 of tls_p_tag to ((f1 shift_right 16) bit_and 255)
+    set item 7 of tls_p_tag to ((f1 shift_right 24) bit_and 255)
+    set item 8 of tls_p_tag to (f2 bit_and 255)
+    set item 9 of tls_p_tag to ((f2 shift_right 8) bit_and 255)
+    set item 10 of tls_p_tag to ((f2 shift_right 16) bit_and 255)
+    set item 11 of tls_p_tag to ((f2 shift_right 24) bit_and 255)
+    set item 12 of tls_p_tag to (f3 bit_and 255)
+    set item 13 of tls_p_tag to ((f3 shift_right 8) bit_and 255)
+    set item 14 of tls_p_tag to ((f3 shift_right 16) bit_and 255)
+    set item 15 of tls_p_tag to ((f3 shift_right 24) bit_and 255)
+    give back 16
+
+# ---- RFC 8439 ChaCha20-Poly1305 AEAD ----
+to tls_aead_setup_key_nonce:
+    set i to 0
+    while i is less than 32:
+        set item i of crypto_cc_key to item i of tls_aead_key
+        increase i by 1
+    set i to 0
+    while i is less than 12:
+        set item i of crypto_cc_nonce to item i of tls_aead_nonce
+        increase i by 1
+    do crypto_chacha20_block of 0
+    set i to 0
+    while i is less than 32:
+        set item i of tls_p_key to byte i of crypto_keystream
+        increase i by 1
+    give back 0
+
+to tls_aead_build_mac_data with aad_len, ct_len:
+    set p to 0
+    set i to 0
+    while i is less than aad_len:
+        set item p of tls_p_msg to item i of tls_aead_aad
+        increase p by 1
+        increase i by 1
+    set rem to aad_len remainder 16
+    if rem is not 0:
+        set pad to 16 minus rem
+        set i to 0
+        while i is less than pad:
+            set item p of tls_p_msg to 0
+            increase p by 1
+            increase i by 1
+    set i to 0
+    while i is less than ct_len:
+        set item p of tls_p_msg to item i of tls_aead_ct
+        increase p by 1
+        increase i by 1
+    set rem to ct_len remainder 16
+    if rem is not 0:
+        set pad to 16 minus rem
+        set i to 0
+        while i is less than pad:
+            set item p of tls_p_msg to 0
+            increase p by 1
+            increase i by 1
+    set v to aad_len
+    set i to 0
+    while i is less than 8:
+        set item p of tls_p_msg to (v bit_and 255)
+        set v to v shift_right 8
+        increase p by 1
+        increase i by 1
+    set v to ct_len
+    set i to 0
+    while i is less than 8:
+        set item p of tls_p_msg to (v bit_and 255)
+        set v to v shift_right 8
+        increase p by 1
+        increase i by 1
+    give back p
+
+# Encrypt: tls_aead_key, tls_aead_nonce, tls_aead_aad[0..aad_len], tls_aead_pt[0..pt_len]
+# Outputs: tls_aead_ct[0..pt_len], tls_aead_tag[0..16]
+to aead_chacha20_poly1305_seal with aad_len, pt_len:
+    do tls_aead_setup_key_nonce
+    set off to 0
+    set ctr to 1
+    while off is less than pt_len:
+        do crypto_chacha20_block of ctr
+        set j to 0
+        while j is less than 64 and (off plus j) is less than pt_len:
+            set kb to byte j of crypto_keystream
+            set item (off plus j) of tls_aead_ct to ((item (off plus j) of tls_aead_pt) bit_xor kb)
+            increase j by 1
+        increase off by 64
+        increase ctr by 1
+    set mlen to tls_aead_build_mac_data of aad_len, pt_len
+    do poly1305_mac of mlen
+    set i to 0
+    while i is less than 16:
+        set item i of tls_aead_tag to item i of tls_p_tag
+        increase i by 1
+    give back pt_len
+
+# Decrypt + verify: returns 1 if tag matches (writes tls_aead_pt), 0 if forged/tampered
+to aead_chacha20_poly1305_open with aad_len, ct_len:
+    do tls_aead_setup_key_nonce
+    set mlen to tls_aead_build_mac_data of aad_len, ct_len
+    do poly1305_mac of mlen
+    set diff to 0
+    set i to 0
+    while i is less than 16:
+        set diff to diff bit_or ((item i of tls_p_tag) bit_xor (item i of tls_aead_tag))
+        increase i by 1
+    if diff is not 0:
+        give back 0
+    set off to 0
+    set ctr to 1
+    while off is less than ct_len:
+        do crypto_chacha20_block of ctr
+        set j to 0
+        while j is less than 64 and (off plus j) is less than ct_len:
+            set kb to byte j of crypto_keystream
+            set item (off plus j) of tls_aead_pt to ((item (off plus j) of tls_aead_ct) bit_xor kb)
+            increase j by 1
+        increase off by 64
+        increase ctr by 1
+    give back 1
+
+# ---- RFC 7748 X25519 Curve25519 ECDHE (16-limb radix 2^16, TweetNaCl-style) ----
+to tls_gf_set_id with dst_id, src_idx, v:
+    if dst_id is 0:
+        set item src_idx of tls_x_a to v
+    otherwise if dst_id is 1:
+        set item src_idx of tls_x_b to v
+    otherwise if dst_id is 2:
+        set item src_idx of tls_x_c to v
+    otherwise if dst_id is 3:
+        set item src_idx of tls_x_d to v
+    otherwise if dst_id is 4:
+        set item src_idx of tls_x_e to v
+    otherwise if dst_id is 5:
+        set item src_idx of tls_x_f to v
+    otherwise if dst_id is 6:
+        set item src_idx of tls_x_t0 to v
+    otherwise if dst_id is 7:
+        set item src_idx of tls_x_t1 to v
+    otherwise if dst_id is 8:
+        set item src_idx of tls_x_t2 to v
+    otherwise if dst_id is 9:
+        set item src_idx of tls_x_t3 to v
+    otherwise if dst_id is 10:
+        set item src_idx of tls_x_inv_c to v
+    otherwise if dst_id is 11:
+        set item src_idx of tls_x_tmp_m to v
+    otherwise:
+        set item src_idx of tls_x_x to v
+    give back 0
+
+to tls_gf_get_id with src_id, idx:
+    if src_id is 0:
+        give back item idx of tls_x_a
+    otherwise if src_id is 1:
+        give back item idx of tls_x_b
+    otherwise if src_id is 2:
+        give back item idx of tls_x_c
+    otherwise if src_id is 3:
+        give back item idx of tls_x_d
+    otherwise if src_id is 4:
+        give back item idx of tls_x_e
+    otherwise if src_id is 5:
+        give back item idx of tls_x_f
+    otherwise if src_id is 6:
+        give back item idx of tls_x_t0
+    otherwise if src_id is 7:
+        give back item idx of tls_x_t1
+    otherwise if src_id is 8:
+        give back item idx of tls_x_t2
+    otherwise if src_id is 9:
+        give back item idx of tls_x_t3
+    otherwise if src_id is 10:
+        give back item idx of tls_x_inv_c
+    otherwise if src_id is 11:
+        give back item idx of tls_x_tmp_m
+    give back item idx of tls_x_x
+
+to tls_gf_car with id_o:
+    set i to 0
+    while i is less than 16:
+        set ov to tls_gf_get_id of id_o, i
+        set cv to ov divided by 65536
+        if (ov minus (cv times 65536)) is less than 0:
+            decrease cv by 1
+        if i is less than 15:
+            set nx to (tls_gf_get_id of id_o, (i plus 1)) plus cv
+            do tls_gf_set_id of id_o, (i plus 1), nx
+        otherwise:
+            set z0 to (tls_gf_get_id of id_o, 0) plus (38 times cv)
+            do tls_gf_set_id of id_o, 0, z0
+        do tls_gf_set_id of id_o, i, (ov minus (cv shift_left 16))
+        increase i by 1
+    give back 0
+
+to tls_gf_add with id_o, id_a, id_b:
+    set i to 0
+    while i is less than 16:
+        set s to (tls_gf_get_id of id_a, i) plus (tls_gf_get_id of id_b, i)
+        do tls_gf_set_id of id_o, i, s
+        increase i by 1
+    give back 0
+
+to tls_gf_sub with id_o, id_a, id_b:
+    set i to 0
+    while i is less than 16:
+        set s to (tls_gf_get_id of id_a, i) minus (tls_gf_get_id of id_b, i)
+        do tls_gf_set_id of id_o, i, s
+        increase i by 1
+    give back 0
+
+to tls_gf_mul with id_o, id_a, id_b:
+    set i to 0
+    while i is less than 31:
+        set item i of tls_x_acc to 0
+        increase i by 1
+    set i to 0
+    while i is less than 16:
+        set ai to tls_gf_get_id of id_a, i
+        set j to 0
+        while j is less than 16:
+            set bj to tls_gf_get_id of id_b, j
+            set idx to i plus j
+            set item idx of tls_x_acc to ((item idx of tls_x_acc) plus (ai times bj))
+            increase j by 1
+        increase i by 1
+    set i to 0
+    while i is less than 15:
+        set item i of tls_x_acc to ((item i of tls_x_acc) plus (38 times (item (i plus 16) of tls_x_acc)))
+        increase i by 1
+    set i to 0
+    while i is less than 16:
+        do tls_gf_set_id of id_o, i, (item i of tls_x_acc)
+        increase i by 1
+    do tls_gf_car of id_o
+    do tls_gf_car of id_o
+    give back 0
+
+to tls_gf_sel with id_p, id_q, bit_v:
+    set i to 0
+    while i is less than 16:
+        if bit_v is 1:
+            set vp to tls_gf_get_id of id_p, i
+            set vq to tls_gf_get_id of id_q, i
+            do tls_gf_set_id of id_p, i, vq
+            do tls_gf_set_id of id_q, i, vp
+        increase i by 1
+    give back 0
+
+to tls_gf_inv with id_o, id_i:
+    set i to 0
+    while i is less than 16:
+        do tls_gf_set_id of 10, i, (tls_gf_get_id of id_i, i)
+        increase i by 1
+    set step to 253
+    while step is at least 0:
+        do tls_gf_mul of 10, 10, 10
+        if step is not 2 and step is not 4:
+            do tls_gf_mul of 10, 10, id_i
+        decrease step by 1
+    set i to 0
+    while i is less than 16:
+        do tls_gf_set_id of id_o, i, (tls_gf_get_id of 10, i)
+        increase i by 1
+    give back 0
+
+to tls_gf_pack with id_n:
+    set i to 0
+    while i is less than 16:
+        set item i of tls_x_t0 to (tls_gf_get_id of id_n, i)
+        increase i by 1
+    do tls_gf_car of 6
+    do tls_gf_car of 6
+    do tls_gf_car of 6
+    set j to 0
+    while j is less than 2:
+        set item 0 of tls_x_t1 to ((item 0 of tls_x_t0) minus 0xffed)
+        set i to 1
+        while i is less than 15:
+            set prev_m to item (i minus 1) of tls_x_t1
+            set bor to 0
+            if prev_m is less than 0:
+                set bor to 1
+            set item i of tls_x_t1 to (((item i of tls_x_t0) minus 0xffff) minus bor)
+            set item (i minus 1) of tls_x_t1 to (prev_m bit_and 0xffff)
+            increase i by 1
+        set prev_m to item 14 of tls_x_t1
+        set bor to 0
+        if prev_m is less than 0:
+            set bor to 1
+        set item 15 of tls_x_t1 to (((item 15 of tls_x_t0) minus 0x7fff) minus bor)
+        set item 14 of tls_x_t1 to (prev_m bit_and 0xffff)
+        set bswap to 1
+        if (item 15 of tls_x_t1) is less than 0:
+            set bswap to 0
+        do tls_gf_sel of 6, 7, bswap
+        increase j by 1
+    set i to 0
+    while i is less than 16:
+        set wv to item i of tls_x_t0
+        set item (2 times i) of tls_x_out to (wv bit_and 255)
+        set item ((2 times i) plus 1) of tls_x_out to ((wv shift_right 8) bit_and 255)
+        increase i by 1
+    give back 32
+
+# Scalar mult: tls_x_sk[0..32] * tls_x_pk[0..32] -> tls_x_out[0..32]
+to x25519_scalarmult:
+    set i to 0
+    while i is less than 32:
+        set item i of tls_x_z to item i of tls_x_sk
+        increase i by 1
+    set item 31 of tls_x_z to (((item 31 of tls_x_z) bit_and 127) bit_or 64)
+    set item 0 of tls_x_z to ((item 0 of tls_x_z) bit_and 248)
+    # Unpack u-coordinate (RFC 7748: mask MSB of byte 31)
+    set i to 0
+    while i is less than 16:
+        set lo_b to item (2 times i) of tls_x_pk
+        set hi_b to item ((2 times i) plus 1) of tls_x_pk
+        if i is 15:
+            set hi_b to hi_b bit_and 127
+        set uv to lo_b plus (hi_b shift_left 8)
+        set item i of tls_x_x to uv
+        set item i of tls_x_a to 0
+        set item i of tls_x_b to uv
+        set item i of tls_x_c to 0
+        set item i of tls_x_d to 0
+        increase i by 1
+    set item 0 of tls_x_a to 1
+    set item 0 of tls_x_d to 1
+    # Montgomery ladder (bits 254 down to 0)
+    set i to 254
+    while i is at least 0:
+        set bi to ((item (i shift_right 3) of tls_x_z) shift_right (i bit_and 7)) bit_and 1
+        do tls_gf_sel of 0, 1, bi
+        do tls_gf_sel of 2, 3, bi
+        do tls_gf_add of 4, 0, 2
+        do tls_gf_sub of 0, 0, 2
+        do tls_gf_add of 2, 1, 3
+        do tls_gf_sub of 1, 1, 3
+        do tls_gf_mul of 3, 4, 4
+        do tls_gf_mul of 5, 0, 0
+        do tls_gf_mul of 0, 2, 0
+        do tls_gf_mul of 2, 1, 4
+        do tls_gf_add of 4, 0, 2
+        do tls_gf_sub of 0, 0, 2
+        do tls_gf_mul of 1, 0, 0
+        do tls_gf_sub of 2, 3, 5
+        # a24 = 121665 = 0xdb41 + 1 * 0x10000
+        set k to 0
+        while k is less than 16:
+            set item k of tls_x_t2 to 0
+            increase k by 1
+        set item 0 of tls_x_t2 to 0xdb41
+        set item 1 of tls_x_t2 to 1
+        do tls_gf_mul of 0, 2, 8
+        do tls_gf_add of 0, 0, 3
+        do tls_gf_mul of 2, 2, 0
+        do tls_gf_mul of 0, 3, 5
+        do tls_gf_mul of 3, 1, 12
+        do tls_gf_mul of 1, 4, 4
+        do tls_gf_sel of 0, 1, bi
+        do tls_gf_sel of 2, 3, bi
+        decrease i by 1
+    do tls_gf_inv of 2, 2
+    do tls_gf_mul of 0, 0, 2
+    do tls_gf_pack of 0
+    give back 32

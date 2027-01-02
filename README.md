@@ -2,11 +2,11 @@
   <img src="assets/sutra_logo.png" alt="Sutra logo" width="72">
 </p>
 
-# Sutra v9.0.0 + Sutra Studio
+# Sutra v10.0.0 + Sutra Studio
 
 A self-hosted, plain-English programming language compiled through a single **5-stage Pāṇinian pipeline** (`padaccheda` → `anvaya` → `shodhana` → `anuvada` → `prayoga`) and a unified **Kāraka-IR (K-IR)**, paired with **Sutra Studio** (calm 3-zone white/black offline desktop & mobile PWA IDE) and the **universal `sutra.wasm` Browser Playground**.
 
-**Zero external dependencies at compile time or runtime.** The compiler (`./sutra`, **481,016 bytes**, `Sutra v9.0.0`) is a statically linked Linux x86-64 ELF64 binary written entirely in Sutra itself (`src/sutra.sutra`)—no Python, no C compiler, no assembler, no linker, and no libc needed.
+**Zero external dependencies at compile time or runtime.** The compiler (`./sutra`, **501,527 bytes**, `Sutra v10.0.0`) is a statically linked Linux x86-64 ELF64 binary written entirely in Sutra itself (`src/sutra.sutra`)—no Python, no C compiler, no assembler, no linker, and no libc needed.
 
 **Links & Downloads:** [GitHub (`ksraj20009/sutra-lang`)](https://github.com/ksraj20009/sutra-lang) · [Sutra (`ksraj20009/Sutra`)](https://github.com/ksraj20009/Sutra) · [Live Playground (`sutra.wasm`)](https://ksraj20009.github.io/sutra-lang/playground.html) · [Download Center & Offline PWA](https://ksraj20009.github.io/sutra-lang/) · [Latest Release](https://github.com/ksraj20009/sutra-lang/releases/latest)
 
@@ -15,7 +15,7 @@ A self-hosted, plain-English programming language compiled through a single **5-
 ```bash
 chmod +x sutra sutractl
 
-# Run Sutra v9.0.0 showcase apps (LLM, 3D video, defensive security, AI sandbox)
+# Run Sutra v10.0.0 showcase apps (LLM, 3D video, defensive security, AI sandbox)
 ./sutractl run apps/16_mini_llm_train.sutra
 ./sutractl run apps/17_3d_video_renderer.sutra
 ./sutractl run apps/18_sec_audit_suite.sutra
@@ -59,9 +59,17 @@ printf 'target freestanding\nallow all\nsay "Sutra Kernel OK"\n' | ./sutra > bui
 ./sutractl test
 ```
 
-Direct compiler CLI flags (`./sutra --help`): *(no args)* (stdin → stdout), `--version` (`Sutra v9.0.0`), `--help`/`-h`, `--libs`, `--check [<file>]`, `--check-json [<file>]` (`--check --json`).
+Direct compiler CLI flags (`./sutra --help`): *(no args)* (stdin → stdout), `--version` (`Sutra v10.0.0`), `--help`/`-h`, `--libs`, `--check [<file>]`, `--check-json [<file>]` (`--check --json`).
 
-## Sutra v9.0.0 Highlights
+## Sutra v10.0.0 Highlights
+
+- **Unified Official Logo & Decluttered UI:** Identical `S + line` emblem (`viewBox="0 0 32 32"`) across `assets/`, `site/`, Sutra Studio, `/favicon.ico`, and Playground (`assets/sutra_social_preview.png` included for GitHub Social preview). Studio now uses a calm 42px single-row toolbar with native `More` popover, collapsible Path & Scope `<details>`, zero duplicate headers, and legible dark-mode contrast.
+- **ARM64 + macOS ARM64 Parity:** Shared `a64_` backend adds `divided by` (`sdiv`), `remainder` (`sdiv`+`msub`), bitwise (`bit_and`/`bit_or`/`bit_xor`/`shift_left`/`shift_right`), `increase`/`decrease`, and `shared list` indexing on both Linux/Android ARM64 and Apple Silicon `macos_arm64`.
+- **Rich `target html` UI:** Adds `ui input`, `ui select`, `ui list`, `ui table`, `ui image`, and `ui style` with HTML escaping and plain white/black `prefers-color-scheme: dark` defaults.
+- **Pure-Sutra TLS 1.3 Crypto Primitives (`stdlib/crypto_tls.sutra`):** RFC 5869 HKDF-SHA256, RFC 8439 Poly1305 & ChaCha20-Poly1305 AEAD (tamper-rejecting), and RFC 7748 X25519 ECDHE verified in `apps/19_tls_crypto_lab.sutra`. *(Full TLS 1.3 wire record handshake & X.509 CA trust store remain deferred.)*
+- **Tooling DX:** `./sutractl fmt [--check] <file.sutra...>` auto-formatter, `./sutractl new <name>` project scaffold, and stdlib quick-fix hints for `llm`, `media`, `crypto`, `cyber`, and `crypto_tls`.
+
+### Prior v9.0.0 Foundation
 
 - **Phase 1 — Unrestricted Mode & Cross-OS / Bare-Metal Native Emitters (`src/sutra.sutra`):**
   - `allow all` grants all capabilities in one line while preserving *Utsarga–Apavāda* explicit `deny` overrides.
@@ -86,9 +94,9 @@ Direct compiler CLI flags (`./sutra --help`): *(no args)* (stdin → stdout), `-
 
 Sutra compiles untrusted AI-generated code into tiny static binaries enforcing *Utsarga–Apavāda* capability rules (`deny` overrides `allow`) at compile time — no Docker daemon, no Python VM, and no libc. Measured live with `bash scripts/bench_sandbox.sh` on [`apps/15_ai_agent_sandbox.sutra`](apps/15_ai_agent_sandbox.sutra):
 
-| Metric | Sutra v9.0.0 (Static ELF64) | Python 3 (Host) | Docker Container (Ref.) |
+| Metric | Sutra v10.0.0 (Static ELF64) | Python 3 (Host) | Docker Container (Ref.) |
 | --- | --- | --- | --- |
-| **Binary / Runtime Size** | **`12,949 bytes`** (~12.6 KB, 0 shared libs) | System interpreter + stdlib | Tens–hundreds MB image* |
+| **Binary / Runtime Size** | **`14,568 bytes`** (~14.2 KB, 0 shared libs) | System interpreter + stdlib | Tens–hundreds MB image* |
 | **Avg Cold-Start (20 runs)** | **sub-millisecond** (host-measured via `bench_sandbox.sh`) | ~8–23 ms | ~100–500+ ms* |
 | **Compile-Time Blocking** | `file write`, `net fetch`, `subprocess`, `deny override` → **4/4 BLOCKED** | Unblocked by default | Runtime namespace/seccomp |
 
@@ -100,7 +108,7 @@ No fake installers are shipped. Cross-OS native executables (`win64`, `macos_arm
 
 | Platform | Status | How to Use |
 | --- | --- | --- |
-| **Linux x86-64** | **Full native compiler + runtime** | Run [`install/linux/install.sh`](install/linux/install.sh) or download `sutra-v9.0.0-linux-x86_64.tar.gz` / `.zip` |
+| **Linux x86-64** | **Full native compiler + runtime** | Run [`install/linux/install.sh`](install/linux/install.sh) or download `sutra-v10.0.0-linux-x86_64.tar.gz` / `.zip` |
 | **Windows 10/11** | **Native `target win64` `.exe` emitter + WSL2/WASM** | Emit standalone PE32+ `.exe` via `target win64` (CI-executed on `windows-latest`), or use [`install/windows/`](install/windows/) & the `sutra.wasm` Playground |
 | **macOS** | **Native `target macos_arm64`/`macos_x64` emitters + Container/WASM** | Emit Mach-O 64 binaries (`macos_arm64` CI-executed on `macos-latest`), or use [`install/macos/install_macos.sh`](install/macos/install_macos.sh) & Safari **Add to Dock** |
 | **Chromebook** | **Crostini native + WASM/PWA** | x86-64 Crostini runs [`install/linux/install.sh`](install/linux/install.sh) natively; ARM Chromebooks use the Playground / offline Chrome PWA |

@@ -947,6 +947,77 @@ case "$cmd" in
             (cd "$ROOT/stdlib" && find . -maxdepth 1 -type f -name '*.sutra' -printf '%f\n' | sort)
         fi
         ;;
+    fmt)
+        shift
+        check_only=0
+        if [ "${1:-}" = "--check" ]; then
+            check_only=1
+            shift
+        fi
+        [ $# -ge 1 ] || die "Usage: ./sutractl fmt [--check] <file.sutra> [more.sutra...]"
+        python3 - "$check_only" "$@" << 'PYFMT'
+import sys
+check_only = sys.argv[1] == "1"
+changed_any = False
+for path in sys.argv[2:]:
+    with open(path, "r", encoding="utf-8") as f:
+        orig = f.read()
+    lines = orig.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    out = []
+    blank_run = 0
+    for raw in lines:
+        expanded = raw.expandtabs(4).rstrip(" \t")
+        if expanded == "":
+            blank_run += 1
+            if blank_run <= 2:
+                out.append("")
+            continue
+        blank_run = 0
+        lead = len(expanded) - len(expanded.lstrip(" "))
+        body = expanded[lead:]
+        if lead > 0 and (lead % 4) != 0:
+            lead = ((lead + 2) // 4) * 4
+        out.append((" " * lead) + body)
+    formatted = "\n".join(out).rstrip("\n") + "\n"
+    if formatted != orig:
+        changed_any = True
+        if check_only:
+            print(f"would format: {path}")
+        else:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(formatted)
+            print(f"formatted: {path}")
+if check_only and changed_any:
+    sys.exit(1)
+PYFMT
+        ;;
+    new)
+        shift
+        [ $# -ge 1 ] || die "Usage: ./sutractl new <project-name>"
+        proj="$1"
+        case "$proj" in
+            ""|*/*|*..*) die "Project name must be a simple folder name (no '/' or '..')." ;;
+        esac
+        [ ! -e "$proj" ] || die "Target already exists: $proj"
+        mkdir -p "$proj"
+        base="$(echo "$proj" | tr '-' '_')"
+        cat > "$proj/$base.defs.sutra" << EOFDEFS
+# Shared definitions for $proj (auto-loaded by sutractl check/run/watch)
+define APP_NAME as "$proj"
+EOFDEFS
+        cat > "$proj/$base.sutra" << EOFMAIN
+allow screen
+say "Hello from $proj!"
+EOFMAIN
+        cat > "$proj/test_$base.sutra" << EOFTEST
+allow screen
+use "stdlib/test.sutra"
+do test_begin
+do assert_eq of (2 plus 2), 4, "basic math"
+set errs to test_report
+EOFTEST
+        echo "Created Sutra project: $proj/ ($base.sutra, $base.defs.sutra, test_$base.sutra)"
+        ;;
     self-host)
         ensure_sutra
         mkdir -p "$ROOT/build"
@@ -963,13 +1034,15 @@ case "$cmd" in
         ;;
     *)
         cat << 'USAGE'
-Sutra v7 — One-Command Runner & Developer CLI
+Sutra v10.0.0 — One-Command Runner & Developer CLI
   ./sutractl run <file.sutra> [args...]        Compile to native x86-64 and run
   ./sutractl build <file.sutra> <out>          Compile to standalone ELF64 binary
   ./sutractl emit <file.sutra> <out>           Emit IR / Verilog / QASM / HTML / SQL / WASM
   ./sutractl check [--json] <file.sutra>       Check syntax/types/capabilities (auto-loads .defs.sutra)
   ./sutractl watch <file.sutra>                Watch file + .defs.sutra, live-check, build & run
   ./sutractl repl                              Interactive Sutra shell (with session .defs.sutra)
+  ./sutractl fmt [--check] <file.sutra...>     Format Sutra source (4-space indent, clean EOF)
+  ./sutractl new <name>                        Scaffold a new Sutra project + .defs.sutra + test
   ./sutractl libs                              List available standard library modules
   ./sutractl studio [--port 7420] [--desktop]  Launch Sutra Studio IDE (web or desktop wrapper)
   ./sutractl self-host                         Verify bit-for-bit Stage 2/3 self-hosting

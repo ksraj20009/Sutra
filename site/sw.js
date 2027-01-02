@@ -1,5 +1,5 @@
-/* Sutra Studio v9.0.0 Offline Service Worker (cache-first for same-origin static assets) */
-const CACHE_NAME = "sutra-v9.0.0";
+/* Sutra Studio v10.0.0 Offline Service Worker (network-first HTML, cache-first static assets) */
+const CACHE_NAME = "sutra-v10.0.0";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -12,7 +12,8 @@ const PRECACHE_ASSETS = [
   "./sutra_logo_dark.png",
   "./sutra_icon.png",
   "./sutra_icon_192.png",
-  "./sutra_icon_512.png"
+  "./sutra_icon_512.png",
+  "./sutra_social_preview.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -42,9 +43,22 @@ self.addEventListener("fetch", (event) => {
   } catch {
     return;
   }
-  // Never intercept cross-origin requests or local Studio native backend API calls
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
+
+  const isHtml = req.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/");
+  if (isHtml) {
+    event.respondWith(
+      fetch(req).then((resp) => {
+        if (resp && resp.ok && resp.type === "basic") {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return resp;
+      }).catch(() => caches.match(req).then((c) => c || caches.match("./studio.html") || caches.match("./index.html")))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(req).then((cached) => {
@@ -55,12 +69,7 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         }
         return resp;
-      }).catch(() => {
-        if (req.mode === "navigate") {
-          return caches.match("./studio.html") || caches.match("./index.html");
-        }
-        return Response.error();
-      });
+      }).catch(() => Response.error());
     })
   );
 });

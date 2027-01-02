@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "version": "9.0.0",
+  "version": "10.0.0",
   "libraries": [
     {
       "name": "math",
@@ -358,6 +358,24 @@
         "cyber_scan_secrets"
       ],
       "example": "allow net\nuse \"stdlib/cyber.sutra\"\nshow cyber_is_loopback of \"127.0.0.1\""
+    },
+    {
+      "name": "crypto_tls",
+      "file": "crypto_tls.sutra",
+      "category": "Security",
+      "description": "Pure-Sutra TLS 1.3 cryptographic primitives: RFC 5869 HKDF-SHA256, RFC 8439 Poly1305 & ChaCha20-Poly1305 AEAD, and RFC 7748 X25519 ECDHE (binary-safe byte arrays; verified against RFC vectors).",
+      "capabilities": [],
+      "exports": [
+        "tls_hex_to_bytes",
+        "tls_bytes_to_hex",
+        "hkdf_extract",
+        "hkdf_expand",
+        "poly1305_mac",
+        "aead_chacha20_poly1305_seal",
+        "aead_chacha20_poly1305_open",
+        "x25519_scalarmult"
+      ],
+      "example": "use \"stdlib/crypto_tls.sutra\"\ndo hkdf_extract of 13, 22\n"
     }
   ]
 }

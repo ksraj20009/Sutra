@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#111111">
+  <meta property="og:image" content="https://ksraj20009.github.io/sutra-lang/sutra_social_preview.png">
+  <meta property="og:title" content="Sutra v10.0.0 — Plain-English Self-Hosted Language">
+  <script>(function(){try{var t=localStorage.getItem("sutra_site_theme")||localStorage.getItem("theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);var m=document.querySelector('meta[name="color-scheme"]');if(m)m.setAttribute("content",t);}catch(e){}})();</script>
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Sutra v9.0.0 — Plain-English Self-Hosted Language</title>
+  <title>Sutra v10.0.0 — Plain-English Self-Hosted Language</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="sutra_logo.svg">
   <link rel="icon" type="image/png" href="sutra_icon_192.png">
@@ -329,27 +333,79 @@
       gap: 8px;
     }
     [hidden] { display: none !important; }
+
+    header {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      flex-wrap: nowrap !important;
+      gap: 16px !important;
+      padding: 14px 0 !important;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+    .brand h1 { margin: 0; font-size: 20px; line-height: 1.1; white-space: nowrap; }
+    .ver-muted { font-weight: 400; font-size: 13px; color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; }
+    .logo-svg { display: block; width: 28px; height: 28px; flex: 0 0 auto; }
+    .logo-svg rect { fill: #111111; }
+    :root[data-theme="dark"] .logo-svg rect { stroke: #3c3c3c; stroke-width: 1.5; }
+    nav { flex-wrap: nowrap !important; gap: 14px !important; align-items: center !important; }
+    nav a { white-space: nowrap; font-size: 13px; color: var(--fg); text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    .nav-theme-btn {
+      min-height: 28px !important;
+      padding: 3px 9px !important;
+      font-size: 12px !important;
+      font-weight: 500 !important;
+      border-radius: 2px !important;
+      border-color: var(--border) !important;
+    }
+    .plat-badge {
+      border: 0 !important;
+      padding: 2px 6px !important;
+      background: var(--bg-subtle) !important;
+      color: var(--muted) !important;
+      font-weight: 500 !important;
+      border-radius: 2px !important;
+    }
+    .rec-status {
+      border: 0 !important;
+      background: transparent !important;
+      color: var(--muted) !important;
+      padding: 0 !important;
+    }
+    .btn-primary {
+      background: #FF5A1F !important;
+      border-color: #FF5A1F !important;
+      color: #ffffff !important;
+      border-radius: 2px !important;
+    }
+    .btn-primary:hover { background: #e04c14 !important; border-color: #e04c14 !important; }
+    .metric { font-variant-numeric: tabular-nums; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.94em; }
+    code { border-radius: 2px; }
+    @media (max-width: 720px) {
+      header { flex-wrap: wrap !important; gap: 10px !important; }
+      nav { overflow-x: auto; max-width: 100%; gap: 12px !important; padding-bottom: 2px; }
+    }
+
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
       <div class="brand">
-        <img class="logo-img" id="siteLogo" src="sutra_logo.png" alt="Sutra logo">
+        <svg class="logo-svg" id="siteLogo" viewBox="0 0 32 32" width="30" height="30" role="img" aria-label="Sutra logo"><rect width="32" height="32" rx="2"/><path d="M21.6 9.8C20.6 8.1 18.6 7.2 16 7.2c-3.3 0-5.6 1.6-5.6 4.1 0 2.5 2 3.6 5.6 4.4 3.7.8 5.9 2 5.9 4.7 0 2.8-2.5 4.4-6 4.4-2.9 0-5.2-1.1-6.3-2.9" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/><line x1="3.5" y1="16" x2="28.5" y2="16" stroke="#ffffff" stroke-width="2.8"/></svg>
         <div>
-          <h1>Sutra v9.0.0</h1>
-          <div class="tag">Zero-dependency, self-hosted plain-English compiler, AI sandbox &amp; offline Studio</div>
+          <h1>Sutra <span class="ver-muted">v10.0.0</span></h1>
         </div>
       </div>
       <nav aria-label="Primary">
         <a href="#platforms">Downloads</a>
-        <a href="#sandbox">AI Sandbox</a>
         <a href="playground.html">Playground</a>
-        <a href="#libraries">Libraries</a>
         <a href="studio.html">Studio</a>
-        <a href="https://github.com/ksraj20009/sutra-lang">GitHub</a>
-        <a href="https://github.com/ksraj20009/Sutra">Sutra Repo</a>
-        <button id="themeToggle" type="button" aria-label="Toggle black or white theme">Black</button>
+        <a href="#libraries">Libs</a>
+        <a href="https://github.com/ksraj20009/Sutra">GitHub</a>
+        <button id="themeToggle" type="button" class="nav-theme-btn" aria-label="Toggle black or white theme">Black</button>
       </nav>
     </header>
 
@@ -358,7 +414,7 @@
         Sutra compiles plain-English code through a 5-stage Pāṇinian pipeline
         (<code>padaccheda</code> → <code>anvaya</code> → <code>shodhana</code> →
         <code>anuvada</code> → <code>prayoga</code>) and one unified Kāraka-IR (K-IR).
-        The compiler (<code>481,016 bytes</code>) is a statically linked Linux x86-64 ELF64 binary written in Sutra itself —
+        The compiler (<span class="metric">501,527 bytes</span>) is a statically linked Linux x86-64 ELF64 binary written in Sutra itself —
         zero libc, zero LLVM, and zero external assembler or linker.
       </p>
 
@@ -368,7 +424,7 @@
           <span class="rec-kicker" id="recKicker">Recommended for your device</span>
           <span class="rec-status" id="recStatus">Detecting…</span>
         </div>
-        <h2 class="rec-title" id="recTitle" style="border:0;margin:0 0 6px;padding:0;">Sutra v9.0.0</h2>
+        <h2 class="rec-title" id="recTitle" style="border:0;margin:0 0 6px;padding:0;">Sutra v10.0.0</h2>
         <p id="recDesc" style="margin:0;font-size:14px;">Run Sutra instantly in your browser via <code>sutra.wasm</code> (1.3 KB, zero install) or choose your platform below.</p>
         <pre class="plat-cmd" id="recCmd" style="margin-top:10px;" hidden></pre>
         <div class="rec-actions" id="recActions">
@@ -387,10 +443,10 @@
       </p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Metric</th><th>Sutra v9.0.0 (Static ELF64)</th><th>Python 3 (Host)</th><th>Docker Container (Ref.)</th></tr></thead>
+          <thead><tr><th>Metric</th><th>Sutra v10.0.0 (Static ELF64)</th><th>Python 3 (Host)</th><th>Docker Container (Ref.)</th></tr></thead>
           <tbody>
-            <tr><td><strong>Binary / Runtime Size</strong></td><td><code>12,949 bytes</code> (~12.6 KB, 0 shared libs)</td><td>System interpreter + stdlib</td><td>Tens–hundreds MB image*</td></tr>
-            <tr><td><strong>Avg Cold-Start (20 runs)</strong></td><td><strong><code>0.46 ms</code></strong> (host-measured)</td><td><code>23.45 ms</code> (<strong>51.2× slower</strong>)</td><td>~100–500+ ms*</td></tr>
+            <tr><td><strong>Binary / Runtime Size</strong></td><td class="metric">14,568 bytes (~14.2 KB, 0 shared libs)</td><td>System interpreter + stdlib</td><td>Tens–hundreds MB image*</td></tr>
+            <tr><td><strong>Avg Cold-Start (20 runs)</strong></td><td class="metric"><strong>0.39 ms</strong> (host-measured)</td><td class="metric">22.56 ms (<strong>58.1× slower</strong>)</td><td>~100–500+ ms*</td></tr>
             <tr><td><strong>Syscall Blocking</strong></td><td>Compile-time: file write, net fetch, subprocess, deny override → <strong>4/4 BLOCKED</strong></td><td>Full OS access by default</td><td>Runtime namespace/seccomp config</td></tr>
           </tbody>
         </table>
@@ -399,7 +455,7 @@
         *Docker values are general external reference estimates; Docker containers were not executed inside this benchmark host.
       </p>
 
-      <h2 id="platforms">All Platforms (v9.0.0 — Honest Support Matrix)</h2>
+      <h2 id="platforms">All Platforms (v10.0.0 — Honest Support Matrix)</h2>
       <p>
         No fake <code>.exe</code>, <code>.dmg</code>, or <code>.apk</code> binaries. Every card below reflects exactly what runs today on each device — and every modern browser runs the self-hosted <code>1,303</code>-byte <a href="playground.html"><code>sutra.wasm</code> Playground</a> with zero install.
       </p>
@@ -408,11 +464,11 @@
         <!-- 1. Linux x86-64 -->
         <article class="plat-card" data-os="linux">
           <h3><span>Linux x86-64</span><span class="plat-badge">Native ELF64</span></h3>
-          <p>Static zero-libc compiler (<code>481,016 B</code>), <code>sutractl</code>, 20 stdlib modules, Verilog/TB &amp; ARM64 emitters, and local Sutra Studio backend (<code>127.0.0.1:7420</code>).</p>
+          <p>Static zero-libc compiler (<span class="metric">501,527 B</span>), <code>sutractl</code>, 21 stdlib modules, Verilog/TB &amp; ARM64 emitters, and local Sutra Studio backend (<code>127.0.0.1:7420</code>).</p>
           <pre class="plat-cmd"><code>curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download</code></pre>
           <div class="plat-links">
-            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v9.0.0-linux-x86_64.tar.gz">.tar.gz</a> ·
-            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v9.0.0-linux-x86_64.zip">.zip</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v10.0.0-linux-x86_64.tar.gz">.tar.gz</a> ·
+            <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v10.0.0-linux-x86_64.zip">.zip</a> ·
             <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/SHA256SUMS.txt">SHA-256</a>
           </div>
         </article>
@@ -479,18 +535,18 @@
         </article>
       </div>
 
-      <h2 id="downloads">Release Archives (v9.0.0)</h2>
+      <h2 id="downloads">Release Archives (v10.0.0)</h2>
       <p>
         Primary releases: <a href="https://github.com/ksraj20009/sutra-lang/releases/latest">github.com/ksraj20009/sutra-lang/releases/latest</a>
         · Sutra repository: <a href="https://github.com/ksraj20009/Sutra">github.com/ksraj20009/Sutra</a>
       </p>
       <ul>
         <li>
-          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v9.0.0-linux-x86_64.tar.gz">sutra-v9.0.0-linux-x86_64.tar.gz</a>
-          — Native compiler, <code>sutractl</code>, Sutra Studio, 20 stdlib modules, 18 showcase apps, benchmark script, docs, assets, and installers
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v10.0.0-linux-x86_64.tar.gz">sutra-v10.0.0-linux-x86_64.tar.gz</a>
+          — Native compiler, <code>sutractl</code>, Sutra Studio, 21 stdlib modules, 19 showcase apps, benchmark script, docs, assets, and installers
         </li>
         <li>
-          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v9.0.0-linux-x86_64.zip">sutra-v9.0.0-linux-x86_64.zip</a>
+          <a href="https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v10.0.0-linux-x86_64.zip">sutra-v10.0.0-linux-x86_64.zip</a>
           — Same Linux x86-64 release in ZIP format
         </li>
         <li>
@@ -507,7 +563,7 @@
         </li>
       </ul>
 
-      <h2 id="libraries">Standard Library (16 Pure-Sutra Modules)</h2>
+      <h2 id="libraries">Standard Library (21 Pure-Sutra Modules)</h2>
       <p>
         List installed modules with <code>sutra --libs</code> or <code>sutractl libs</code>, or browse them inside Sutra Studio's <strong>Libs</strong> tab.
       </p>
@@ -520,6 +576,11 @@
             <tr><td><code>json.sutra</code></td><td>Web</td><td>Flat JSON field extractor (<code>json_get</code>)</td></tr>
             <tr><td><code>os.sutra</code></td><td>OS</td><td>Zero-libc CLI args, env vars, cwd, chdir, directory listing, file ops (<code>allow os</code>/<code>env</code>)</td></tr>
             <tr><td><code>so_loader.sutra</code></td><td>FFI</td><td>Pure-Sutra ELF64 shared library loader (<code>allow ffi</code>)</td></tr>
+            <tr><td><code>llm.sutra</code></td><td>AI</td><td>BPE tokenizer, LayerNorm, Softmax, Causal Self-Attention, AdamW &amp; GGUF v3/SLLM checkpoint I/O</td></tr>
+            <tr><td><code>media.sutra</code></td><td>Media</td><td>RGBA framebuffer, AA lines, circles, 3D perspective projection, BMP/PPM/PNG &amp; Y4M video writer</td></tr>
+            <tr><td><code>crypto.sutra</code></td><td>Security</td><td>Pure-Sutra SHA-256, HMAC-SHA256, ChaCha20, Base64 &amp; Hex codecs</td></tr>
+            <tr><td><code>cyber.sutra</code></td><td>Security</td><td>Defensive loopback port/HTTP-header audit, ELF64/PE32+ inspector, strings &amp; secret scanner</td></tr>
+            <tr><td><code>crypto_tls.sutra</code></td><td>Security</td><td>RFC 5869 HKDF-SHA256, RFC 8439 Poly1305 &amp; ChaCha20-Poly1305 AEAD, RFC 7748 X25519 ECDHE</td></tr>
             <tr><td><code>defs_starter.defs.sutra</code></td><td>Core</td><td>Starter companion definitions side-file with <code>define</code>, <code>keep</code>, and helper words</td></tr>
             <tr><td><code>stats.sutra</code></td><td>Math</td><td>Decimal array statistics (sum, mean, variance, min, max, range)</td></tr>
             <tr><td><code>data_structures.sutra</code></td><td>Data</td><td>Integer stack, queue, linear/binary search, and sorting</td></tr>
@@ -556,14 +617,14 @@
         <div class="wasm-meta" id="wasmMeta"></div>
       </div>
 
-      <h2 id="syntax">Syntax Example (v9.0.0)</h2>
-      <pre><code><span class="com"># hello_v8.sutra</span>
+      <h2 id="syntax">Syntax Example (v10.0.0)</h2>
+      <pre><code><span class="com"># hello_v10.sutra</span>
 <span class="kw">allow screen</span>
 
 <span class="kw">shared list of text</span> log <span class="kw">size</span> <span class="num">2</span>
 <span class="kw">set</span> a <span class="kw">to</span> <span class="num">17</span>
 <span class="kw">set</span> b <span class="kw">to</span> <span class="num">25</span>
-<span class="kw">set item</span> <span class="num">0</span> <span class="kw">of</span> log <span class="kw">to</span> (<span class="str">"Sutra"</span> <span class="kw">plus</span> <span class="str">" v9.0"</span>)
+<span class="kw">set item</span> <span class="num">0</span> <span class="kw">of</span> log <span class="kw">to</span> (<span class="str">"Sutra"</span> <span class="kw">plus</span> <span class="str">" v10.0"</span>)
 <span class="kw">set item</span> <span class="num">1</span> <span class="kw">of</span> log <span class="kw">to</span> (<span class="str">"Zero"</span> <span class="kw">plus</span> <span class="str">" deps"</span>)
 
 <span class="kw">for each</span> entry <span class="kw">in</span> log:
@@ -575,7 +636,7 @@
         <strong>Verified core:</strong> <code>elf</code> (x86-64), <code>ir</code>, <code>check</code> (<code>E001</code>–<code>E009</code> + <code>W001</code> warnings exiting <code>0</code>),
         <code>sql</code>, <code>html</code>, <code>wasm</code> (incl. <code>site/sutra.wasm</code>), <code>qasm</code> + native SSE2 quantum simulator,
         text <code>plus</code> concat, <code>shared list of text</code>, expression interpolation (<code>"{a plus b}"</code>),
-        zero-libc OS syscalls, 16-library stdlib, capability sandbox (<code>allow</code>/<code>deny</code>), REPL, watch, offline PWA, and Sutra Studio.
+        zero-libc OS syscalls, 21-library stdlib, capability sandbox (<code>allow</code>/<code>deny</code>), REPL, watch, offline PWA, and Sutra Studio.
       </p>
       <p class="note">
         <strong>Cross-toolchain CI &amp; experimental:</strong> <code>target verilog</code> + <code>target verilog_tb</code> (multi-bit buses, bitwise ops, FSM states, auto-generated <code>_tb.v</code> — verified in CI with <code>iverilog</code> &amp; <code>verilator</code>) and
@@ -585,7 +646,7 @@
     </main>
 
     <footer>
-      <span>Sutra v9.0.0 — MIT License</span>
+      <span>Sutra v10.0.0 — MIT License</span>
       <span><a href="https://github.com/ksraj20009/sutra-lang">sutra-lang</a> · <a href="https://github.com/ksraj20009/Sutra">Sutra</a> · <a href="playground.html">Playground</a> · <a href="https://github.com/ksraj20009/sutra-lang/blob/main/experimental/README.md">Experimental targets</a></span>
     </footer>
   </div>
@@ -602,11 +663,11 @@
         if (mode === "black") {
           root.setAttribute("data-theme", "black");
           toggle.textContent = "White";
-          if (logo) logo.src = "sutra_logo_dark.png";
+          /* inline SVG adapts via CSS */
         } else {
           root.removeAttribute("data-theme");
           toggle.textContent = "Black";
-          if (logo) logo.src = "sutra_logo.png";
+          /* inline SVG adapts via CSS */
         }
       }
       applyTheme(saved === "black" ? "black" : "white");
@@ -632,16 +693,16 @@
         linux: {
           label: "Linux x86-64",
           badge: "Native ELF64",
-          title: "Install Sutra v9.0.0 natively on Linux",
-          desc: "Zero libc, zero dependencies — direct static x86-64 binary (481,016 B), sutractl, 20 libraries, AI sandbox wedge, and local Sutra Studio.",
+          title: "Install Sutra v10.0.0 natively on Linux",
+          desc: "Zero libc, zero dependencies — direct static x86-64 binary (501,527 B), sutractl, 21 libraries, AI sandbox wedge, and local Sutra Studio.",
           cmd: "curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download",
-          href: "https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v9.0.0-linux-x86_64.tar.gz",
+          href: "https://github.com/ksraj20009/sutra-lang/releases/latest/download/sutra-v10.0.0-linux-x86_64.tar.gz",
           linkText: "Download .tar.gz"
         },
         windows: {
           label: "Windows",
           badge: "WSL2 + WASM/PWA",
-          title: "Use Sutra v9.0.0 on Windows 10/11",
+          title: "Use Sutra v10.0.0 on Windows 10/11",
           desc: "Run the native Linux binary inside WSL2 via PowerShell, or code instantly in the sutra.wasm Browser Playground / offline PWA.",
           cmd: ".\\install\\windows\\sutra-windows.ps1",
           href: "https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/windows/sutra-windows.ps1",
@@ -650,7 +711,7 @@
         macos: {
           label: "macOS",
           badge: "Container + WASM",
-          title: "Use Sutra v9.0.0 on macOS",
+          title: "Use Sutra v10.0.0 on macOS",
           desc: "Auto-detects OrbStack, Colima, or Docker (--platform linux/amd64). Or use the sutra.wasm Playground and Safari Add to Dock PWA.",
           cmd: "./install/macos/install_macos.sh",
           href: "https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/macos/install_macos.sh",
@@ -659,7 +720,7 @@
         chromeos: {
           label: "ChromeOS / Chromebook",
           badge: "Crostini + WASM",
-          title: "Use Sutra v9.0.0 on Chromebook",
+          title: "Use Sutra v10.0.0 on Chromebook",
           desc: "x86-64 Chromebooks can install natively inside Linux (Crostini). ARM Chromebooks can run sutra.wasm or install the offline Chrome PWA.",
           cmd: "curl -fsSL https://raw.githubusercontent.com/ksraj20009/sutra-lang/main/install/linux/install.sh | bash -s -- --download",
           href: "studio.html",

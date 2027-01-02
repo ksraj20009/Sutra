@@ -1,6 +1,6 @@
 @echo off
 setlocal
-rem Sutra Studio v9.0.0 Offline Browser Launcher for Windows
+rem Sutra Studio v10.0.0 Offline Browser Launcher for Windows
 rem Note: Native Windows .exe (PE32+) is not built yet.
 rem For native compilation on Windows, use install\windows\sutra-windows.ps1 (WSL2)
 rem or install the offline PWA from https://ksraj20009.github.io/sutra-lang/

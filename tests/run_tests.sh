@@ -54,8 +54,9 @@ check_js_syntax() {
 import re, sys
 html = open(sys.argv[1], "r", encoding="utf-8").read()
 blocks = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
-assert len(blocks) == 1, f"expected 1 script block, got {len(blocks)}"
-open(sys.argv[2], "w", encoding="utf-8").write(blocks[0])
+assert len(blocks) >= 1, f"expected >=1 script block, got {len(blocks)}"
+# Validate every inline script block concatenated with explicit semicolons/newlines
+open(sys.argv[2], "w", encoding="utf-8").write("\n;\n".join(blocks))
 PYJS
     if command -v node >/dev/null 2>&1; then
         node -e 'const fs=require("fs"); new Function(fs.readFileSync(process.argv[1],"utf8"));' "$out_js" && pass "$label" || fail "$label"
@@ -770,12 +771,12 @@ assert b[:4] == b"\x7fELF" and b[4] == 2 and b[5] == 1
 e_machine, = struct.unpack_from("<H", b, 18)
 e_entry, = struct.unpack_from("<Q", b, 24)
 assert e_machine == 183 and e_entry == 0x400078
-sub_sp, mov_x0_1, adr_x1, mov_x2, mov_x8_64, svc0 = struct.unpack_from("<6I", b, 0x78)
-assert sub_sp == 0xd10403ff, hex(sub_sp)
+sub_sp, mov_x28, mov_x0_1, adr_x1, mov_x2, mov_x8_64, svc0 = struct.unpack_from("<7I", b, 0x78)
+assert sub_sp == 0xd11403ff and mov_x28 == 0x910003fc, (hex(sub_sp), hex(mov_x28))
 assert mov_x0_1 == 0xd2800020 and mov_x8_64 == 0xd2800808 and svc0 == 0xd4000001
 assert (adr_x1 & 0x9f00001f) == 0x10000001
 off = (((adr_x1 >> 5) & 0x7ffff) << 2) | ((adr_x1 >> 29) & 3)
-assert b[0x80 + off : 0x80 + off + 12] == b"Namaste from"
+assert b[0x84 + off : 0x84 + off + 12] == b"Namaste from"
 ' && pass "v5 target arm64 ELF64 header & AArch64 opcodes" || fail "v5 target arm64"
 
 echo ""
@@ -818,7 +819,7 @@ check_elf_arm64 "$TMP/a12.arm64" && pass "app 12_arm64_hello.sutra (ELF64 EM_AAR
 echo ""
 echo "=== 20. Sutra v6 Core, Diagnostics, Defs, Aliases, OS Syscalls & CLI ==="
 VER_OUT="$("$SUTRA" --version 2>&1 || true)"
-[ "$VER_OUT" = "Sutra v9.0.0" ] && pass "v9.0 --version prints Sutra v9.0.0" || { echo "  got: [$VER_OUT]"; fail "v9.0 --version prints Sutra v9.0.0"; }
+[ "$VER_OUT" = "Sutra v10.0.0" ] && pass "v10.0 --version prints Sutra v10.0.0" || { echo "  got: [$VER_OUT]"; fail "v10.0 --version prints Sutra v10.0.0"; }
 HELP_RC=0
 HELP_OUT="$("$SUTRA" --help 2>&1)" || HELP_RC=$?
 [ "$HELP_RC" -eq 0 ] && [[ "$HELP_OUT" == *"Usage:"* && "$HELP_OUT" == *"--check-json"* ]] && pass "v6 --help prints usage and flags" || { echo "  rc=$HELP_RC out=$HELP_OUT"; fail "v6 --help prints usage and flags"; }
@@ -1317,7 +1318,7 @@ libs_j = json.loads(libs_body) if libs_body.startswith("{") else {}
 lib_names = {x.get("name") for x in libs_j.get("libraries", []) if isinstance(x, dict)}
 s22.append((
     "v9 studio GET /api/libraries returns ok:true with 20 libs",
-    st_libs == 200 and libs_j.get("ok") is True and len(libs_j.get("libraries", [])) == 20 and {"stats", "web", "ai", "quantum", "llm", "media", "crypto", "cyber"}.issubset(lib_names),
+    st_libs == 200 and libs_j.get("ok") is True and len(libs_j.get("libraries", [])) == 21 and {"stats", "web", "ai", "quantum", "llm", "media", "crypto", "cyber", "crypto_tls"}.issubset(lib_names),
     f"st={st_libs} ok={libs_j.get('ok')} count={len(libs_j.get('libraries', []))}",
 ))
 st_rd_lib, _, rd_lib_body = req("POST", "/api/file/read", {"path": "stdlib/stats.sutra"})
@@ -1377,7 +1378,7 @@ import os, sys
 root, rc, out = sys.argv[1], int(sys.argv[2]), sys.argv[3].strip().splitlines()
 expected = sorted(f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra"))
 assert rc == 0, rc
-assert len(expected) == 20, expected
+assert len(expected) == 21, expected
 assert out == expected, (out, expected)
 PY
 
@@ -1394,7 +1395,7 @@ import os, sys
 root, rc, out = sys.argv[1], int(sys.argv[2]), sys.argv[3].strip().splitlines()
 expected = sorted(f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra"))
 assert rc == 0, rc
-assert len(out) == 20 and sorted(out) == expected, (out, expected)
+assert len(out) == 21 and sorted(out) == expected, (out, expected)
 PY
 
 # stdlib/catalog.json validates and matches all 16 stdlib/*.sutra files
@@ -1402,9 +1403,9 @@ python3 - "$ROOT" << 'PY' && pass "v9 stdlib/catalog.json valid with 20 entries 
 import json, os, sys
 root = sys.argv[1]
 cat = json.load(open(os.path.join(root, "stdlib", "catalog.json"), "r", encoding="utf-8"))
-assert cat.get("ok") is True and cat.get("version") == "9.0.0", cat
+assert cat.get("ok") is True and cat.get("version") == "10.0.0", cat
 libs = cat.get("libraries", [])
-assert len(libs) == 20, len(libs)
+assert len(libs) == 21, len(libs)
 disk = {f for f in os.listdir(os.path.join(root, "stdlib")) if f.endswith(".sutra")}
 cat_files = {e["file"] for e in libs}
 assert cat_files == disk, (cat_files ^ disk)
@@ -1678,7 +1679,7 @@ python3 - "$ROOT/studio/ui/index.html" "$ROOT/studio/sutra_studio.sutra" << 'PY'
 import sys
 ui = open(sys.argv[1], "r", encoding="utf-8").read()
 srv = open(sys.argv[2], "r", encoding="utf-8").read()
-assert "<line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"" in ui, "missing toolbar S-line"
+assert 'line x1="3.5" y1="16" x2="28.5" y2="16"' in ui, "missing unified toolbar S-line"
 assert "line x1='3.5' y1='16' x2='28.5' y2='16'" in srv, "missing /favicon.ico S-line"
 PY
 
@@ -1691,7 +1692,7 @@ python3 - "$TMP/a12.arm64" << 'PY' && pass "v7.2 ARM64 ELF64 emits add/sub/bl/ud
 import struct, sys
 b = open(sys.argv[1], "rb").read()
 words = [struct.unpack_from("<I", b, off)[0] for off in range(0x78, len(b) - 3, 4)]
-assert 0xd10403ff in words, "missing sub sp, sp, #256"
+assert 0xd11403ff in words, "missing sub sp, sp, #1280"
 assert 0x8b010000 in words, "missing add x0, x0, x1"
 assert 0xcb010000 in words, "missing sub x0, x0, x1"
 assert any((w & 0xff000000) == 0x94000000 for w in words), "missing bl itoa64"
@@ -1725,7 +1726,7 @@ assert m["display"] == "standalone" and m["start_url"] == "./studio.html", m
 purposes = {ic.get("sizes"): ic.get("purpose") for ic in m["icons"]}
 assert purposes.get("192x192") == "any" and purposes.get("512x512") == "maskable", purposes
 sw = open(os.path.join(root, "site", "sw.js"), "r", encoding="utf-8").read()
-assert "sutra-v9.0.0" in sw and "./studio.html" in sw and "./playground.html" in sw and "./sutra.wasm" in sw
+assert "sutra-v10.0.0" in sw and "./studio.html" in sw and "./playground.html" in sw and "./sutra.wasm" in sw
 st = open(os.path.join(root, "site", "studio.html"), "r", encoding="utf-8").read()
 assert 'href="manifest.json"' in st and "serviceWorker.register" in st
 PY
@@ -2107,6 +2108,105 @@ assert lines[0] == "Zm9vYmFy", lines
 assert lines[1] == "5375747261", lines
 assert lines[2] == "224f51f3401bd9e12fde276fb8631ded8c131f823d2c06e27e4fcaec9ef3cf788a3b0aa372600a92b57974cded2b9334794cba40c63e34cdea212c4cf07d41b7", lines
 assert lines[3:] == ["1", "3", "1", "34404"], lines
+PY
+
+echo ""
+echo "=== 27. Sutra v10.0.0 (ARM64/macOS Parity, Rich HTML, Hints, fmt/new, TLS 1.3 Crypto, Unified Logo & UI) ==="
+
+# 1. ARM64 & macOS ARM64 div/rem/bitwise/shared-list opcodes
+python3 - "$SUTRA" << 'PY' && pass "v10.0 ARM64 + macOS ARM64 emit sdiv/msub/bitwise/shared-list opcodes" || fail "v10.0 ARM64 + macOS ARM64 emit sdiv/msub/bitwise/shared-list opcodes"
+import struct, subprocess, sys
+sutra = sys.argv[1]
+prog = (
+    "target arm64\nallow screen\nshared list arr size 8\n"
+    "set item 0 of arr to 40\nset item 1 of arr to 2\n"
+    "set x to (item 0 of arr) plus (item 1 of arr)\nsay x\n"
+    "set q to 29 divided by 4\nset r to 29 remainder 4\nsay q\nsay r\n"
+    "set ba to 15 bit_and 6\nset bo to 8 bit_or 4\nset bx to 12 bit_xor 5\n"
+    "set sl to 3 shift_left 2\nset sr to 16 shift_right 2\n"
+    "say ba\nsay bo\nsay bx\nsay sl\nsay sr\n"
+)
+for tgt, base, magic in [("arm64", 0x78, None), ("macos_arm64", 0x1000, 0xfeedfacf)]:
+    b = subprocess.check_output([sutra], input=prog.replace("target arm64", f"target {tgt}").encode())
+    if magic is not None:
+        assert struct.unpack_from("<I", b, 0)[0] == magic, tgt
+    else:
+        assert struct.unpack_from("<H", b, 18)[0] == 183, tgt
+    words = [struct.unpack_from("<I", b, off)[0] for off in range(base, len(b) - 3, 4)]
+    for op in (0xd11403ff, 0x910003fc, 0x9ac10c00, 0x9b018040, 0x8a010000, 0xaa010000, 0xca010000, 0x9ac12000, 0x9ac12400, 0xf823684f, 0xf8636840, 0xf8636841):
+        assert op in words, f"{tgt} missing 0x{op:08x}"
+PY
+
+# 2. Rich target html UI controls + CSS hook + HTML escaping
+python3 - "$SUTRA" << 'PY' && pass "v10.0 target html supports input/select/list/table/image/style" || fail "v10.0 target html supports input/select/list/table/image/style"
+import subprocess, sys
+prog = (
+    'target html\nallow screen\nui page "Sutra v10 <UI>":\n'
+    '    ui heading "Panel"\n'
+    '    ui text "Clean UI"\n'
+    '    ui state cnt to 0\n'
+    '    ui input q "Search..."\n'
+    '    ui select mode "light,dark"\n'
+    '    ui list "A,B,C"\n'
+    '    ui table "Col1,Col2|x,y"\n'
+    '    ui image "sutra_logo.png" "Logo"\n'
+    '    ui style ".card{max-width:500px}"\n'
+    '    ui button "Go" adds 1 to cnt\n'
+)
+out = subprocess.check_output([sys.argv[1]], input=prog.encode()).decode()
+for needle in ("&lt;UI&gt;", '<input id="in_q"', '<select id="sel_mode"', "<option>dark</option>", "<li>B</li>", "<th>Col1</th>", "<td>y</td>", '<img class="sutra-img"', ".card{max-width:500px}"):
+    assert needle in out, needle
+PY
+
+# 3. Stdlib hints cover v9/v10 modules
+python3 - "$SUTRA" << 'PY' && pass "v10.0 stdlib hints suggest crypto.sutra and crypto_tls.sutra" || fail "v10.0 stdlib hints suggest crypto.sutra and crypto_tls.sutra"
+import subprocess, sys
+r1 = subprocess.run([sys.argv[1], "--check"], input='allow screen\nset h to sha256_hex of "a"\n', text=True, capture_output=True)
+assert "stdlib/crypto.sutra" in r1.stderr, r1.stderr
+r2 = subprocess.run([sys.argv[1], "--check"], input="allow screen\ndo hkdf_extract\n", text=True, capture_output=True)
+assert "stdlib/crypto_tls.sutra" in r2.stderr, r2.stderr
+PY
+
+# 4. sutractl fmt & new
+python3 - "$ROOT" << 'PY' && pass "v10.0 sutractl fmt & new scaffold work cleanly" || fail "v10.0 sutractl fmt & new scaffold work cleanly"
+import os, shutil, subprocess, sys, tempfile
+root = sys.argv[1]
+ctl = os.path.join(root, "sutractl")
+td = tempfile.mkdtemp(prefix="sutra_t10_")
+pname = os.path.basename(td) + "_p"
+try:
+    bad = os.path.join(td, "a.sutra")
+    open(bad, "w").write('allow screen   \nwhen 1 is 1:\n\tsay "ok"\n\n\n\n')
+    assert subprocess.run([ctl, "fmt", "--check", bad], stdout=subprocess.DEVNULL).returncode == 1
+    subprocess.check_call([ctl, "fmt", bad], stdout=subprocess.DEVNULL)
+    assert subprocess.run([ctl, "fmt", "--check", bad]).returncode == 0
+    assert open(bad).read() == 'allow screen\nwhen 1 is 1:\n    say "ok"\n'
+    subprocess.check_call([ctl, "new", pname], cwd=root, stdout=subprocess.DEVNULL)
+    out = subprocess.check_output([ctl, "run", f"{pname}/test_{pname}.sutra"], cwd=root, text=True)
+    assert "[PASS] basic math" in out and "0 failed" in out, out
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+    shutil.rmtree(os.path.join(root, pname), ignore_errors=True)
+PY
+
+# 5. Pure-Sutra TLS 1.3 RFC test vectors (HKDF-SHA256, Poly1305, ChaCha20-Poly1305 AEAD, X25519)
+V10_TLS_OUT="$("$ROOT/sutractl" run "$ROOT/apps/19_tls_crypto_lab.sutra")"
+[[ "$V10_TLS_OUT" == *"HKDF_PRK: PASS"* && "$V10_TLS_OUT" == *"HKDF_OKM: PASS"* && "$V10_TLS_OUT" == *"POLY1305: PASS"* && "$V10_TLS_OUT" == *"AEAD_TAG: PASS"* && "$V10_TLS_OUT" == *"AEAD_OPEN: PASS"* && "$V10_TLS_OUT" == *"AEAD_TAMPER_REJECT: PASS"* && "$V10_TLS_OUT" == *"X25519_ALICE_PUB: PASS"* && "$V10_TLS_OUT" == *"X25519_SHARED_SECRET: PASS"* && "$V10_TLS_OUT" == *"E2E_ECDHE_HKDF_AEAD: PASS"* ]] && pass "v10.0 apps/19_tls_crypto_lab.sutra passes all RFC 5869/8439/7748 vectors" || { echo "  got: [$V10_TLS_OUT]"; fail "v10.0 apps/19_tls_crypto_lab.sutra passes all RFC 5869/8439/7748 vectors"; }
+
+# 6. Unified official S+line logo across SVG, Studio, Site, Playground, and Social Preview
+python3 - "$ROOT" << 'PY' && pass "v10.0 unified S+line logo & decluttered UI markers present" || fail "v10.0 unified S+line logo & decluttered UI markers present"
+import os, struct, sys
+root = sys.argv[1]
+for rel in ("assets/sutra_logo.svg", "site/sutra_logo.svg", "studio/ui/index.html", "site/studio.html", "site/index.html", "site/playground.html"):
+    txt = open(os.path.join(root, rel), "r", encoding="utf-8").read()
+    assert 'viewBox="0 0 32 32"' in txt and 'x1="3.5" y1="16" x2="28.5" y2="16"' in txt, rel
+for rel in ("studio/ui/index.html", "site/studio.html"):
+    txt = open(os.path.join(root, rel), "r", encoding="utf-8").read()
+    assert 'id="studioMoreMenu"' in txt and 'popover="auto"' in txt and 'id="sbConnLabel"' in txt and 'v8.0' not in txt, rel
+pg = open(os.path.join(root, "site", "playground.html"), "r", encoding="utf-8").read()
+assert 'id="lineGutter"' in pg, "missing playground gutter"
+og = open(os.path.join(root, "assets", "sutra_social_preview.png"), "rb").read(24)
+assert og[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", og[16:24]) == (1280, 640)
 PY
 
 echo ""
